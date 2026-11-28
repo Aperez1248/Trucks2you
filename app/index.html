@@ -3353,7 +3353,7 @@ function driverToday() {
       <div class="row"><span class="eyebrow">${esc(j.date)} · ${esc(j.start)} · ${esc(a.truck)}</span>${statusPill(a)}</div>
       <h2>${esc(j.name)}</h2>${n ? `<span class="pill warn" style="justify-self:start">${n} new dispatch note${n > 1 ? "s" : ""}</span>` : ""}${jobMap(j, { truck: a.truck, h: 160 })}${route(j)}
       <div class="row"><span class="muted" style="font-size:13px">${esc(kindOf(j))}</span><span class="muted num" style="font-size:13px">${a.tickets.length} ticket${a.tickets.length === 1 ? "" : "s"}</span></div></button>`; }).join("") : '<div class="note">No jobs on your truck today.</div>')
-    + (next ? `<button type="button" class="card tap" data-go="work:${next.j.id}:${next.a.truck}"><span class="eyebrow">Next job</span><strong>${esc(next.j.date)}, ${esc(next.j.start)} · ${esc(next.j.name)}</strong><span class="muted" style="font-size:13px">${esc(siteText(next.j))}</span></button>` : "")
+    + (next ? `<button type="button" class="card tap" data-go="work:${next.j.id}:${next.a.truck}"><span class="eyebrow">Next job</span><strong>${esc(next.j.date)}, be at ${esc(reportAt(next.j, next.a).what)} at ${esc(next.j.start)}</strong><span class="muted" style="font-size:13px">${esc(reportAt(next.j, next.a).where.replace(/^Job site: /, ""))} · ${esc(next.j.name)}</span></button>` : "")
     + (hiredView() ? `<div class="note">${ME_OWNER} books your jobs and puts you on a truck. Dispatch updates show up here and by text.</div></div>`
     : `<div class="card"><div class="row"><div><strong>Same-day requests</strong><div class="muted" style="font-size:13px">Jobs that need a truck right now. You get 20 seconds to accept.</div></div>
         <button class="pick" type="button" data-act="d-online" aria-pressed="${S.online}" style="flex:none">${S.online ? "On" : "Off"}</button></div></div>
@@ -3368,6 +3368,21 @@ function clockBar(t) {
     <div class="cb-btns"><button class="btn small ${brk ? "" : "ghost"}" type="button" data-act="${brk ? "break-end" : "break-start"}:${t.id}">${brk ? "End break" : "Break"}</button>
       <button class="btn small ghost" type="button" data-go="clockout">Clock out</button></div></div>
     ${sh.far ? `<div class="note" style="color:var(--warn)">You clocked in ${esc(sh.where)}, so your time is flagged for the contractor.</div>` : ""}`;
+}
+/* Dispatch: what time and where the driver has to be, at the top of the day.
+   Asphalt jobs can start some trucks at the plant; everyone else starts at the job site. */
+const startMs = j => { const m = /(\d+):(\d+)\s*(AM|PM)/i.exec(j.start || ""); if (!m) return null; let h = +m[1] % 12; if (/pm/i.test(m[3])) h += 12; return at(h, +m[2]); };
+const reportAt = (j, a) => startsAt(j, a) === "plant" ? { what: "the plant", where: destText(j) } : { what: "the job site", where: siteText(j) };
+function reportCard(j, a) {
+  const r = reportAt(j, a), d = j.dsp || {}, ms = startMs(j), left = ms == null ? null : Math.round((ms - demoNow()) / 60000);
+  const when = left == null ? "" : left > 0 ? `in ${left >= 60 ? Math.floor(left / 60) + " hr " : ""}${left % 60 ? (left % 60) + " min" : ""}`.trim() : left > -10 ? "now" : "start time has passed";
+  const late = left != null && left <= 0 && a.status === "assigned";
+  return `<div class="card" style="border:2px solid ${late ? "var(--act)" : "var(--fg)"}">
+      <div class="row"><span class="eyebrow">Dispatch · ${esc(j.dayN === 0 ? "today" : dayName(j.dayN))}</span>${when ? `<span class="pill ${late ? "warn" : "info"}">${esc(when)}</span>` : ""}</div>
+      <h2 style="font-size:22px;line-height:1.2">Be at ${esc(r.what)} at ${esc(j.start)}</h2>
+      <span style="font-size:15px">${esc(r.where.replace(/^Job site: /, ""))}</span>
+      ${d.staging || d.gate ? `<div class="sum">${d.staging ? `<div class="row"><span>Staging</span><span style="text-align:right">${esc(d.staging)}</span></div>` : ""}${d.gate ? `<div class="row"><span>Gate</span><span style="text-align:right">${esc(d.gate)}</span></div>` : ""}</div>` : ""}
+      <span class="muted" style="font-size:12.5px">${esc(j.name)} · ${esc(j.by)} · ${esc(kindOf(j))}</span></div>`;
 }
 function driverDay(t, { j, a }, ask, next) {
   const sh = S.shifts[t.id], on = sh && !sh.outMs;
@@ -3384,10 +3399,10 @@ function driverDay(t, { j, a }, ask, next) {
   const tix = a.tickets.length ? `<div class="card"><div class="row"><h2>Today's tickets</h2><span class="muted num">${a.tickets.length} · ${tons(a).toFixed(1)} t</span></div>
       <div class="list">${a.tickets.map(k => `<div class="row"><div class="row" style="justify-content:flex-start">${k.photo ? `<img class="thumb" src="${k.photo}" alt="Ticket ${esc(k.no)}">` : '<span class="thumb">photo</span>'}<div><strong class="num">#${esc(k.no)}</strong><div class="muted" style="font-size:13px">${esc(k.time)}</div></div></div><span class="num">${k.tons.toFixed(1)} t</span></div>`).join("")}</div></div>` : "";
   // The clock goes right under the map: "Clock in" is the first thing to do, and the running clock stays in view
-  return tripTop(j, a, false, alertBanner() + (on ? clockBar(t) : clockCard(t)))
+  return tripTop(j, a, false, alertBanner() + (on ? clockBar(t) : reportCard(j, a) + clockCard(t)))
     + work + askCards   // the day's buttons first; tomorrow's question after
     + dspDriverCard(j, a.truck) + tix + (on ? gpsCard(j, a) : "")
-    + (next ? `<button type="button" class="card tap" data-go="work:${next.j.id}:${next.a.truck}"><span class="eyebrow">Next job</span><strong>${esc(next.j.date)}, ${esc(next.j.start)} · ${esc(next.j.name)}</strong><span class="muted" style="font-size:13px">${esc(siteText(next.j))}</span></button>` : "")
+    + (next ? `<button type="button" class="card tap" data-go="work:${next.j.id}:${next.a.truck}"><span class="eyebrow">Next job</span><strong>${esc(next.j.date)}, be at ${esc(reportAt(next.j, next.a).what)} at ${esc(next.j.start)}</strong><span class="muted" style="font-size:13px">${esc(reportAt(next.j, next.a).where.replace(/^Job site: /, ""))} · ${esc(next.j.name)}</span></button>` : "")
     + `<div class="card"><div class="row"><div><strong>Same-day requests</strong><div class="muted" style="font-size:13px">Jobs that need a truck right now. You get 20 seconds to accept.</div></div>
         <button class="pick" type="button" data-act="d-online" aria-pressed="${S.online}" style="flex:none">${S.online ? "On" : "Off"}</button></div></div>`
     + installCard() + signupBanner();
