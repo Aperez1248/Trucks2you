@@ -1672,8 +1672,8 @@ const short = s => s.replace(/^Job site: /, "").split(",")[0];
 function route(j) {
   return `<div class="route"><span class="dot site"></span><span><small>Job site</small>${esc(siteText(j))}</span><span class="line"></span><span></span><span class="dot end"></span><span><small>${destLabel(j)}</small>${esc(destText(j))}</span></div>`;
 }
-// Which trucks start at the asphalt plant: the first plantN booked on a request
-const startsAt = (j, a) => j.req && j.req.plantN && j.assignments.indexOf(a) < j.req.plantN ? "plant" : "site";
+// Which trucks start at the asphalt plant. Trucks2U picks them (assignStarts); older demo jobs fall back to the first ones booked.
+const startsAt = (j, a) => a.start ? a.start : j.req && j.req.plantN && j.assignments.indexOf(a) < j.req.plantN ? "plant" : "site";
 const startPt = (j, a) => startsAt(j, a) === "plant" ? destP(j) : siteP(j);
 
 /* ================= Maps ================= */
@@ -2152,8 +2152,27 @@ function gpsCard(j, a) {
 
 /* ================= Booking engine (shared by every side of the app) ================= */
 // Add a truck to a job. Requests from the contractor fill up, and reopen when someone drops out.
+/* Picking who starts at the plant: the trucks that are closest to the plant compared with the job site.
+   It's picked again whenever a truck joins or drops out, so the closest trucks always get the plant spots.
+   Trucks already on the way or working keep their spot. Anyone whose start changes gets a dispatch note. */
+const acceptPt = (j, a) => { if (a.truck === MY_TRUCK.id) return DHOME; const h = hash(a.truck), sp = siteP(j);   // demo: trucks spread around the job (the real app uses the phone's GPS)
+  return { lat: sp.lat + ((h % 97) / 97 - 0.5) * 0.25, lng: sp.lng + ((Math.floor(h / 256) % 89) / 89 - 0.5) * 0.3 }; };
+function assignStarts(j) {
+  const r = j.req; if (!r || !r.plantN || !j.pts) return;
+  const free = j.assignments.filter(a => a.status === "assigned" && !a.otw), P = destP(j), Sp = siteP(j);
+  const slots = Math.max(0, r.plantN - j.assignments.filter(a => !free.includes(a) && startsAt(j, a) === "plant").length);
+  const lean = a => { const pt = acceptPt(j, a); return miles(pt, P) - miles(pt, Sp); };   // lower = nearer the plant
+  free.slice().sort((x, y) => lean(x) - lean(y)).forEach((a, i) => {
+    const want = i < slots ? "plant" : "site", was = a.start; a.start = want;
+    if (was && was !== want) {
+      const text = `Start change for ${a.truck}: be at ${want === "plant" ? short(destText(j)) : "the job site"} at ${j.start}.`;
+      (j.updates = j.updates || []).push({ time: nowTime(), text, readBy: [] });
+      if ((ui.role === "driver" || ui.role === "hired") && myDriverTruck() && myDriverTruck().id === a.truck) notifyMe("Start change · " + j.name, text, ui.role + "/work:" + j.id + ":" + a.truck);
+    }
+  });
+}
 function addAssignment(j, a) {
-  j.assignments.push(a);
+  j.assignments.push(a); assignStarts(j);
   if (j.req) {
     if (a.sample && ui.role === "contractor") toast(`${a.driver} accepted (${tname(a.type)}). ${filled(j)} of ${needed(j)} booked.`);
     if (j.dayN === 0 && j.req.live && (a.sample || a.fleet)) startDriving(j, a);   // same day: they head straight over
@@ -2162,7 +2181,7 @@ function addAssignment(j, a) {
   softRender();
 }
 function removeAssignment(j, a) {
-  j.assignments = j.assignments.filter(x => x !== a);
+  j.assignments = j.assignments.filter(x => x !== a); assignStarts(j);
   if (j.req) reqCheck(j);
 }
 function reqCheck(j) {
@@ -2796,10 +2815,12 @@ function reqOptions() {
       <p class="muted" style="font-size:12.5px">Paid by the hour, ${MIN_HRS}-hour minimum per truck.</p>
       <div class="stack" style="gap:6px"><strong style="font-size:14px">Send to drivers within</strong>
         <div class="chips">${RADII.map(r => `<button class="pick" type="button" data-act="rq-radius:${r}" aria-pressed="${d.radius === r}">${r} mi</button>`).join("")}</div></div></div>
-    ${asphalt ? `<div class="card"><h2>Where trucks start</h2>
-      <div class="typecount"><div><strong>At the asphalt plant</strong><div class="muted" style="font-size:13px">They load first, then come to the job</div></div>
+    ${asphalt ? `<div class="card"><div class="row"><h2>Where trucks start</h2><span class="muted num">${n} total</span></div>
+      <div class="typecount"><div><strong>At the job site</strong><div class="muted" style="font-size:13px">${esc(pt.name)}</div></div>
+        <div class="stepper"><button type="button" data-act="rq-pl+" aria-label="Fewer trucks start at the job site">−</button><output class="num">${Math.max(0, n - d.plantN)}</output><button type="button" data-act="rq-pl-" aria-label="More trucks start at the job site">+</button></div></div>
+      <div class="typecount"><div><strong>At the asphalt plant</strong><div class="muted" style="font-size:13px">${esc(pl.name)} · load first, then come to the job</div></div>
         <div class="stepper"><button type="button" data-act="rq-pl-" aria-label="Fewer trucks start at the plant">−</button><output class="num">${d.plantN}</output><button type="button" data-act="rq-pl+" aria-label="More trucks start at the plant">+</button></div></div>
-      <p class="muted" style="font-size:13px">${d.plantN ? `${d.plantN} start at ${esc(pl.name)}, ${Math.max(0, n - d.plantN)} at the job site.` : `All ${n} start at the job site.`}</p></div>` : ""}
+      <p class="muted" style="font-size:13px">${d.plantN ? `Trucks2U picks which ${d.plantN === 1 ? "truck starts" : d.plantN + " trucks start"} at the plant: ${d.plantN === 1 ? "the one" : "the ones"} closest to it when they accept. Every driver is told where and when to be, and told again if it changes.` : `All ${n} start at the job site.`}</p></div>` : ""}
     <div class="card"><h2>When?</h2>
       <div class="chips">${[1, 2, 3, 4, 5].concat(d.day > 5 ? [d.day] : []).map(x => `<button class="pick" type="button" data-act="rq-day:${x}" aria-pressed="${d.day === x}">${chipDay(x)}</button>`).join("")}<button class="pick" type="button" data-act="rq-day:0" aria-pressed="${d.day === 0}">Today, right now</button></div>
       <div class="grid2">${d.day ? `<label class="field">Start time<select id="rq-time">${TIMES.map(t => `<option ${t === d.time ? "selected" : ""}>${t}</option>`).join("")}</select></label>` : ""}
