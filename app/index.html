@@ -390,6 +390,11 @@ main { --mp: 16px; }
 .hp-main b { font-size: 15px; }
 .hp-main .muted { font-size: 12.5px; }
 .cmap .hero { margin: 0; height: 170px; border-radius: 16px; }
+.siteopt { border-top: 1px solid var(--line); border-radius: 0; }
+.siteopt:first-child { border-top: 0; }
+.siteopt .radio { width: 18px; height: 18px; border-radius: 50%; border: 2px solid var(--muted); flex: none; }
+.siteopt.on .radio { border: 6px solid var(--fg); }
+.siteopt.on b { text-decoration: none; }
 .cmap .hero .hm { inset: 0; }
 .bk-big { font-size: 30px; font-weight: 700; line-height: 1.1; }
 .bk-big .muted { font-size: 16px; font-weight: 500; }
@@ -1214,7 +1219,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <script>
 /* ================= Business settings (Admin › Settings) =================
    The app has no server yet, so settings are saved in this browser only. Every screen reads them live. */
-const SET_KEY = "trucks2u-settings-v3";   // v3: two truck types; older saved settings are left behind
+const SET_KEY = "trucks2u-settings-v4";   // v3: two truck types; older saved settings are left behind
 const clone = o => JSON.parse(JSON.stringify(o));
 const SETTINGS_SEED = {
   fee: 0.07,        // Trucks2U fee, taken from the driver's pay (brokers usually keep 10 to 12%)
@@ -1227,12 +1232,13 @@ const SETTINGS_SEED = {
     sd:  { name: "Super dump", short: "SD", spec: "5+ axles · about 26 tons a load", rate: 125, main: true }
   },
 
-  // The first three job types decide the route (where trucks load and dump), so they can be renamed but not removed.
-  kinds: ["Haul off grindings", "Deliver asphalt", "Round trip: grindings out, asphalt in"],
+  // The first four job types decide the route (where trucks load and dump), so they can be renamed but not removed.
+  // 0 off haul (load at the job, dump somewhere), 1 deliver asphalt, 2 grindings out and asphalt in, 3 deliver material (load somewhere, bring it to the job)
+  kinds: ["Off haul material", "Deliver asphalt", "Round trip: grindings out, asphalt in", "Deliver material"],
   times: ["5:00 AM", "5:30 AM", "6:00 AM", "6:30 AM", "7:00 AM", "8:00 AM", "6:00 PM", "7:00 PM", "8:00 PM"],
   radii: [10, 25, 50, 75, 100]   // "Send to drivers within" choices, in miles
 };
-const BUILTIN_KINDS = 3;
+const BUILTIN_KINDS = 4;
 const DAYS = ["Monday", "Tuesday", "Wednesday", "Thursday", "Friday", "Saturday", "Sunday"];
 let SET, FEE, MIN_HRS, BROKER, BFEE, PAYDAY, TYPES, KINDS, TIMES, RADII;
 function applySettings(st) {
@@ -1330,7 +1336,31 @@ function miles(a, b) {
 const driveMin = mi => Math.round(mi * 2.2 + 4);   // rough: loaded dump truck, mixed roads
 const plantsNear = (pt = SITE) => PLANTS.map(p => ({ p, mi: miles(pt, p) })).sort((a, b) => a.mi - b.mi);
 const plantsByDistance = () => plantsNear(SITE);
-const plant = id => PLANTS.find(p => p.id === id);
+// Dump and load sites besides the asphalt plants. Contractors add their own with "Another job site or address".
+const SITES = [
+  { id: "D01", name: "Davis Street Transfer Station", addr: "2615 Davis St, San Leandro", lat: 37.7174, lng: -122.183, site: "transfer" },
+  { id: "D02", name: "Fremont Recycling and Transfer Station", addr: "41149 Boyce Rd, Fremont", lat: 37.5165, lng: -121.9748, site: "transfer" },
+  { id: "D03", name: "West County Landfill", addr: "1 Parr Blvd, Richmond", lat: 37.9545, lng: -122.3727, site: "landfill" },
+  { id: "D04", name: "Altamont Landfill", addr: "10840 Altamont Pass Rd, Livermore", lat: 37.7456, lng: -121.6525, site: "landfill" },
+  { id: "D05", name: "Keller Canyon Landfill", addr: "901 Bailey Rd, Pittsburg", lat: 37.9894, lng: -121.9419, site: "landfill" },
+  { id: "Q01", name: "Vulcan Materials, Pleasanton quarry", addr: "500 El Charro Rd, Pleasanton", lat: 37.687, lng: -121.83, site: "quarry", mats: "Base rock, gravel, sand" },
+  { id: "Q02", name: "Martin Marietta, Sunol quarry", addr: "7999 Athenour Way, Sunol", lat: 37.598, lng: -121.886, site: "quarry", mats: "Base rock, gravel, sand" },
+  { id: "Q03", name: "Granite Construction, Arroyo quarry", addr: "1544 Stanley Blvd, Pleasanton", lat: 37.672, lng: -121.841, site: "quarry", mats: "Base rock, gravel" },
+  { id: "Q04", name: "Cemex Clayton quarry", addr: "6005 Marsh Creek Rd, Clayton", lat: 37.928, lng: -121.902, site: "quarry", mats: "Base rock, fill" }
+];
+const SITE_KIND = { transfer: "transfer station", landfill: "landfill", quarry: "quarry", custom: "your place" };
+const plant = id => PLANTS.find(p => p.id === id) || SITES.find(p => p.id === id);
+const OFF_MATS = ["Dirt", "Concrete", "Debris", "Grindings", "Rock", "Other"], DEL_MATS = ["Base rock", "Gravel", "Sand", "Fill dirt", "Other"];
+const usedSites = k => ((S.usedSites ||= {})[k === 3 ? "load" : "dump"] ||= []);   // dump sites and load sites are remembered separately
+// Where off-haul loads can go (asphalt plants take grindings too) and where material can be loaded, used-before first, then closest
+function routeSites(pt, k, mat) {
+  const mine = x => x.site === "custom" && x.use === (k === 3 ? "load" : "dump");   // places you added stay with the kind of trip you added them for
+  const list = k === 3 ? [...SITES.filter(x => x.site === "quarry" || mine(x)), ...PLANTS.filter(x => x.recycle)]
+    : [...PLANTS.filter(x => x.recycle || (mat === "Grindings" && !x.recycle)), ...SITES.filter(x => x.site === "transfer" || x.site === "landfill" || mine(x))];
+  const used = usedSites(k);
+  return list.map(x => ({ p: x, mi: miles(pt, x), used: used.includes(x.id) })).sort((a, b) => (b.used - a.used) || a.mi - b.mi);
+}
+const siteKindOf = x => x.recycle ? "recycling yard" : x.site ? SITE_KIND[x.site] : "asphalt plant";
 // Job sites the contractor used before ("recent places" when requesting trucks)
 const PLACES = [
   { name: "Main St & Oak Ave", sub: "Oakland, CA", lat: 37.7985, lng: -122.2575 },
@@ -1429,7 +1459,7 @@ function seed() {
         assignments: [ { truck: "T-22", type: "sd", owner: TRUCKER_CO, driver: ME_DRIVER, phone: ME_PHONE, status: "assigned", checkIn: null, hours: null, tickets: [] } ]
       },
       {
-        id: "J-1038", ...lucas, project: "P-LAKE", name: "Lakeside lot repave", kindIx: 0, pts: { pickup: { lat: 37.808, lng: -122.253 }, dropoff: { lat: 37.73, lng: -122.18 } },
+        id: "J-1038", ...lucas, project: "P-LAKE", name: "Lakeside lot repave", kindIx: 0, material: "Grindings", pts: { pickup: { lat: 37.808, lng: -122.253 }, dropoff: { lat: 37.73, lng: -122.18 } },
         pickup: "Lakeside Plaza, 300 Shore Rd", dropoff: "County recycling yard, 88 Quarry Rd",
         dayN: -1, date: "Yesterday", start: "7:00 AM", hours: 9, needs: { w10: 2 }, rate: RATE,
         notes: "", approved: false,
@@ -1463,7 +1493,7 @@ function seed() {
         ]
       },
       {
-        id: "J-1034", ...lucas, project: "P-150", name: "150th Ave grind-out", kindIx: 0, pts: { pickup: { lat: 37.70581, lng: -122.12925 }, dropoff: { lat: 37.744, lng: -122.199 } },
+        id: "J-1034", ...lucas, project: "P-150", name: "150th Ave grind-out", kindIx: 0, material: "Grindings", pts: { pickup: { lat: 37.70581, lng: -122.12925 }, dropoff: { lat: 37.744, lng: -122.199 } },
         pickup: "Job site: 150th Ave & E 14th St, San Leandro", dropoff: "Argent Materials, 8300 Baldwin St, Oakland",
         ...day(-2), start: "7:00 AM", hours: 7, needs: { w10: 2 }, rate: RATE, notes: "", approved: true, stars: 4,
         assignments: [
@@ -1514,12 +1544,12 @@ function seed() {
         assignments: []
       },
       // Other contractors' jobs: drivers, owners and brokers see these; Lucas Paving doesn't
-      { id: "J-2101", by: "Bay Cities Grading", crating: "4.8", name: "Harbor Blvd & 2nd St", kindIx: 0, kindText: "Haul off dirt",
-        pts: { pickup: { lat: 37.9358, lng: -122.3477 }, dropoff: { lat: 37.935, lng: -122.412 } },
-        pickup: "Job site: Harbor Blvd & 2nd St, Richmond", dropoff: "Dutra Materials, 961 Stenmark Dr, Richmond",
+      { id: "J-2101", by: "Bay Cities Grading", crating: "4.8", name: "Harbor Blvd & 2nd St", kindIx: 0, material: "Dirt", siteNote: "Dump ticket required. Open 6 AM to 4 PM. Clean dirt only.",
+        pts: { pickup: { lat: 37.9358, lng: -122.3477 }, dropoff: { lat: 37.9545, lng: -122.3727 } },
+        pickup: "Job site: Harbor Blvd & 2nd St, Richmond", dropoff: "West County Landfill, 1 Parr Blvd, Richmond",
         dayN: 1, date: dayName(1), start: "7:00 AM", hours: 8, needs: { w10: 4, sd: 2 }, rate: RATE, approved: false,
-        dsp: { contact: "Maria, Bay Cities Grading", phone: "(510) 555-0163", notes: "Dump site is the Dutra yard on Stenmark Dr." }, assignments: crewOf(1, 3, 7, 2) },
-      { id: "J-2102", by: "Delta Paving", crating: "4.6", name: "Lakeside Plaza parking lot", kindIx: 0,
+        dsp: { contact: "Maria, Bay Cities Grading", phone: "(510) 555-0163", notes: "Stage on 2nd St. Loader on site from 6:30." }, assignments: crewOf(1, 3, 7, 2) },
+      { id: "J-2102", by: "Delta Paving", crating: "4.6", name: "Lakeside Plaza parking lot", kindIx: 0, material: "Grindings",
         pts: { pickup: { lat: 37.7249, lng: -122.1561 }, dropoff: { lat: 37.744, lng: -122.199 } },
         pickup: "Job site: Lakeside Plaza, 300 Shore Rd, San Leandro", dropoff: "Argent Materials, 8300 Baldwin St, Oakland",
         dayN: 2, date: dayName(2), start: "5:30 AM", hours: 10, needs: { w10: 7, sd: 3 }, rate: RATE, approved: false,
@@ -1638,7 +1668,7 @@ const rateOf = (j, t) => (j.rate && j.rate[t]) || (TYPES[t] ? TYPES[t].rate : 0)
 const billOf = (j, a) => paidHrs(a.hours) * rateOf(j, a.type);
 const jobBill = j => j.assignments.reduce((s, a) => s + billOf(j, a), 0);
 const allDone = j => j.assignments.length > 0 && j.assignments.every(a => a.status === "done");
-const kindOf = j => j.kindText || KINDS[j.kindIx] || "Hauling";
+const kindOf = j => j.kindText || (j.kindIx === 0 ? "Off haul " + (j.material || "grindings").toLowerCase() : j.kindIx === 3 ? "Deliver " + (j.material || "material").toLowerCase() : KINDS[j.kindIx]) || "Hauling";
 const feedOf = j => (j.feed ||= []);
 const whoOf = a => a.driver ? `${a.driver} (${a.truck})` : a.truck;
 const nearby = (t, r) => Math.round((DRIVERS.filter(d => d.type === t).length * 6 + 4) * (r / 25) ** 0.8);   // vetted drivers of a type within r miles (sample)
@@ -1656,7 +1686,7 @@ function statusPill(a) {
 }
 
 // Every job has two places: the job site, and where the truck goes to pick up material or dump.
-const delivers = j => j.kindIx === 1;   // "Deliver asphalt": the truck loads at the plant and brings it to the site
+const delivers = j => j.kindIx === 1 || j.kindIx === 3;   // "Deliver asphalt": the truck loads at the plant and brings it to the site
 const siteText = j => (delivers(j) ? j.dropoff : j.pickup).replace(/^Job site: /, "");
 const destText = j => delivers(j) ? j.pickup : j.dropoff;
 const destLabel = j => ["Dump site", "Plant: pick up asphalt", "Plant: dump grindings, load asphalt"][j.kindIx] || "Destination";
@@ -1667,7 +1697,7 @@ function route(j) {
   return `<div class="route"><span class="dot site"></span><span><small>Job site</small>${esc(siteText(j))}</span><span class="line"></span><span></span><span class="dot end"></span><span><small>${destLabel(j)}</small>${esc(destText(j))}</span></div>`;
 }
 // Which trucks start at the asphalt plant. Trucks2U picks them (assignStarts); older demo jobs fall back to the first ones booked.
-const startsAt = (j, a) => a.start ? a.start : j.req && j.req.plantN && j.assignments.indexOf(a) < j.req.plantN ? "plant" : "site";
+const startsAt = (j, a) => a.start ? a.start : j.kindIx === 3 ? "plant" : j.req && j.req.plantN && j.assignments.indexOf(a) < j.req.plantN ? "plant" : "site";
 const startPt = (j, a) => startsAt(j, a) === "plant" ? destP(j) : siteP(j);
 
 /* ================= Maps ================= */
@@ -2519,7 +2549,7 @@ function projectPage(p) {
     ${st.finished ? "" : `<button class="btn pin" type="button" data-act="pj-req:${p.id}">Request trucks for this project</button>`}`;
 }
 // The plant or dump site a job day uses (the end of the trip that isn't the job site)
-function projPlant(j) { const o = delivers(j) ? j.pts.pickup : j.pts.dropoff; return PLANTS.find(pl => Math.abs(pl.lat - o.lat) < 0.002 && Math.abs(pl.lng - o.lng) < 0.002); }
+function projPlant(j) { const o = delivers(j) ? j.pts.pickup : j.pts.dropoff; return [...PLANTS, ...SITES].find(pl => Math.abs(pl.lat - o.lat) < 0.002 && Math.abs(pl.lng - o.lng) < 0.002); }
 const isWide = () => document.documentElement.dataset.layout === "wide";
 const split = (left, right) => `<div class="split"><div class="split-l">${left}</div><div class="split-r">${right}</div></div>`;
 /* Jobs tab calendar: a two-week strip on the phone (opens on "All"), a 4-week month grid on the Computer layout.
@@ -2734,8 +2764,10 @@ function jobSummary(j, ready) {
 
 /* ---------- Request trucks: job site, then trucks, start and time (one flow; replaces "Post a job") ---------- */
 // What the trucks do, step by step, for each job type.
-function tripSteps(k, place) {
-  const p = esc(place);
+function tripSteps(k, place, mat) {
+  const p = esc(place), m = esc((mat || (k === 0 ? "grindings" : "material")).toLowerCase());
+  if (k === 0) return [`Load ${m} at the job site`, `Dump at ${p}`, "Come back for the next load"];
+  if (k === 3) return [`Load ${m} at ${p}`, "Deliver it to the job site", "Go back for the next load"];
   return [["Load grindings at the job site", `Dump them at ${p}`],
     [`Load asphalt at ${p}`, "Deliver it to the job site"],
     ["Load grindings at the job site", `Dump them at ${p}`, `Load asphalt at ${p}`, "Bring it back to the job site"]][k] || [`Run between the job site and ${p}`];
@@ -2745,9 +2777,11 @@ const BOOSTS = [0, 5, 10, 15];
 const boostTag = j => j.boost ? ` <span class="pill good">+$${j.boost} pay</span>` : "";
 const reqTotal = () => ON().reduce((s, t) => s + (ui.req.counts[t] || 0), 0);
 const asphaltJob = k => k === 1 || k === 2;
-function bestPlant(pt, k) { const l = plantsNear(pt).filter(({ p }) => k === 0 || !p.recycle); return (l[0] || plantsNear(pt)[0]).p.id; }
+function bestPlant(pt, k, mat) {
+  if (k === 0 || k === 3) return routeSites(pt, k, mat)[0].p.id;
+  const l = plantsNear(pt).filter(({ p }) => !p.recycle); return (l[0] || plantsNear(pt)[0]).p.id; }
 function newReq() {
-  return { step: "where", q: "", place: null, kind: 2, counts: { w10: 2, sd: 1 }, more: false, radius: RADII.includes(25) ? 25 : RADII[0], plantN: 0, plant: null, boost: 0,
+  return { step: "where", q: "", place: null, kind: 2, counts: { w10: 2, sd: 1 }, more: false, radius: RADII.includes(25) ? 25 : RADII[0], plantN: 0, plant: null, boost: 0, material: "Dirt", siteNote: "",
     note: "", day: 1, time: TIMES.includes("6:00 AM") ? "6:00 AM" : TIMES[0], hours: Math.max(8, MIN_HRS) };
 }
 const PIN_IC = '<span class="pin-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 21s-6-5.5-6-11a6 6 0 0112 0c0 5.5-6 11-6 11z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2" fill="currentColor"/></svg></span>';
@@ -2782,9 +2816,9 @@ function useGooglePlace(d, place, fallbackName, fallbackSub) {
   const comp = t => (place.addressComponents || []).find(c => c.types.includes(t));
   const street = [comp("street_number") && comp("street_number").longText, comp("route") && comp("route").longText].filter(Boolean).join(" ");
   const city = (comp("locality") || comp("sublocality") || comp("neighborhood") || {}).longText || "", st = (comp("administrative_area_level_1") || {}).shortText || "";
-  d.place = { name: street || fallbackName, sub: [city, st].filter(Boolean).join(", ") || fallbackSub, lat: place.location.lat(), lng: place.location.lng() };
-  if (!PLACES.some(p => p.name === d.place.name && p.sub === d.place.sub)) PLACES.unshift(d.place);   // shows up in Recent places next time
-  d.tok = null; d.gs = null; d.plant = bestPlant(d.place, d.kind); d.step = "opt"; render(); window.scrollTo(0, 0);
+  const pl = { name: street || fallbackName, sub: [city, st].filter(Boolean).join(", ") || fallbackSub, lat: place.location.lat(), lng: place.location.lng() };
+  if (d.step !== "site" && !PLACES.some(p => p.name === pl.name && p.sub === pl.sub)) PLACES.unshift(pl);   // shows up in Recent places next time
+  d.tok = null; d.gs = null; takePlace(d, pl); render();
 }
 function reqWhere() {
   const d = ui.req;
@@ -2792,6 +2826,33 @@ function reqWhere() {
     <div class="stack" style="gap:4px"><span class="eyebrow">Request trucks · step 1 of 2</span><h1>Where's the job?</h1></div>
     <div class="card"><label class="field">Job site address<input id="rq-q" type="search" placeholder="Enter the job site address" autocomplete="off" value="${esc(d.q)}"></label>
       <div id="rq-results">${placeList(d.q)}</div></div>`;
+}
+// Off haul: where does it go? Deliver material: where do they load? The closest sites, ones used before first, or any address.
+function routeSiteCard(d, pt, pl) {
+  const off = d.kind === 0, list = routeSites(pt, d.kind, d.material);
+  let shown = list.slice(0, 5); if (pl && !shown.some(x => x.p.id === pl.id)) { const me = list.find(x => x.p.id === pl.id); if (me) shown = [me, ...shown.slice(0, 4)]; }
+  return `<div class="card"><h2>${off ? "Where does it go?" : "Where do they load?"}</h2><span class="muted" style="font-size:12.5px;margin-top:-6px">Closest first · places you've used before at the top</span>
+      <div class="list" style="gap:0">${shown.map(({ p: x, mi, used }) => `<button type="button" class="place siteopt${pl && pl.id === x.id ? " on" : ""}" data-act="rq-site:${x.id}" aria-pressed="${!!(pl && pl.id === x.id)}">
+        <span class="radio" aria-hidden="true"></span><span style="flex:1;min-width:0"><b>${esc(x.name)}</b><span>${esc(x.city || (x.addr || "").split(",").slice(-1)[0].trim())} · ${esc(siteKindOf(x))}${x.mats ? " · " + esc(x.mats.toLowerCase()) : ""} · ${mi.toFixed(0)} mi</span></span>${used ? '<span class="muted" style="font-size:12px;flex:none">Used before</span>' : ""}</button>`).join("")}
+        <button type="button" class="place siteopt" data-act="rq-site-new">${PIN_IC}<span style="flex:1"><b>Another job site or address</b><span>Type any address. It's saved for next time.</span></span></button></div>
+      <label class="field">Notes about the ${off ? "dump" : "load"} site<textarea id="rq-snote" rows="2" placeholder="${off ? "Dump ticket required. Open 6 AM to 4 PM. Clean dirt only." : "Order number 55120. Pay at the scale house."}">${esc(d.siteNote || "")}</textarea></label>
+      <ol class="trip">${tripSteps(d.kind, pl ? pl.name : "the site", d.material).map(t => `<li>${t}</li>`).join("")}</ol></div>`;
+}
+// Picking "Another job site or address": the same address search as the job site, then it's saved as one of your places
+function reqSite() {
+  const d = ui.req;
+  return `<button class="back" type="button" data-act="rq-site-back">‹ Back</button>
+    <div class="stack" style="gap:4px"><span class="eyebrow">Request trucks · ${d.kind === 0 ? "dump site" : "load site"}</span><h1>${d.kind === 0 ? "Where does it go?" : "Where do they load?"}</h1></div>
+    <div class="card"><label class="field">Address<input id="rq-q" type="search" placeholder="Enter the address" autocomplete="off" value="${esc(d.q)}"></label>
+      <div id="rq-results">${placeList(d.q)}</div></div>`;
+}
+// A place chosen in the address search: the job site, or (while picking a dump or load site) a new saved site
+function takePlace(d, place) {
+  if (d.step === "site") {
+    const x = { id: "X" + Date.now().toString(36), name: place.name, addr: [place.name, place.sub].filter(Boolean).join(", "), lat: place.lat, lng: place.lng, site: "custom", use: d.kind === 3 ? "load" : "dump", city: (place.sub || "").split(",")[0].trim() };
+    SITES.unshift(x); d.plant = x.id; d.q = d.jq || ""; d.step = "opt"; toast(`${x.name} added. It's saved for next time.`);
+  } else { d.place = place; d.plant = bestPlant(d.place, d.kind, d.material); d.step = "opt"; }
+  window.scrollTo(0, 0);
 }
 function reqOptions() {
   const d = ui.req, n = reqTotal(), pt = d.place, asphalt = asphaltJob(d.kind);
@@ -2805,9 +2866,13 @@ function reqOptions() {
     <div class="card"><label class="field">Project<select id="rq-proj"><option value="">New project: ${esc(pt.name)}</option>${activeProjects().map(p => `<option value="${p.id}" ${d.project === p.id ? "selected" : ""}>${esc(p.name)}${p.customer ? " · " + esc(p.customer) : ""}</option>`).join("")}</select></label>
       <span class="muted" style="font-size:12.5px">Every day you request trucks for adds up on the project: days, tons, loads and trucking cost.</span></div>
     <div class="card"><h2>What are the trucks doing?</h2>
-      <div class="chips">${KINDS.map((k, i) => `<button class="pick" type="button" data-act="rq-kind:${i}" aria-pressed="${d.kind === i}">${esc(k)}</button>`).join("")}</div>
-      <label class="field">${d.kind === 0 ? "Dump site" : "Asphalt plant"} (closest first)<select id="rq-plant">${plants.map(({ p, mi }) => `<option value="${p.id}" ${p.id === d.plant ? "selected" : ""}>${esc(p.name)} · ${mi.toFixed(1)} mi${p.recycle ? " · recycling yard" : ""}</option>`).join("")}</select></label>
-      <ol class="trip">${tripSteps(d.kind, pl.name).map(t => `<li>${t}</li>`).join("")}</ol></div>
+      <div class="chips">${[[0, "Off haul material"], [3, "Deliver material"], [asphalt ? d.kind : 1, "Asphalt paving"]].map(([i, l]) => `<button class="pick" type="button" data-act="rq-kind:${i}" aria-pressed="${l === "Asphalt paving" ? asphalt : d.kind === i}">${l}</button>`).join("")}
+        ${KINDS.slice(BUILTIN_KINDS).map((k, x) => `<button class="pick" type="button" data-act="rq-kind:${x + BUILTIN_KINDS}" aria-pressed="${d.kind === x + BUILTIN_KINDS}">${esc(k)}</button>`).join("")}</div>
+      ${asphalt ? `<div class="chips">${[[1, "Deliver asphalt"], [2, "Grindings out, asphalt in"]].map(([i, l]) => `<button class="pick" type="button" data-act="rq-kind:${i}" aria-pressed="${d.kind === i}">${l}</button>`).join("")}</div>` : ""}
+      ${d.kind === 0 || d.kind === 3 ? `<strong style="font-size:14px">${d.kind === 0 ? "What are they hauling?" : "What are they bringing?"}</strong>
+        <div class="chips">${(d.kind === 0 ? OFF_MATS : DEL_MATS).map(m => `<button class="pick" type="button" data-act="rq-mat:${esc(m)}" aria-pressed="${d.material === m}">${esc(m)}</button>`).join("")}</div>` : ""}</div>
+    ${d.kind === 0 || d.kind === 3 ? routeSiteCard(d, pt, pl) : `<div class="card"><label class="field">${asphalt ? "Asphalt plant" : "Plant or dump site"} (closest first)<select id="rq-plant">${plants.map(({ p, mi }) => `<option value="${p.id}" ${p.id === d.plant ? "selected" : ""}>${esc(p.name)} · ${mi.toFixed(1)} mi${p.recycle ? " · recycling yard" : ""}</option>`).join("")}</select></label>
+      <ol class="trip">${tripSteps(d.kind, pl.name).map(t => `<li>${t}</li>`).join("")}</ol></div>`}
     <div class="card"><div class="row"><h2>Which trucks?</h2><span class="muted num">${n} total</span></div>
       ${shown.map(t => `<div class="typecount"><div class="tline">${truckPic(t)}<div><strong>${esc(TYPES[t].name)}</strong> <span class="${d.boost ? "good-ink" : "muted"} num" style="font-size:13px">$${TYPES[t].rate + (d.boost || 0)}/hr</span><div class="muted" style="font-size:13px">${nearby(t, d.radius)} nearby · ${esc(TYPES[t].spec)}</div></div></div>
         <div class="stepper"><button type="button" data-act="rq-dec:${t}" aria-label="Fewer ${esc(TYPES[t].name)}s">−</button><output class="num">${d.counts[t] || 0}</output><button type="button" data-act="rq-inc:${t}" aria-label="More ${esc(TYPES[t].name)}s">+</button></div></div>`).join("")}
@@ -2835,9 +2900,10 @@ function reqOptions() {
     <button class="btn pin" type="button" data-act="rq-send" ${n ? "" : "disabled"}>Request ${n} truck${n === 1 ? "" : "s"} ${when}</button>`;
 }
 function sendRequest() {
-  const d = ui.req, pl = plant(d.plant), del = d.kind === 1, n = reqTotal(), id = "J-" + S.nextId++;
+  const d = ui.req, pl = plant(d.plant), del = d.kind === 1 || d.kind === 3, n = reqTotal(), id = "J-" + S.nextId++;
+  if ((d.kind === 0 || d.kind === 3) && !usedSites(d.kind).includes(pl.id)) usedSites(d.kind).unshift(pl.id);
   const sitePt = { lat: d.place.lat, lng: d.place.lng }, plPt = { lat: pl.lat, lng: pl.lng };
-  const siteTxt = `Job site: ${d.place.name}, ${d.place.sub}`, plTxt = `${pl.name}, ${pl.addr}`;
+  const siteTxt = `Job site: ${d.place.name}, ${d.place.sub}`, plTxt = pl.site === "custom" ? pl.addr : `${pl.name}, ${pl.addr}`;
   const needs = Object.fromEntries(ON().filter(t => d.counts[t]).map(t => [t, d.counts[t]]));
   const sentTo = Object.keys(needs).reduce((s, t) => s + nearby(t, d.radius), 0);
   let pj = d.project && proj(d.project);
@@ -2846,6 +2912,7 @@ function sendRequest() {
     pts: { pickup: del ? plPt : sitePt, dropoff: del ? sitePt : plPt }, pickup: del ? plTxt : siteTxt, dropoff: del ? siteTxt : plTxt,
     dayN: d.day, date: dayName(d.day), start: d.day ? d.time : nowTime(), hours: d.hours, needs,
     rate: Object.fromEntries(ON().map(t => [t, TYPES[t].rate + (d.boost || 0)])), boost: d.boost || 0, notes: d.note.trim(), approved: false,
+    material: d.kind === 0 || d.kind === 3 ? d.material : null, siteNote: (d.siteNote || "").trim(),
     dsp: { contact: `${ME_CONTACT.name}, ${ME_CONTRACTOR}`, phone: ME_CONTACT.phone, notes: d.note.trim() }, updates: [], feed: [], assignments: [],
     req: { status: "searching", radius: d.radius, sentTo, plantN: asphaltJob(d.kind) ? Math.min(d.plantN, n) : 0, t0: Date.now(), live: d.day === 0, now: d.day === 0 } };
   S.jobs.unshift(j); ui.req = null; ui.tab = "jobs"; ui.view = "job:" + id;
@@ -2903,7 +2970,7 @@ function plantDetail(p) {
 Object.assign(ACTS, {
   "rq-new": () => { ui.req = newReq(); ui.view = null; window.scrollTo(0, 0); },
   "rq-cancel": () => { ui.req = null; },
-  "rq-pick": i => { const d = ui.req; d.place = PLACES[+i]; d.plant = bestPlant(d.place, d.kind); d.step = "opt"; window.scrollTo(0, 0); },
+  "rq-pick": i => { takePlace(ui.req, PLACES[+i]); },
   "rq-g": i => { const d = ui.req, p = d.gs && d.gs[+i]; if (!p) return false;
     const place = p.toPlace();
     place.fetchFields({ fields: ["location", "addressComponents", "formattedAddress"] })
@@ -2918,10 +2985,15 @@ Object.assign(ACTS, {
         .catch(e => { if (denied(e)) { G.noPlaces = true; act("rq-addr"); } else toast("Couldn't look up that address. Try again."); });   // Places off: use the typed address as before
       return false;
     }
-    d.place = { name: q.split(",")[0], sub: q.includes(",") ? q.split(",").slice(1).join(",").trim() : "Near " + (ui.from || "Oakland") + ", CA", lat: SITE.lat + 0.008, lng: SITE.lng + 0.008 };   // until the real app geocodes the address
-    d.plant = bestPlant(d.place, d.kind); d.step = "opt"; window.scrollTo(0, 0); },
+    takePlace(d, { name: q.split(",")[0], sub: q.includes(",") ? q.split(",").slice(1).join(",").trim() : "Near " + (ui.from || "Oakland") + ", CA", lat: SITE.lat + 0.008, lng: SITE.lng + 0.008 }); },   // until the real app geocodes the address
   "rq-back": () => { ui.req.step = "where"; },
-  "rq-kind": i => { const d = ui.req; d.kind = +i; if (!asphaltJob(d.kind)) d.plantN = 0; if (asphaltJob(d.kind) && plant(d.plant).recycle) d.plant = bestPlant(d.place, d.kind); },
+  "rq-kind": i => { const d = ui.req, was = d.kind; d.kind = +i; if (!asphaltJob(d.kind)) d.plantN = 0;
+    if (d.kind === 0 || d.kind === 3) { if (was !== d.kind) { d.material = d.kind === 0 ? "Dirt" : "Base rock"; d.plant = bestPlant(d.place, d.kind, d.material); } }
+    else if (!plant(d.plant) || plant(d.plant).recycle || plant(d.plant).site) d.plant = bestPlant(d.place, d.kind); },
+  "rq-mat": m => { const d = ui.req; d.material = m; if (!routeSites(d.place, d.kind, m).some(x => x.p.id === d.plant)) d.plant = bestPlant(d.place, d.kind, m); },
+  "rq-site": id => { ui.req.plant = id; },
+  "rq-site-new": () => { const d = ui.req; d.jq = d.q; d.q = ""; d.gs = null; d.step = "site"; window.scrollTo(0, 0); },
+  "rq-site-back": () => { const d = ui.req; d.q = d.jq || ""; d.gs = null; d.step = "opt"; window.scrollTo(0, 0); },
   "rq-inc": t => { const d = ui.req; d.counts[t] = Math.min(25, (d.counts[t] || 0) + 1); },
   "rq-dec": t => { const d = ui.req; d.counts[t] = Math.max(0, (d.counts[t] || 0) - 1); d.plantN = Math.min(d.plantN, reqTotal()); },
   "rq-more": () => { ui.req.more = true; },
@@ -2939,8 +3011,8 @@ Object.assign(ACTS, {
     ui.req = newReq(); ui.req.project = id; ui.view = null;
     ui.req.day = n != null && n !== "" ? +n : (st.days.find(d => d.n >= 1 && !d.js.length) || { n: 1 }).n;
     if (last) { const sp = siteP(last), [nm, ...rest] = siteText(last).split(", "), pl = projPlant(last);
-      ui.req.place = { name: nm, sub: rest.join(", ") || "", lat: sp.lat, lng: sp.lng }; ui.req.kind = last.kindIx; ui.req.counts = { ...last.needs };
-      ui.req.plant = pl ? pl.id : bestPlant(ui.req.place, last.kindIx); if (TIMES.includes(last.start)) ui.req.time = last.start; ui.req.hours = last.hours || ui.req.hours; ui.req.step = "opt"; }
+      ui.req.place = { name: nm, sub: rest.join(", ") || "", lat: sp.lat, lng: sp.lng }; ui.req.kind = last.kindIx; ui.req.counts = { ...last.needs }; if (last.material) ui.req.material = last.material; ui.req.siteNote = last.siteNote || "";
+      ui.req.plant = pl ? pl.id : bestPlant(ui.req.place, last.kindIx, ui.req.material); if (TIMES.includes(last.start)) ui.req.time = last.start; ui.req.hours = last.hours || ui.req.hours; ui.req.step = "opt"; }
     window.scrollTo(0, 0); },
   "pj-export": id => { const p = proj(id); toast(`In the full app this downloads every load ticket, hour and truck for ${p ? p.name : "the project"} as a spreadsheet.`); return false; },
   "c-reqday": n => { ACTS["rq-new"](); ui.req.day = +n; },
@@ -3402,7 +3474,11 @@ function clockBar(t) {
 /* Dispatch: what time and where the driver has to be, at the top of the day.
    Asphalt jobs can start some trucks at the plant; everyone else starts at the job site. */
 const startMs = j => { const m = /(\d+):(\d+)\s*(AM|PM)/i.exec(j.start || ""); if (!m) return null; let h = +m[1] % 12; if (/pm/i.test(m[3])) h += 12; return at(h, +m[2]); };
-const reportAt = (j, a) => startsAt(j, a) === "plant" ? { what: "the plant", where: destText(j) } : { what: "the job site", where: siteText(j) };
+// The other end of the trip as a site we know (name and street address apart), when it's one of ours
+const destSite = j => j.pts ? projPlant(j) : null;
+const destLine = j => { const x = destSite(j); return x ? (x.site === "custom" ? x.addr : `${x.name} · ${x.addr}`) : destText(j); };
+const reportAt = (j, a) => { if (startsAt(j, a) !== "plant") return { what: "the job site", where: siteText(j) };
+  const x = destSite(j); return { what: j.kindIx === 3 ? (x ? x.name : short(destText(j))) : "the plant", where: x ? x.addr : destText(j) }; };
 function reportCard(j, a) {
   const r = reportAt(j, a), d = j.dsp || {}, ms = startMs(j), left = ms == null ? null : Math.round((ms - demoNow()) / 60000);
   const when = left == null ? "" : left > 0 ? `in ${left >= 60 ? Math.floor(left / 60) + " hr " : ""}${left % 60 ? (left % 60) + " min" : ""}`.trim() : left > -10 ? "now" : "start time has passed";
@@ -3412,6 +3488,10 @@ function reportCard(j, a) {
       <h2 style="font-size:22px;line-height:1.2">Be at ${esc(r.what)} at ${esc(j.start)}</h2>
       <span style="font-size:15px">${esc(r.where.replace(/^Job site: /, ""))}</span>
       ${d.staging || d.gate ? `<div class="sum">${d.staging ? `<div class="row"><span>Staging</span><span style="text-align:right">${esc(d.staging)}</span></div>` : ""}${d.gate ? `<div class="row"><span>Gate</span><span style="text-align:right">${esc(d.gate)}</span></div>` : ""}</div>` : ""}
+      ${j.kindIx < BUILTIN_KINDS ? `<div style="border-top:1px solid var(--line);padding-top:8px"><span class="eyebrow">The trip</span>
+        <ol class="trip" style="margin:4px 0 0">${tripSteps(j.kindIx, short(destText(j)), j.material).map(t => `<li>${t}</li>`).join("")}</ol>
+        <span class="muted" style="font-size:12.5px">${j.kindIx === 3 ? "Load at" : "Dump at"} ${esc(destLine(j))}${j.pts ? ` · ${miles(siteP(j), destP(j)).toFixed(0)} mi from the job` : ""}</span></div>` : ""}
+      ${j.siteNote ? `<div class="msg" style="background:var(--act-bg);color:var(--act-deep)"><strong>${j.kindIx === 3 ? "Load" : "Dump"} site:</strong> ${esc(j.siteNote)}</div>` : ""}
       <span class="muted" style="font-size:12.5px">${esc(j.name)} · ${esc(j.by)} · ${esc(kindOf(j))}</span></div>`;
 }
 function driverDay(t, { j, a }, ask, next) {
@@ -3495,7 +3575,9 @@ function driverJobOffer(j) {
       <div class="row"><span>About ${hrs} hours</span><strong class="num">${money0(paidHrs(hrs) * rate * (1 - FEE))} to you</strong></div>
       <div class="row"><span>Trucks2U fee</span><span class="num">${pct(FEE)}, already taken out</span></div>
       <div class="row"><span>Spots left</span><span class="num">${openFor(j, t.type)} of ${j.needs[t.type]} ${esc(tname(t.type).toLowerCase())}s</span></div>
-      <div class="row"><span>You start at</span><span style="text-align:right">${esc(plantStart || "The job site")}</span></div></div>
+      <div class="row"><span>You start at</span><span style="text-align:right">${esc(plantStart || (j.kindIx === 3 ? destText(j) : "The job site"))}</span></div>
+      ${j.kindIx === 0 || j.kindIx === 3 ? `<div class="row"><span>${j.kindIx === 3 ? "Load at" : "Dump at"}</span><span style="text-align:right">${esc(destText(j))}</span></div>` : ""}</div>
+      ${j.siteNote ? `<div class="msg"><strong>${j.kindIx === 3 ? "Load" : "Dump"} site:</strong> ${esc(j.siteNote)}</div>` : ""}
       ${dsp(j).notes ? `<div class="msg"><strong>Notes from the contractor:</strong> ${esc(dsp(j).notes)}</div>` : ""}</div>
     ${clash ? `<p style="color:var(--bad);font-size:14px">You already have a job ${j.dayN === 0 ? "today" : j.dayN === 1 ? "tomorrow" : "on " + esc(j.date)}. You can take one job a day.</p>` : ""}
     <p class="muted" style="font-size:12.5px">The first drivers to accept get the spots. You get the on-site contact once you accept.</p>
@@ -4415,7 +4497,7 @@ function screen() {
   if (ui.dsu) return dsuScreen();
   if (ui.signup) return signupScreen();
   if (ui.role === "contractor") {
-    if (ui.req) return ui.req.step === "where" ? reqWhere() : reqOptions();
+    if (ui.req) return ui.req.step === "where" ? reqWhere() : ui.req.step === "site" ? reqSite() : reqOptions();
     // Computer layout: the list stays on the left and the job or report opens on the right
     if (v === "alljobs") return contractorAllJobs(false);
     if (v && v.startsWith("proj:")) return isWide() ? split(contractorAllJobs(true), projectPage(proj(v.slice(5)))) : projectPage(proj(v.slice(5)));
@@ -4546,6 +4628,7 @@ document.addEventListener("input", e => {
   if (setDraftFrom(el)) return;
   if (el.id === "rq-q" && ui.req) { ui.req.q = el.value; $("#rq-results").innerHTML = placeList(el.value.trim()); gSuggest(el.value.trim()); }
   if (el.id === "rq-note" && ui.req) ui.req.note = el.value;
+  if (el.id === "rq-snote" && ui.req) ui.req.siteNote = el.value;
 });
 document.addEventListener("change", e => {
   const el = e.target;
