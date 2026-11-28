@@ -1214,7 +1214,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <script>
 /* ================= Business settings (Admin › Settings) =================
    The app has no server yet, so settings are saved in this browser only. Every screen reads them live. */
-const SET_KEY = "trucks2u-settings-v2";
+const SET_KEY = "trucks2u-settings-v3";   // v3: two truck types; older saved settings are left behind
 const clone = o => JSON.parse(JSON.stringify(o));
 const SETTINGS_SEED = {
   fee: 0.07,        // Trucks2U fee, taken from the driver's pay (brokers usually keep 10 to 12%)
@@ -1222,17 +1222,11 @@ const SETTINGS_SEED = {
   broker: 0.11,     // what a typical broker keeps; only shown to contractors as a comparison
   bfee: 15,         // fleets/brokers dispatching their own trucks to their own customers: $ per truck per day (placeholder)
   payday: "Friday", // weekly payout day
-  types: {          // main = shown first when ordering; the rest sit under "More truck types"
-    w10: { name: "10 wheeler", short: "10W", spec: "3 axles · about 15 tons a load", rate: 115, main: true },
-    w12: { name: "12 wheeler", short: "12W", spec: "4 axles · about 19 tons a load", rate: 130, main: true },
-    sd:  { name: "Super dumper", short: "SD", spec: "5+ axles · about 26 tons a load", rate: 150, main: true },
-    bd:  { name: "Bottom dump", short: "BD", spec: "About 25 tons a load", rate: 140 },
-    sdd: { name: "Side dump", short: "SDT", spec: "About 25 tons a load", rate: 145 },
-    tr:  { name: "Transfer", short: "TR", spec: "About 27 tons a load", rate: 145 },
-    wt:  { name: "Water truck", short: "WT", spec: "2,000 to 4,000 gallons", rate: 125 },
-    fb:  { name: "Flatbed", short: "FB", spec: "Materials and equipment", rate: 120 },
-    lb:  { name: "Lowboy", short: "LB", spec: "Moves rollers and pavers", rate: 165 }
+  types: {          // For now: dump trucks and super dumps only, both $125/hr (Bay Area going rate)
+    w10: { name: "Dump truck", short: "DT", spec: "3 axles · about 15 tons a load", rate: 125, main: true },
+    sd:  { name: "Super dump", short: "SD", spec: "5+ axles · about 26 tons a load", rate: 125, main: true }
   },
+
   // The first three job types decide the route (where trucks load and dump), so they can be renamed but not removed.
   kinds: ["Haul off grindings", "Deliver asphalt", "Round trip: grindings out, asphalt in"],
   times: ["5:00 AM", "5:30 AM", "6:00 AM", "6:30 AM", "7:00 AM", "8:00 AM", "6:00 PM", "7:00 PM", "8:00 PM"],
@@ -1351,7 +1345,7 @@ const DEFAULT_CONTRACTOR = "Lucas Paving", DEFAULT_CONTACT = { name: "Al Perez",
 let ME_CONTRACTOR = DEFAULT_CONTRACTOR, ME_CONTACT = { ...DEFAULT_CONTACT };   // a new contractor who signs up becomes "me"
 const ME_OWNER = "Delgado Hauling";   // the broker we view as: more than one truck, with hired drivers
 const MY_TRUCKS = [
-  { id: "T-14", type: "w12", plate: "4XKD218" },
+  { id: "T-14", type: "w10", plate: "4XKD218" },
   { id: "T-30", type: "w10", plate: "6JPL553" }
 ];
 const MY_TRUCKS_SEED = MY_TRUCKS.map(t => t.type);   // so Reset demo puts truck types back
@@ -1369,7 +1363,7 @@ const hiredView = () => { try { return ui.role === "hired"; } catch (e) { return
 const meName = () => hiredView() ? HIRED : ME_DRIVER, mePhone = () => hiredView() ? HIRED_PHONE : ME_PHONE;
 // Sample owner-operators who accept requests in the demo
 const NAMES = ["Pedro V.", "Luis O.", "Dana K.", "Tam N.", "Ben C.", "Ana R.", "Raj P.", "Mike H.", "Joe S.", "Carlos M.", "Steve B.", "Rosa G.", "Dev P.", "Frank T.", "Lena W.", "Omar A.", "Jim W.", "Tony V.", "Kim L.", "Sal D."];
-const DTYPES = ["w10", "w12", "sd", "w12", "bd", "w10", "tr", "w12", "sd", "wt", "w10", "w12", "lb", "sd", "w12", "sdd", "w10", "fb", "w12", "sd"];
+const DTYPES = ["w10", "w10", "sd", "w10", "sd", "w10", "sd", "w10", "sd", "w10", "w10", "w10", "sd", "sd", "w10", "sd", "w10", "sd", "w10", "sd"];
 const DRIVERS = NAMES.map((n, i) => ({ id: "d" + i, name: n, type: DTYPES[i], rating: (4.7 + ((i * 7) % 3) / 10).toFixed(1),
   truck: n.split(" ").map(w => w[0]).join("") + "-" + (i + 2), phone: "(510) 555-01" + String(10 + i).padStart(2, "0") }));
 const EXTRA_NAMES = ["Hector L.", "Gary P.", "Nina S.", "Paul D.", "Vince R.", "Iris M.", "Ted B.", "Mona F."];
@@ -1385,7 +1379,7 @@ const crewOf = (...ix) => ix.map(i => sampleAsg(DRIVERS[i], { confirmed: true })
 /* ================= Demo data ================= */
 function seed() {
   const lucas = { by: ME_CONTRACTOR };
-  const day = n => ({ dayN: n, date: dayName(n) }), RATE = { w10: 115, w12: 130, sd: 150 };
+  const day = n => ({ dayN: n, date: dayName(n) }), RATE = { w10: 125, sd: 125 };
   return {
     nextId: 1053,
     // Projects: one road or lot job that runs over several days. Each day's truck request (a job) belongs to one.
@@ -1406,7 +1400,7 @@ function seed() {
       {
         id: "J-1042", ...lucas, project: "P-MAIN", name: "Main St mill and overlay", kindIx: 2, pts: { pickup: { lat: 37.7985, lng: -122.2575 }, dropoff: { lat: 37.763, lng: -122.213 } },
         pickup: "Job site: Main St, Oak Ave to 5th St", dropoff: "Gallagher & Burk, 344 High St, Oakland",
-        dayN: 0, date: "Today", start: "6:00 AM", hours: 10, needs: { w10: 2, w12: 3, sd: 1 }, rate: { w10: 115, w12: 130, sd: 150 },
+        dayN: 0, date: "Today", start: "6:00 AM", hours: 10, needs: { w10: 5, sd: 1 }, rate: RATE,
         notes: "Stage on Oak Ave shoulder. Hard hats and vests on site.", approved: false,
         dsp: { contact: "Mike Lucas, foreman", phone: "(510) 555-0187", gate: "No gate. Enter from Oak Ave, flagger will wave you in.", staging: "Oak Ave shoulder, north side. Stay out of the bike lane.",
           order: "G&B order 77412", mix: "1/2 in. HMA Type A, 64-10", ppe: "Hard hat, vest, safety glasses", notes: "Tarp every load of hot mix. Back in from 5th St only; Main St is one lane until 2 PM." },
@@ -1416,9 +1410,9 @@ function seed() {
         ],
         feed: [ { time: "9:22 AM", who: "Sam Diaz (T-14)", text: "Waiting at the plant. About 10 minutes behind the paver.", at: 0 } ],
         assignments: [
-          { truck: "T-14", type: "w12", owner: ME_OWNER, driver: "Sam Diaz", phone: "(510) 555-0171", status: "onsite", checkIn: "5:52 AM", hours: null,
+          { truck: "T-14", type: "w10", owner: ME_OWNER, driver: "Sam Diaz", phone: "(510) 555-0171", status: "onsite", checkIn: "5:52 AM", hours: null,
             tickets: [ { no: "448712", tons: 18.6, time: "7:15 AM", photo: null }, { no: "448790", tons: 19.1, time: "9:02 AM", photo: null } ] },
-          { truck: "R-3", type: "w12", owner: "R&J Trucking", phone: "(510) 555-0172", status: "onsite", checkIn: "5:58 AM", hours: null,
+          { truck: "R-3", type: "w10", owner: "R&J Trucking", phone: "(510) 555-0172", status: "onsite", checkIn: "5:58 AM", hours: null,
             tickets: [ { no: "448715", tons: 18.9, time: "7:24 AM", photo: null } ] },
           { truck: "B-7", type: "w10", owner: "Bautista Transport", phone: "(510) 555-0173", status: "onsite", checkIn: "6:04 AM", hours: null,
             tickets: [ { no: "448722", tons: 14.8, time: "7:40 AM", photo: null } ] },
@@ -1428,7 +1422,7 @@ function seed() {
       {
         id: "J-TEST", ...lucas, name: "TEST JOB: practice clock in and out", kindIx: 0, test: true, pts: { pickup: { lat: 37.7815, lng: -122.2365 }, dropoff: { lat: 37.744, lng: -122.199 } },
         pickup: "Job site: Test job site, Oakland", dropoff: "Argent Materials, 8300 Baldwin St, Oakland",
-        dayN: 0, date: "Today", start: "9:30 AM", hours: 6, needs: { sd: 1 }, rate: { w10: 115, w12: 130, sd: 150 },
+        dayN: 0, date: "Today", start: "9:30 AM", hours: 6, needs: { sd: 1 }, rate: RATE,
         notes: "Practice job for trying the time clock. Nothing is billed.", approved: false,
         dsp: { contact: "Al Perez, Lucas Paving", phone: "(510) 555-0100", staging: "Along the curb, north side", ppe: "Hard hat and vest", notes: "Practice job for trying the time clock. Nothing is billed." },
         updates: [ { time: "9:25 AM", text: "Welcome to the test job. Clock in, add a load ticket, take a break, then clock out.", readBy: [] } ],
@@ -1437,19 +1431,19 @@ function seed() {
       {
         id: "J-1038", ...lucas, project: "P-LAKE", name: "Lakeside lot repave", kindIx: 0, pts: { pickup: { lat: 37.808, lng: -122.253 }, dropoff: { lat: 37.73, lng: -122.18 } },
         pickup: "Lakeside Plaza, 300 Shore Rd", dropoff: "County recycling yard, 88 Quarry Rd",
-        dayN: -1, date: "Yesterday", start: "7:00 AM", hours: 9, needs: { w12: 2 }, rate: { w10: 115, w12: 130, sd: 150 },
+        dayN: -1, date: "Yesterday", start: "7:00 AM", hours: 9, needs: { w10: 2 }, rate: RATE,
         notes: "", approved: false,
         assignments: [
-          { truck: "T-14", type: "w12", owner: ME_OWNER, driver: "Sam Diaz", status: "done", checkIn: "6:55 AM", hours: 9.5,
+          { truck: "T-14", type: "w10", owner: ME_OWNER, driver: "Sam Diaz", status: "done", checkIn: "6:55 AM", hours: 9.5,
             tickets: [ { no: "77104", tons: 18.2, time: "8:10 AM", photo: null }, { no: "77131", tons: 18.7, time: "10:20 AM", photo: null }, { no: "77160", tons: 18.4, time: "1:05 PM", photo: null } ] },
-          { truck: "R-5", type: "w12", owner: "R&J Trucking", status: "done", checkIn: "6:58 AM", hours: 9.5,
+          { truck: "R-5", type: "w10", owner: "R&J Trucking", status: "done", checkIn: "6:58 AM", hours: 9.5,
             tickets: [ { no: "77108", tons: 18.0, time: "8:22 AM", photo: null }, { no: "77140", tons: 18.8, time: "10:41 AM", photo: null } ] }
         ]
       },
       {
         id: "J-1047", ...lucas, project: "P-RT9", name: "Route 9 shoulder widening", kindIx: 1, pts: { pickup: { lat: 37.763, lng: -122.213 }, dropoff: { lat: 37.705, lng: -122.08 } },
         pickup: "Gallagher & Burk, 344 High St, Oakland", dropoff: "Route 9, mile 14 to 16",
-        dayN: 1, date: "Tomorrow", start: "5:30 AM", hours: 10, needs: { w10: 1, w12: 2, sd: 2 }, rate: { w10: 115, w12: 135, sd: 155 },
+        dayN: 1, date: "Tomorrow", start: "5:30 AM", hours: 10, needs: { w10: 3, sd: 2 }, rate: RATE,
         notes: "Night crew handoff at 5:15 AM. Tarps required.", approved: false,
         dsp: { contact: "Al Perez, Lucas Paving", phone: "(510) 555-0100", notes: "Night crew handoff at 5:15 AM. Tarps required." },
         assignments: [
@@ -1461,10 +1455,10 @@ function seed() {
       {
         id: "J-1031", ...lucas, project: "P-HESP", name: "Hesperian Blvd overlay", kindIx: 2, pts: { pickup: { lat: 37.66564, lng: -122.11815 }, dropoff: { lat: 37.763, lng: -122.213 } },
         pickup: "Job site: Hesperian Blvd & W A St, San Lorenzo", dropoff: "Gallagher & Burk, 344 High St, Oakland",
-        ...day(-3), start: "6:00 AM", hours: 9, needs: { w12: 2, sd: 1 }, rate: RATE, notes: "", approved: true, stars: 5,
+        ...day(-3), start: "6:00 AM", hours: 9, needs: { w10: 2, sd: 1 }, rate: RATE, notes: "", approved: true, stars: 5,
         assignments: [
-          { truck: "T-14", type: "w12", owner: ME_OWNER, driver: "Sam Diaz", status: "done", checkIn: "5:50 AM", hours: 9, tickets: [ { no: "447910", tons: 18.4, time: "7:05 AM", photo: null }, { no: "447981", tons: 18.9, time: "9:40 AM", photo: null }, { no: "448033", tons: 18.6, time: "12:20 PM", photo: null } ] },
-          { truck: "R-3", type: "w12", owner: "R&J Trucking", status: "done", checkIn: "5:55 AM", hours: 9.5, tickets: [ { no: "447915", tons: 18.8, time: "7:18 AM", photo: null }, { no: "447990", tons: 19.0, time: "10:02 AM", photo: null }, { no: "448041", tons: 18.5, time: "12:45 PM", photo: null } ] },
+          { truck: "T-14", type: "w10", owner: ME_OWNER, driver: "Sam Diaz", status: "done", checkIn: "5:50 AM", hours: 9, tickets: [ { no: "447910", tons: 18.4, time: "7:05 AM", photo: null }, { no: "447981", tons: 18.9, time: "9:40 AM", photo: null }, { no: "448033", tons: 18.6, time: "12:20 PM", photo: null } ] },
+          { truck: "R-3", type: "w10", owner: "R&J Trucking", status: "done", checkIn: "5:55 AM", hours: 9.5, tickets: [ { no: "447915", tons: 18.8, time: "7:18 AM", photo: null }, { no: "447990", tons: 19.0, time: "10:02 AM", photo: null }, { no: "448041", tons: 18.5, time: "12:45 PM", photo: null } ] },
           { truck: "M-2", type: "sd", owner: "Moreno Bros", status: "done", checkIn: "6:05 AM", hours: 8.5, tickets: [ { no: "447922", tons: 24.6, time: "7:40 AM", photo: null }, { no: "448002", tons: 25.1, time: "11:15 AM", photo: null } ] }
         ]
       },
@@ -1480,65 +1474,65 @@ function seed() {
       {
         id: "J-1044", ...lucas, project: "P-CV", name: "Castro Valley Blvd patch paving", kindIx: 1, pts: { pickup: { lat: 37.763, lng: -122.213 }, dropoff: { lat: 37.69549, lng: -122.07399 } },
         pickup: "Gallagher & Burk, 344 High St, Oakland", dropoff: "Job site: Castro Valley Blvd & Redwood Rd, Castro Valley",
-        ...day(0), start: "6:30 AM", hours: 8, needs: { w12: 1, sd: 1 }, rate: RATE, notes: "Patch crew works the eastbound lanes first.", approved: false,
+        ...day(0), start: "6:30 AM", hours: 8, needs: { w10: 1, sd: 1 }, rate: RATE, notes: "Patch crew works the eastbound lanes first.", approved: false,
         dsp: { contact: "Al Perez, Lucas Paving", phone: "(510) 555-0100", staging: "Redwood Rd, south of the boulevard", notes: "Patch crew works the eastbound lanes first." },
         feed: [ { time: "8:50 AM", who: "Silva Trucking (S-9)", text: "Loaded, heading back to the job.", at: 0 } ],
         assignments: [
-          { truck: "R-5", type: "w12", owner: "R&J Trucking", phone: "(510) 555-0172", status: "onsite", checkIn: "6:15 AM", hours: null, tickets: [ { no: "448750", tons: 18.7, time: "8:05 AM", photo: null } ] },
+          { truck: "R-5", type: "w10", owner: "R&J Trucking", phone: "(510) 555-0172", status: "onsite", checkIn: "6:15 AM", hours: null, tickets: [ { no: "448750", tons: 18.7, time: "8:05 AM", photo: null } ] },
           { truck: "S-9", type: "sd", owner: "Silva Trucking", phone: "(510) 555-0177", status: "onsite", checkIn: "6:20 AM", hours: null, tickets: [ { no: "448741", tons: 24.8, time: "7:35 AM", photo: null }, { no: "448801", tons: 25.2, time: "8:45 AM", photo: null } ] }
         ]
       },
       {
         id: "J-1049", ...lucas, project: "P-DOO", name: "Doolittle Dr overlay", kindIx: 2, pts: { pickup: { lat: 37.71627, lng: -122.1871 }, dropoff: { lat: 37.763, lng: -122.213 } },
         pickup: "Job site: Doolittle Dr & Davis St, San Leandro", dropoff: "Gallagher & Burk, 344 High St, Oakland",
-        ...day(2), start: "6:00 AM", hours: 10, needs: { w12: 2, sd: 1 }, rate: RATE, notes: "", approved: false,
+        ...day(2), start: "6:00 AM", hours: 10, needs: { w10: 2, sd: 1 }, rate: RATE, notes: "", approved: false,
         assignments: [
-          { truck: "T-14", type: "w12", owner: ME_OWNER, driver: "Sam Diaz", phone: "(510) 555-0171", status: "assigned", checkIn: null, hours: null, tickets: [], confirmed: true },
-          { truck: "R-3", type: "w12", owner: "R&J Trucking", phone: "(510) 555-0172", status: "assigned", checkIn: null, hours: null, tickets: [], confirmed: true },
+          { truck: "T-14", type: "w10", owner: ME_OWNER, driver: "Sam Diaz", phone: "(510) 555-0171", status: "assigned", checkIn: null, hours: null, tickets: [], confirmed: true },
+          { truck: "R-3", type: "w10", owner: "R&J Trucking", phone: "(510) 555-0172", status: "assigned", checkIn: null, hours: null, tickets: [], confirmed: true },
           { truck: "M-2", type: "sd", owner: "Moreno Bros", phone: "(510) 555-0175", status: "assigned", checkIn: null, hours: null, tickets: [], confirmed: true }
         ]
       },
       {
         id: "J-1050", ...lucas, project: "P-MIS", name: "Mission Blvd mill and fill", kindIx: 2, pts: { pickup: { lat: 37.63639, lng: -122.05457 }, dropoff: { lat: 37.598, lng: -121.886 } },
         pickup: "Job site: Mission Blvd & Tennyson Rd, Hayward", dropoff: "Martin Marietta, 7999 Athenour Way, Sunol",
-        ...day(3), start: "6:00 AM", hours: 10, needs: { w10: 1, w12: 2, sd: 2 }, rate: RATE, notes: "", approved: false,
+        ...day(3), start: "6:00 AM", hours: 10, needs: { w10: 3, sd: 2 }, rate: RATE, notes: "", approved: false,
         assignments: [
           { truck: "B-7", type: "w10", owner: "Bautista Transport", phone: "(510) 555-0173", status: "assigned", checkIn: null, hours: null, tickets: [], confirmed: true },
-          { truck: "R-5", type: "w12", owner: "R&J Trucking", phone: "(510) 555-0172", status: "assigned", checkIn: null, hours: null, tickets: [], confirmed: false }
+          { truck: "R-5", type: "w10", owner: "R&J Trucking", phone: "(510) 555-0172", status: "assigned", checkIn: null, hours: null, tickets: [], confirmed: false }
         ]
       },
       {
         id: "J-1051", ...lucas, project: "P-DUB", name: "Dublin Blvd overlay", kindIx: 1, pts: { pickup: { lat: 37.688, lng: -121.836 }, dropoff: { lat: 37.70603, lng: -121.92357 } },
         pickup: "Vulcan Materials, 52 El Charro Rd, Pleasanton", dropoff: "Job site: Dublin Blvd & Village Pkwy, Dublin",
-        ...day(5), start: "7:00 AM", hours: 8, needs: { w12: 2, sd: 2 }, rate: RATE, notes: "", approved: false,
+        ...day(5), start: "7:00 AM", hours: 8, needs: { w10: 2, sd: 2 }, rate: RATE, notes: "", approved: false,
         assignments: [ { truck: "S-9", type: "sd", owner: "Silva Trucking", phone: "(510) 555-0177", status: "assigned", checkIn: null, hours: null, tickets: [], confirmed: false } ]
       },
       {
         id: "J-1052", ...lucas, project: "P-FRE", name: "Fremont Blvd repave", kindIx: 2, pts: { pickup: { lat: 37.54069, lng: -121.97317 }, dropoff: { lat: 37.556, lng: -121.862 } },
         pickup: "Job site: Fremont Blvd & Stevenson Blvd, Fremont", dropoff: "DeSilva Gates, 6527 Calaveras Rd, Sunol",
-        ...day(9), start: "6:00 AM", hours: 10, needs: { w10: 2, w12: 2, sd: 2 }, rate: RATE, notes: "", approved: false,
+        ...day(9), start: "6:00 AM", hours: 10, needs: { w10: 4, sd: 2 }, rate: RATE, notes: "", approved: false,
         assignments: []
       },
       // Other contractors' jobs: drivers, owners and brokers see these; Lucas Paving doesn't
       { id: "J-2101", by: "Bay Cities Grading", crating: "4.8", name: "Harbor Blvd & 2nd St", kindIx: 0, kindText: "Haul off dirt",
         pts: { pickup: { lat: 37.9358, lng: -122.3477 }, dropoff: { lat: 37.935, lng: -122.412 } },
         pickup: "Job site: Harbor Blvd & 2nd St, Richmond", dropoff: "Dutra Materials, 961 Stenmark Dr, Richmond",
-        dayN: 1, date: dayName(1), start: "7:00 AM", hours: 8, needs: { w12: 4, sd: 2 }, rate: { w12: 130, sd: 150 }, approved: false,
+        dayN: 1, date: dayName(1), start: "7:00 AM", hours: 8, needs: { w10: 4, sd: 2 }, rate: RATE, approved: false,
         dsp: { contact: "Maria, Bay Cities Grading", phone: "(510) 555-0163", notes: "Dump site is the Dutra yard on Stenmark Dr." }, assignments: crewOf(1, 3, 7, 2) },
       { id: "J-2102", by: "Delta Paving", crating: "4.6", name: "Lakeside Plaza parking lot", kindIx: 0,
         pts: { pickup: { lat: 37.7249, lng: -122.1561 }, dropoff: { lat: 37.744, lng: -122.199 } },
         pickup: "Job site: Lakeside Plaza, 300 Shore Rd, San Leandro", dropoff: "Argent Materials, 8300 Baldwin St, Oakland",
-        dayN: 2, date: dayName(2), start: "5:30 AM", hours: 10, needs: { w10: 3, w12: 4, sd: 3 }, rate: { w10: 115, w12: 130, sd: 150 }, approved: false,
+        dayN: 2, date: dayName(2), start: "5:30 AM", hours: 10, needs: { w10: 7, sd: 3 }, rate: RATE, approved: false,
         dsp: { contact: "Sam, Delta Paving", phone: "(510) 555-0188" }, assignments: crewOf(0, 5, 11, 14, 18, 8) },
       { id: "J-2103", by: "East Bay Paving", crating: "4.9", name: "Foothill Blvd overlay", kindIx: 1,
         pts: { pickup: { lat: 37.556, lng: -121.862 }, dropoff: { lat: 37.694, lng: -122.0864 } },
         pickup: "DeSilva Gates, 6527 Calaveras Rd, Sunol", dropoff: "Job site: Foothill Blvd, Castro Valley",
-        dayN: 3, date: dayName(3), start: "6:00 AM", hours: 8, needs: { w12: 3, sd: 2 }, rate: { w12: 130, sd: 150 }, approved: false,
+        dayN: 3, date: dayName(3), start: "6:00 AM", hours: 8, needs: { w10: 3, sd: 2 }, rate: RATE, approved: false,
         dsp: { contact: "Vic, East Bay Paving", phone: "(510) 555-0121", notes: "Load at 5:30 AM. Tarp every load." }, assignments: crewOf(3, 7, 11, 13) }
     ],
     paidOut: 18420,   // sample: owner's earlier payouts this month
     applicants: [
-      { id: "A1", name: "Kowalski & Sons", trucks: "2 super dumpers", checks: [
+      { id: "A1", name: "Kowalski & Sons", trucks: "2 super dumps", checks: [
         ["USDOT 3184472 active, no out-of-service order", "good", "Checked automatically"],
         ["Commercial auto liability, $1M", "warn", "Certificate uploaded, needs review"],
         ["General liability and workers' comp", "good", "Expires Mar 2027"],
@@ -1594,9 +1588,9 @@ function seed() {
       name: "Summit Dispatch", dispatchedBefore: 212,
       roster: [
         { id: "S-01", owner: "Ortiz Trucking", driver: "Luis Ortiz", type: "w10", docs: "good", phone: "(510) 555-0201" },
-        { id: "S-02", owner: "Ortiz Trucking", driver: "Dan Ortiz", type: "w12", docs: "good", phone: "(510) 555-0202" },
-        { id: "S-05", owner: "Hill Country Haul", driver: "Mike Hill", type: "w12", docs: "good", phone: "(510) 555-0205" },
-        { id: "S-07", owner: "Nguyen Transport", driver: "Tam Nguyen", type: "w12", docs: "expiring", phone: "(510) 555-0207" },
+        { id: "S-02", owner: "Ortiz Trucking", driver: "Dan Ortiz", type: "w10", docs: "good", phone: "(510) 555-0202" },
+        { id: "S-05", owner: "Hill Country Haul", driver: "Mike Hill", type: "w10", docs: "good", phone: "(510) 555-0205" },
+        { id: "S-07", owner: "Nguyen Transport", driver: "Tam Nguyen", type: "w10", docs: "expiring", phone: "(510) 555-0207" },
         { id: "S-09", owner: "Carver & Co", driver: "Ben Carver", type: "sd", docs: "good", phone: "(510) 555-0209" },
         { id: "S-11", owner: "Carver & Co", driver: "Joe Carver", type: "sd", docs: "bad", phone: "(510) 555-0211" },
         { id: "S-14", owner: "Reyes Hauling", driver: "Ana Reyes", type: "w10", docs: "good", phone: "(510) 555-0214" },
@@ -1604,9 +1598,9 @@ function seed() {
       ],
       jobs: [
         { id: "B-301", customer: "Greenfield Excavating", name: "Subdivision pad, Lot 12-20", kind: "Haul off dirt", dayN: 0, date: "Today", start: "6:30 AM",
-          pickup: "Greenfield Estates, 400 Ridge Rd", dropoff: "Fill site, 15 Mill Pond Ln", needs: { w10: 1, w12: 2, sd: 1 }, assigned: { w10: ["S-01"], w12: ["S-02"], sd: [] } },
+          pickup: "Greenfield Estates, 400 Ridge Rd", dropoff: "Fill site, 15 Mill Pond Ln", needs: { w10: 3, sd: 1 }, assigned: { w10: ["S-01", "S-02"], sd: [] } },
         { id: "B-302", customer: "Metro Paving", name: "Harbor Blvd overlay", kind: "Deliver asphalt", dayN: 1, date: "Tomorrow", start: "5:00 AM",
-          pickup: "Gallagher & Burk, 344 High St, Oakland", dropoff: "Harbor Blvd, 2nd to 9th St", needs: { w10: 0, w12: 3, sd: 2 }, assigned: { w10: [], w12: [], sd: ["S-16"] } }
+          pickup: "Gallagher & Burk, 344 High St, Oakland", dropoff: "Harbor Blvd, 2nd to 9th St", needs: { w10: 3, sd: 2 }, assigned: { w10: [], sd: ["S-16"] } }
       ]
     }
   };
@@ -2279,7 +2273,7 @@ async function notifyMe(title, body, go = "", delay = 0) {
 function pushCard(role) {
   const st = pushState();
   const line = { granted: "On for this phone.", denied: "Blocked. Allow notifications for Trucks2U in your phone or browser settings.", default: "Off for this phone.", home: "On iPhone, add Trucks2U to your Home Screen first, then turn this on.", none: "This browser can't show notifications." }[st];
-  const sample = role === "driver" ? "Thu Nov 19 · 7:00 AM · Dublin Blvd overlay · 12 mi away · $150/hr" : role === "hired" ? "Delgado Hauling put you on T-14 · Doolittle Dr overlay · 6:00 AM" : "Main St needs one 10 wheeler and one 12 wheeler.";
+  const sample = role === "driver" ? "Thu Nov 19 · 7:00 AM · Dublin Blvd overlay · 12 mi away · $125/hr" : role === "hired" ? "Delgado Hauling put you on T-14 · Doolittle Dr overlay · 6:00 AM" : "Main St needs two more dump trucks.";
   return `<div class="card"><div class="row"><h2>Phone notifications</h2>${st === "granted" ? '<span class="pill good">On</span>' : ""}</div>
     <p class="muted" style="font-size:14px">${role === "driver" ? "New jobs near you, tomorrow's confirm, dispatch changes and pay." : role === "hired" ? "Your next job, tomorrow's confirm and dispatch changes." : "A truck short, a driver cancelling, a request fully booked, and days ready to approve."} Free, and they show up like a text.</p>
     <p style="font-size:14px">${esc(line)}</p>
@@ -2312,7 +2306,7 @@ const BOOKED_DAYS = 4, BK_KEY = "t2u-bk-open";
 const bkOpen = () => { try { return localStorage.getItem(BK_KEY) === "1"; } catch (e) { return false; } };
 const bkSetOpen = v => { try { localStorage.setItem(BK_KEY, v ? "1" : "0"); } catch (e) {} };
 const NUMW = ["no", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine"];
-const typeCount = (t, n) => `${NUMW[n] || n} ${tname(t).toLowerCase()}${n === 1 ? "" : "s"}`;   // "two 12 wheelers" reads better than "2 12 wheelers"
+const typeCount = (t, n) => `${NUMW[n] || n} ${tname(t).toLowerCase()}${n === 1 ? "" : "s"}`;   // "two dump trucks" reads better than "2 dump trucks"
 function bookedCard() {
   const js = myJobs().filter(j => !j.approved && j.dayN >= 0 && j.dayN < BOOKED_DAYS && !(j.req && j.req.ended)).sort((a, b) => a.dayN - b.dayN);
   if (!js.length) return "";
@@ -2664,6 +2658,9 @@ function reqCard(j) {
     return `<div class="card hot"><div class="row"><h2>${got ? `${got} of ${need} trucks booked` : "Sending your request…"}</h2><span class="pill warn">Finding trucks</span></div>${when}
       <p class="muted" style="font-size:13px">Sent to ${r.sentTo} vetted drivers within ${r.radius} miles. ${j.dayN > 0 ? "Drivers can accept any time until every spot is filled. We'll text you when it's full." : "The first drivers to accept get the job, and head straight over."}</p>
       <div class="meter" aria-label="${p}% booked"><i style="width:${p}%"></i></div><div class="chips">${jobFillChips(j)}</div>
+      <div class="stack" style="gap:6px;border-top:1px solid var(--line);padding-top:10px"><strong style="font-size:14px">Not filling? Raise the pay</strong>
+        <div class="chips">${BOOSTS.filter(b => b).map(b => `<button class="pick" type="button" data-act="rq-raise:${j.id}:${b}">+$${b}/hr</button>`).join("")}</div>
+        <span class="muted" style="font-size:12.5px">Now ${[...new Set(Object.keys(j.needs).filter(t => j.needs[t]).map(t => "$" + rateOf(j, t) + "/hr"))].join(" or ")}${j.boost ? ` (standard + $${j.boost})` : ""}. Goes to every truck on this job, including ones already booked, and drivers nearby get a new alert.</span></div>
       ${wider ? `<button class="btn ghost" type="button" data-act="rq-widen:${j.id}">Not enough trucks? Widen to ${wider} miles</button>` : ""}
       <button class="btn ghost danger" type="button" data-act="rq-cancel-job:${j.id}">${j.dayN > 0 ? "Cancel job" : "Cancel request"}</button></div>`;
   }
@@ -2743,11 +2740,14 @@ function tripSteps(k, place) {
     [`Load asphalt at ${p}`, "Deliver it to the job site"],
     ["Load grindings at the job site", `Dump them at ${p}`, `Load asphalt at ${p}`, "Bring it back to the job site"]][k] || [`Run between the job site and ${p}`];
 }
+// "Pay more to fill faster": extra dollars an hour on top of the standard rate (never below it)
+const BOOSTS = [0, 5, 10, 15];
+const boostTag = j => j.boost ? ` <span class="pill good">+$${j.boost} pay</span>` : "";
 const reqTotal = () => ON().reduce((s, t) => s + (ui.req.counts[t] || 0), 0);
 const asphaltJob = k => k === 1 || k === 2;
 function bestPlant(pt, k) { const l = plantsNear(pt).filter(({ p }) => k === 0 || !p.recycle); return (l[0] || plantsNear(pt)[0]).p.id; }
 function newReq() {
-  return { step: "where", q: "", place: null, kind: 2, counts: { w12: 2, sd: 1 }, more: false, radius: RADII.includes(25) ? 25 : RADII[0], plantN: 0, plant: null,
+  return { step: "where", q: "", place: null, kind: 2, counts: { w10: 2, sd: 1 }, more: false, radius: RADII.includes(25) ? 25 : RADII[0], plantN: 0, plant: null, boost: 0,
     note: "", day: 1, time: TIMES.includes("6:00 AM") ? "6:00 AM" : TIMES[0], hours: Math.max(8, MIN_HRS) };
 }
 const PIN_IC = '<span class="pin-ic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18"><path d="M12 21s-6-5.5-6-11a6 6 0 0112 0c0 5.5-6 11-6 11z" fill="none" stroke="currentColor" stroke-width="2"/><circle cx="12" cy="10" r="2" fill="currentColor"/></svg></span>';
@@ -2797,7 +2797,7 @@ function reqOptions() {
   const d = ui.req, n = reqTotal(), pt = d.place, asphalt = asphaltJob(d.kind);
   const shown = d.more ? ON() : ON().filter(t => MAINT().includes(t) || d.counts[t]);
   const pl = plant(d.plant), plants = plantsNear(pt).filter(({ p }) => !asphalt || !p.recycle);
-  const est = ON().reduce((s, t) => s + (d.counts[t] || 0) * TYPES[t].rate * Math.max(MIN_HRS, d.hours), 0);
+  const est = ON().reduce((s, t) => s + (d.counts[t] || 0) * (TYPES[t].rate + (d.boost || 0)) * Math.max(MIN_HRS, d.hours), 0);
   const hrs = Array.from({ length: Math.max(1, 13 - Math.max(1, MIN_HRS)) }, (_, i) => Math.max(1, MIN_HRS) + i);
   const when = d.day === 0 ? "now" : d.day === 1 ? "for tomorrow" : "for " + dayName(d.day);
   return `<button class="back" type="button" data-act="rq-back">‹ Job site</button>
@@ -2809,10 +2809,13 @@ function reqOptions() {
       <label class="field">${d.kind === 0 ? "Dump site" : "Asphalt plant"} (closest first)<select id="rq-plant">${plants.map(({ p, mi }) => `<option value="${p.id}" ${p.id === d.plant ? "selected" : ""}>${esc(p.name)} · ${mi.toFixed(1)} mi${p.recycle ? " · recycling yard" : ""}</option>`).join("")}</select></label>
       <ol class="trip">${tripSteps(d.kind, pl.name).map(t => `<li>${t}</li>`).join("")}</ol></div>
     <div class="card"><div class="row"><h2>Which trucks?</h2><span class="muted num">${n} total</span></div>
-      ${shown.map(t => `<div class="typecount"><div class="tline">${truckPic(t)}<div><strong>${esc(TYPES[t].name)}</strong> <span class="muted num" style="font-size:13px">$${TYPES[t].rate}/hr</span><div class="muted" style="font-size:13px">${nearby(t, d.radius)} nearby · ${esc(TYPES[t].spec)}</div></div></div>
+      ${shown.map(t => `<div class="typecount"><div class="tline">${truckPic(t)}<div><strong>${esc(TYPES[t].name)}</strong> <span class="${d.boost ? "good-ink" : "muted"} num" style="font-size:13px">$${TYPES[t].rate + (d.boost || 0)}/hr</span><div class="muted" style="font-size:13px">${nearby(t, d.radius)} nearby · ${esc(TYPES[t].spec)}</div></div></div>
         <div class="stepper"><button type="button" data-act="rq-dec:${t}" aria-label="Fewer ${esc(TYPES[t].name)}s">−</button><output class="num">${d.counts[t] || 0}</output><button type="button" data-act="rq-inc:${t}" aria-label="More ${esc(TYPES[t].name)}s">+</button></div></div>`).join("")}
       ${d.more || ON().length === shown.length ? "" : '<button class="btn small ghost" type="button" data-act="rq-more" style="justify-self:start">+ More truck types</button>'}
       <p class="muted" style="font-size:12.5px">Paid by the hour, ${MIN_HRS}-hour minimum per truck.</p>
+      <div class="stack" style="gap:6px"><strong style="font-size:14px">Pay more to fill faster</strong>
+        <div class="chips">${BOOSTS.map(b => `<button class="pick" type="button" data-act="rq-boost:${b}" aria-pressed="${(d.boost || 0) === b}">${b ? "+$" + b + "/hr" : "Standard"}</button>`).join("")}</div>
+        <span class="muted" style="font-size:12.5px">${d.boost ? `Every truck on this job gets $${d.boost} more an hour. Drivers see the higher pay right away, so it fills sooner.` : "Early start, night work or a busy day? A little more an hour fills it sooner."}</span></div>
       <div class="stack" style="gap:6px"><strong style="font-size:14px">Send to drivers within</strong>
         <div class="chips">${RADII.map(r => `<button class="pick" type="button" data-act="rq-radius:${r}" aria-pressed="${d.radius === r}">${r} mi</button>`).join("")}</div></div></div>
     ${asphalt ? `<div class="card"><div class="row"><h2>Where trucks start</h2><span class="muted num">${n} total</span></div>
@@ -2842,7 +2845,7 @@ function sendRequest() {
   const j = { id, by: ME_CONTRACTOR, project: pj.id, name: pj.name, kindIx: d.kind, kindText: d.kind >= BUILTIN_KINDS ? KINDS[d.kind] : null,
     pts: { pickup: del ? plPt : sitePt, dropoff: del ? sitePt : plPt }, pickup: del ? plTxt : siteTxt, dropoff: del ? siteTxt : plTxt,
     dayN: d.day, date: dayName(d.day), start: d.day ? d.time : nowTime(), hours: d.hours, needs,
-    rate: Object.fromEntries(ON().map(t => [t, TYPES[t].rate])), notes: d.note.trim(), approved: false,
+    rate: Object.fromEntries(ON().map(t => [t, TYPES[t].rate + (d.boost || 0)])), boost: d.boost || 0, notes: d.note.trim(), approved: false,
     dsp: { contact: `${ME_CONTACT.name}, ${ME_CONTRACTOR}`, phone: ME_CONTACT.phone, notes: d.note.trim() }, updates: [], feed: [], assignments: [],
     req: { status: "searching", radius: d.radius, sentTo, plantN: asphaltJob(d.kind) ? Math.min(d.plantN, n) : 0, t0: Date.now(), live: d.day === 0, now: d.day === 0 } };
   S.jobs.unshift(j); ui.req = null; ui.tab = "jobs"; ui.view = "job:" + id;
@@ -2944,6 +2947,12 @@ Object.assign(ACTS, {
   "rq-send": () => { if (!reqTotal()) return false; sendRequest(); window.scrollTo(0, 0); },
   "bk-toggle": () => { bkSetOpen(!bkOpen()); },
   "c-broker": id => { const j = job(id); j.toBrokers = true; toast("Sent to the brokers on Trucks2U. They can send trucks from their fleets."); },
+  "rq-boost": b => { ui.req.boost = +b; },
+  "rq-raise": (id, b) => { const j = job(id); if (!j) return false; b = +b;
+    if (!j.rate) j.rate = Object.fromEntries(ON().map(t => [t, TYPES[t].rate])); Object.keys(j.rate).forEach(t => { j.rate[t] += b; });
+    j.boost = (j.boost || 0) + b; const now = [...new Set(Object.keys(j.needs).filter(t => j.needs[t]).map(t => "$" + rateOf(j, t) + "/hr"))].join(" or ");
+    updatesOf(j).push({ time: nowTime(), text: `Pay raised to ${now} for every truck on this job.`, readBy: [] });
+    notifyDrivers(j); toast(`Pay raised to ${now}. Drivers nearby got a new alert, and the trucks already booked get it too.`); },
   "rq-widen": id => { const j = job(id), r = j.req, w = RADII.find(x => x > r.radius); if (!w) return;
     const before = r.sentTo; r.radius = w; r.sentTo = Object.keys(j.needs).reduce((s, t) => s + nearby(t, w), 0);
     toast(`Now sent to ${r.sentTo - before} more drivers, up to ${w} miles away.`); runSearch(j, 1500); },
@@ -3463,7 +3472,7 @@ function driverFind() {
   function card(j) { const left = openFor(j, t.type), isNew = ui.findNew.has(j.id); return `<button type="button" class="card tap${isNew ? " hot" : ""}" data-go="djob:${j.id}">
       <div class="row"><span class="eyebrow">${esc(j.date)} · ${esc(j.start)}</span>${isNew ? '<span class="pill live"><i></i>New</span>' : `<span class="pill warn">${left} spot${left === 1 ? "" : "s"} left</span>`}</div>
       <h2>${esc(j.name)}</h2><span class="fj-mi">${milesFromHome(j).toFixed(0)} mi from you · ${left} spot${left === 1 ? "" : "s"} left</span>${route(j)}
-      <div class="row" style="font-size:13px"><span class="muted">${esc(j.by)}${j.crating ? " ★ " + j.crating : ""} · about ${j.hours || 10} hrs</span><strong class="num" style="flex:none">${"$" + rateOf(j, t.type)}/hr</strong></div></button>`; }
+      <div class="row" style="font-size:13px"><span class="muted">${esc(j.by)}${j.crating ? " ★ " + j.crating : ""} · about ${j.hours || 10} hrs</span><strong class="num" style="flex:none">${"$" + rateOf(j, t.type)}/hr${boostTag(j)}</strong></div></button>`; }
   return driverHead("Find jobs") + alertBanner()
     + `<div class="fj-head"><strong>${b.length} job${b.length === 1 ? "" : "s"} near you${nNew ? ` · <span style="color:var(--good)">${nNew} new</span>` : ""}</strong>
       <span class="muted" style="font-size:13px">For your ${esc(tname(t.type).toLowerCase())}, from ${esc(DHOME.name)}. Pay is by the hour, ${MIN_HRS}-hour minimum; you keep ${pct(1 - FEE)}.</span></div>
@@ -3482,7 +3491,7 @@ function driverJobOffer(j) {
     <div class="stack" style="gap:4px"><span class="eyebrow">Job request · ${esc(j.date)} · ${esc(j.start)}</span><h1>${esc(j.name)}</h1><p class="muted">${esc(kindOf(j))} · ${esc(j.by)}${j.crating ? " ★ " + j.crating : ""}</p></div>
     <div class="card">${jobMap(j)}${route(j)}${directions(j)}</div>
     <div class="card"><div class="sum">
-      <div class="row"><span>Pay</span><strong class="num">$${rate}/hr · ${MIN_HRS} hr minimum</strong></div>
+      <div class="row"><span>Pay${boostTag(j)}</span><strong class="num">$${rate}/hr · ${MIN_HRS} hr minimum</strong></div>
       <div class="row"><span>About ${hrs} hours</span><strong class="num">${money0(paidHrs(hrs) * rate * (1 - FEE))} to you</strong></div>
       <div class="row"><span>Trucks2U fee</span><span class="num">${pct(FEE)}, already taken out</span></div>
       <div class="row"><span>Spots left</span><span class="num">${openFor(j, t.type)} of ${j.needs[t.type]} ${esc(tname(t.type).toLowerCase())}s</span></div>
@@ -3503,7 +3512,7 @@ function driverMyJobs() {
   const t = myDriverTruck(), all = driverAssignments();
   const up = all.filter(x => x.j.dayN >= 0 && x.a.status !== "done").sort((a, b) => a.j.dayN - b.j.dayN);
   const done = all.filter(x => x.a.status === "done");
-  const rate = t ? TYPES[t.type] ? TYPES[t.type].rate : 130 : 130, tab = ui.jtab || "up";
+  const rate = t ? TYPES[t.type] ? TYPES[t.type].rate : 125 : 125, tab = ui.jtab || "up";
   const upHtml = up.map(({ j, a }) => `<button type="button" class="card tap" data-go="work:${j.id}:${a.truck}">
       <div class="row"><span class="eyebrow">${esc(j.date)} · ${esc(j.start)}</span>${j.dayN === 1 ? (a.confirmed ? '<span class="pill good">Confirmed ✓</span>' : '<span class="pill warn">Please confirm</span>') : statusPill(a)}</div>
       <h2>${esc(j.name)}</h2><span class="muted" style="font-size:13px">${esc(siteText(j))} · ${esc(j.by)}</span>
@@ -3536,7 +3545,7 @@ function myJobsCal(up, upHtml) {
 }
 function driverPay() {
   const t = myDriverTruck(), all = driverAssignments(), today = all.filter(x => x.j.dayN === 0), done = all.filter(x => x.a.status === "done");
-  const rate = t && TYPES[t.type] ? TYPES[t.type].rate : 130;
+  const rate = t && TYPES[t.type] ? TYPES[t.type].rate : 125;
   const pastPay = PAST.reduce((s, p) => s + paidHrs(p.worked) * rate * (1 - FEE), 0), jobPay = done.reduce((s, x) => s + billOf(x.j, x.a) * (1 - FEE), 0);
   return driverHead("Hours and pay") + `<div class="stats"><div class="stat"><span>Loads today</span><div class="big">${today.reduce((s, x) => s + x.a.tickets.length, 0)}</div></div>
       <div class="stat"><span>Tons today</span><div class="big">${today.reduce((s, x) => s + tons(x.a), 0).toFixed(0)}</div></div>
@@ -3785,11 +3794,11 @@ Object.assign(ACTS, {
   "al-close": id => { const al = alerts().find(x => x.id === id); if (al) al.read = true; },
   "push-on": () => { enablePush(); return false; },
   "push-test": role => { const d = role === "driver"; if (role === "hired") { notifyMe("New job from Delgado Hauling", "You're on T-14 for the Doolittle Dr overlay, 6:00 AM. Tap to see the job.", "hired/"); toast("Test sent. Look at the top of your screen."); return false; }
-    notifyMe(d ? "New job near you" : "Still 2 trucks short · Today", d ? "Thu Nov 19 · 7:00 AM · Dublin Blvd overlay · 12 mi away · $150/hr · 1 spot left" : "Main St needs one 10 wheeler and one 12 wheeler. Tap to send it farther out or ask a broker.", d ? "driver/djob:J-1051" : "contractor/job:J-1042");
+    notifyMe(d ? "New job near you" : "Still 2 trucks short · Today", d ? "Thu Nov 19 · 7:00 AM · Dublin Blvd overlay · 12 mi away · $125/hr · 1 spot left" : "Main St needs two more dump trucks. Tap to send it farther out or ask a broker.", d ? "driver/djob:J-1051" : "contractor/job:J-1042");
     toast("Test sent. Look at the top of your screen."); return false; },
   // With the push server: a test that arrives 10 seconds later, so you can lock your phone and see it on the lock screen
   "push-test-later": role => { const d = role === "driver"; if (role === "hired") { notifyMe("New job from Delgado Hauling", "You're on T-14 for the Doolittle Dr overlay, 6:00 AM. Tap to see the job.", "hired/", 10); toast("Coming in 10 seconds. Lock your phone now."); return false; }
-    notifyMe(d ? "New job near you" : "Still 2 trucks short · Today", d ? "Thu Nov 19 · 7:00 AM · Dublin Blvd overlay · 12 mi away · $150/hr · 1 spot left" : "Main St needs one 10 wheeler and one 12 wheeler. Tap to send it farther out or ask a broker.", d ? "driver/djob:J-1051" : "contractor/job:J-1042", 10);
+    notifyMe(d ? "New job near you" : "Still 2 trucks short · Today", d ? "Thu Nov 19 · 7:00 AM · Dublin Blvd overlay · 12 mi away · $125/hr · 1 spot left" : "Main St needs two more dump trucks. Tap to send it farther out or ask a broker.", d ? "driver/djob:J-1051" : "contractor/job:J-1042", 10);
     toast("Coming in 10 seconds. Lock your phone now."); return false; },
   "d-alertpref": k => { const p = alertPrefs(); p[k] = !p[k]; if (k === "push" && p[k] && pushState() !== "granted") enablePush(); toast(p[k] ? `${k === "text" ? "Texts" : "Phone notifications"} on for new jobs.` : `${k === "text" ? "Texts" : "Phone notifications"} off.`); },
   "d-avail": x => { S.avail = S.avail.includes(x) ? S.avail.filter(y => y !== x) : [...S.avail, x]; },
@@ -3911,7 +3920,7 @@ function approveApplicant(id) {
   if (a.kind === "contractor") { if (S.csignup && S.csignup.id === id) S.csignup.status = "approved"; return; }
   if (a.kind === "broker") { if (S.bsignup && S.bsignup.id === id) S.bsignup.status = "approved"; return; }
   if (a.kind === "company") approveCompanyDriver(a);
-  S.roster.unshift({ name: a.person || a.name, type: a.type || "w12", city: a.city || "Bay Area", status: "Approved" });
+  S.roster.unshift({ name: a.person || a.name, type: a.type || "w10", city: a.city || "Bay Area", status: "Approved" });
   if (S.signup && S.signup.id === id) S.signup.status = "approved";
 }
 
@@ -3928,10 +3937,10 @@ function welcomeScreen() {
   return heroMap("welcome", [], { trucks: 14, center: FROM.Oakland, top: '<span></span><button class="fpill" type="button" data-act="w-demo:contractor">Skip ›</button>' })
     + `<div class="sheet">
     <div class="stack" style="gap:6px"><h1 style="font-size:38px;line-height:1.02">Dump trucks on demand.</h1>
-      <p class="muted">Vetted 10 wheelers, 12 wheelers and super dumpers, booked in minutes. No middleman taking a cut.</p></div>
+      <p class="muted">Vetted dump trucks and super dumps, booked in minutes. No middleman taking a cut.</p></div>
     <div class="stack" style="gap:10px">
       ${tile("w-contractor", CONE, "I need trucks", "Paving and construction companies")}
-      ${tile("w-driver", truckPic("w12"), "I drive my own truck", "Truckers: one truck, you drive it")}
+      ${tile("w-driver", truckPic("w10"), "I drive my own truck", "Truckers: one truck, you drive it")}
       ${tile("w-fleet", truckPic("sd"), "I have more than one truck", "Brokers: you book the jobs, your drivers run them")}
     </div>
     <p class="muted" style="text-align:center;font-size:13.5px">Driving for a broker? Use the invite link they texted you. <button type="button" class="linkbtn" style="font-size:13.5px" data-act="w-invite">See how it works</button></p>
