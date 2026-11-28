@@ -382,6 +382,15 @@ main { --mp: 16px; }
 .fj-day .muted { font-size: 13px; }
 .fj-booked { border: 2px solid var(--good); }
 .bk-card { gap: 8px; }
+.bk-in { display: grid; background: var(--surface-2); border-radius: 12px; padding: 10px 12px; }
+/* Contractor home: projects up top, the map as a strip at the bottom */
+.hp-row { display: flex; align-items: center; gap: 10px; width: 100%; text-align: left; background: none; border: 0; border-top: 1px solid var(--line); padding: 10px 0; font: inherit; color: var(--fg); cursor: pointer; min-height: 56px; }
+.hp-row:first-child { border-top: 0; }
+.hp-main { flex: 1; min-width: 0; display: grid; gap: 2px; }
+.hp-main b { font-size: 15px; }
+.hp-main .muted { font-size: 12.5px; }
+.cmap .hero { margin: 0; height: 170px; border-radius: 16px; }
+.cmap .hero .hm { inset: 0; }
 .bk-big { font-size: 30px; font-weight: 700; line-height: 1.1; }
 .bk-big .muted { font-size: 16px; font-weight: 500; }
 .bk-card .meter i { background: var(--good); }
@@ -2290,7 +2299,7 @@ function bookedCard() {
   if (!js.length) return "";
   const need = js.reduce((s, j) => s + needed(j), 0), got = js.reduce((s, j) => s + Math.min(filled(j), needed(j)), 0), short = need - got;
   const lastDay = js[js.length - 1].dayN, through = lastDay === 0 ? "today" : lastDay === 1 ? "tomorrow" : dayName(lastDay).split(",")[0];
-  if (!short) return `<div class="card bk-card bk-full"><div class="row"><strong>All ${need} trucks booked through ${esc(through)}</strong><span class="pill good">✓</span></div></div>`;
+  if (!short) return `<div class="bk-card bk-in"><span class="good-ink" style="font-size:14px">✓ All ${need} trucks booked through ${esc(through)}</span></div>`;
   const days = [...new Set(js.map(j => j.dayN))].map(n => { const dj = js.filter(j => j.dayN === n), dn = dj.reduce((s, j) => s + needed(j), 0), dg = dj.reduce((s, j) => s + Math.min(filled(j), needed(j)), 0);
     const go = (dj.find(j => filled(j) < needed(j)) || dj[0]).id;
     return `<button type="button" class="bk-day" data-go="job:${go}"><span>${n === 0 ? "Today" : n === 1 ? "Tomorrow" : dateOf(n).toLocaleDateString("en-US", { weekday: "short" }) + " " + dateOf(n).getDate()}</span>
@@ -2310,8 +2319,7 @@ function bookedCard() {
   const types = [...new Set(js.flatMap(j => Object.keys(j.needs).filter(t => j.needs[t])))].map(t => {
     const n = js.reduce((s, j) => s + (j.needs[t] || 0), 0), g = js.reduce((s, j) => s + Math.min(filled(j, t), j.needs[t] || 0), 0);
     return `<span class="${g < n ? "bk-warn" : ""}">${esc(tname(t))}s ${g}/${n}</span>`; }).join(" · ");
-  return `<div class="card bk-card"><div class="row"><strong>Trucks booked</strong><span class="muted" style="font-size:12px">Next ${BOOKED_DAYS} days</span></div>
-    <div class="bk-big"><span class="num">${got}</span> <span class="muted">of ${need} trucks</span></div>
+  return `<div class="bk-card bk-in"><div class="row"><span style="font-size:14px"><strong class="num">${got} of ${need}</strong> trucks booked</span><span class="muted" style="font-size:12px">Next ${BOOKED_DAYS} days</span></div>
     <div class="meter short"><i style="width:${Math.round(100 * got / need)}%"></i></div>
     <button type="button" class="bk-toggle" data-act="bk-toggle" aria-expanded="${open}"><span>${short} truck${short === 1 ? "" : "s"} short · ${esc(shortNames.join(", "))}</span><span class="bk-chev" aria-hidden="true">${open ? "▴" : "▾"}</span></button>
     ${open ? `<div class="bk-days">${days}</div>${shortJobs}
@@ -2329,25 +2337,32 @@ function cJobCard(j) {
     </button>`;
 }
 const cActive = () => myJobs().filter(j => !j.approved).sort((a, b) => a.dayN - b.dayN);
-// Home: the map, Request trucks, Trucks booked and Working now. The full job list and calendar are one tap away.
+// Home: Request trucks, then your projects (with trucks booked), then who's working now, then the map as a strip.
 function contractorJobs() {
-  const active = cActive(), done = myJobs().filter(j => j.approved), finding = active.filter(shortJob).length;
-  const pins = active.filter(j => j.pts).map(j => { const p = Math.round(100 * filled(j) / Math.max(1, needed(j)));
-    return { ...siteP(j), label: pinName(j.name.split(" ").slice(0, 2).join(" ")),
-      info: `<div class="hc-job"><div class="row"><span class="eyebrow">${esc(dayName(j.dayN))} · ${esc(j.start)}</span>${jobPill(j)}</div><strong class="hc-name">${esc(j.name)}</strong>
-        <span class="muted">${esc(short(siteText(j)))} · ${esc(kindOf(j))}</span>
-        <div class="row"><span class="num">${filled(j)} of ${needed(j)} trucks</span><button class="btn small" type="button" data-go="job:${j.id}">Open job ›</button></div></div>` }; });
-  const nearbyN = DRIVERS.length * 6 + 12, next = active.filter(j => j.dayN >= 0).slice(0, 3);
-  return heroMap("c-home", pins, { trucks: 12, cards: true, top: `<span class="fpill"><span class="live-dot"></span>${nearbyN} trucks nearby</span><button class="fpill" type="button" data-tab="live">Live map ›</button>` })
-    + `<div class="sheet">
-    <button class="whereto" type="button" data-act="rq-new"><i></i>Request trucks<span>Tomorrow ▾</span></button>
-    ${bookedCard()}
+  const active = cActive();
+  const pins = active.filter(j => j.pts).map(j => ({ ...siteP(j), label: pinName(j.name.split(" ").slice(0, 2).join(" ")),
+    info: `<div class="hc-job"><div class="row"><span class="eyebrow">${esc(dayName(j.dayN))} · ${esc(j.start)}</span>${jobPill(j)}</div><strong class="hc-name">${esc(j.name)}</strong>
+      <span class="muted">${esc(short(siteText(j)))} · ${esc(kindOf(j))}</span>
+      <div class="row"><span class="num">${filled(j)} of ${needed(j)} trucks</span><button class="btn small" type="button" data-go="job:${j.id}">Open job ›</button></div></div>` }));
+  const nearbyN = DRIVERS.length * 6 + 12;
+  return `<button class="whereto" type="button" data-act="rq-new"><i></i>Request trucks<span>Tomorrow ▾</span></button>
+    ${homeProjects()}
     ${contractorWorkingNow()}
     ${installCard()}
-    <button type="button" class="card tap" data-go="alljobs"><div class="row"><h2>Your projects</h2><span class="chev" aria-hidden="true">›</span></div>
-      <span class="muted" style="font-size:14px">${(() => { const ps = activeProjects(), need = ps.filter(p => projState(p).short.length).length; return ps.length ? `${ps.length} active${need ? ` · <span class="act-ink">${need} need${need === 1 ? "s" : ""} trucks</span>` : " · all booked"}` : "No jobs yet"; })()}</span>
-      ${next.length ? `<div class="next-list">${next.map(j => `<div class="row"><span>${esc(calLabel(j.dayN))} · ${esc(j.name)}</span><span class="num ${shortJob(j) ? "act-ink" : "good-ink"}">${filled(j)}/${needed(j)}</span></div>`).join("")}</div>` : ""}
-      <span class="linkish">See projects and the calendar ›</span></button></div>`;
+    <div class="cmap">${heroMap("c-home", pins, { trucks: 12, cards: true, top: `<span class="fpill"><span class="live-dot"></span>${nearbyN} trucks nearby</span><button class="fpill" type="button" data-tab="live">Live map ›</button>` })}</div>`;
+}
+// Your projects on the home page: trucks booked for the next few days, then the projects that need you first
+const HOME_PROJ = 4;
+function homeProjects() {
+  const ps = activeProjects();
+  const rows = ps.slice(0, HOME_PROJ).map(p => { const st = projState(p);
+    return `<button type="button" class="hp-row" data-go="proj:${p.id}"><span class="hp-main"><b>${esc(p.name)}</b>
+      <span class="muted">${esc(st.label)}${p.customer ? " · " + esc(p.customer) : ""}</span>${projNextLine(p, st)}</span><span class="chev" aria-hidden="true">›</span></button>`; }).join("");
+  const need = ps.filter(p => projState(p).short.length).length;
+  return `<div class="card"><div class="row"><h2>Your projects</h2><span class="muted" style="font-size:13px">${ps.length} active${need ? ` · <span class="act-ink">${need} need${need === 1 ? "s" : ""} you</span>` : ""}</span></div>
+    ${bookedCard()}
+    <div class="list" style="gap:0">${rows || '<div class="muted" style="font-size:14px">No active projects yet. Tap Request trucks to start one.</div>'}</div>
+    <button type="button" class="linkbtn" data-go="alljobs" style="justify-self:start;font-size:14px">${ps.length > HOME_PROJ ? `See all ${ps.length} projects and the schedule ›` : "See projects and the schedule ›"}</button></div>`;
 }
 // All jobs: Projects (each project and how it's going) or Days (the calendar and every truck request)
 function contractorAllJobs(inSplit) {
@@ -3196,21 +3211,23 @@ function onClockMs(a, j) {
   return Math.max(0, demoNow() - at(Math.floor(m / 60), m % 60));
 }
 // "Working now": every truck on the clock, with a live timer. rows: [{ j, a, who, go }]
-function workingNowCard(rows, sub) {
+function workingNowCard(rows, sub, max) {
   if (!rows.length) return "";
-  return `<div class="card wn"><div class="row"><h2>Working now</h2><span class="pill good wn-count"><span class="live-dot"></span>${rows.length} on the clock</span></div>
+  const total = rows.length, more = max && total > max ? total - max : 0; if (more) rows = rows.slice(0, max);
+  return `<div class="card wn"><div class="row"><h2>Working now</h2><span class="pill good wn-count"><span class="live-dot"></span>${total} on the clock</span></div>
     <span class="muted" style="font-size:13px;margin-top:-6px">${esc(sub)}</span>
     <div class="list">${rows.map(({ j, a, who, go }) => { const sh = S.shifts[a.truck], brk = sh && !sh.outMs && onBreak(sh), ms = onClockMs(a, j);
       return `<button type="button" class="place wnrow" data-go="${go}">${truckPic(a.type, "tpic sm")}
         <span style="flex:1;min-width:0"><b>${esc(who)} · ${esc(a.truck)}</b><span>${j ? esc(j.name) : "Not on a job yet"}${brk ? " · on break" : ""}</span>
           ${j && j.dayN === 0 ? `<span class="wn-stage" data-live="${esc(j.id + "|" + a.truck)}">${esc(liveText(j, a))}</span>` : ""}</span>
-        <span class="wnclock num${brk ? " paused" : ""}" data-onclock="${esc((j ? j.id : "") + "|" + a.truck)}">${ms == null ? "" : hms(ms)}</span></button>`; }).join("")}</div></div>`;
+        <span class="wnclock num${brk ? " paused" : ""}" data-onclock="${esc((j ? j.id : "") + "|" + a.truck)}">${ms == null ? "" : hms(ms)}</span></button>`; }).join("")}</div>
+    ${more ? `<button type="button" class="linkbtn" data-tab="live" style="justify-self:start;font-size:14px">See all ${total} on the live map ›</button>` : ""}</div>`;
 }
 // Contractor: trucks on the clock on my jobs today
 function contractorWorkingNow() {
   const rows = myJobs().filter(j => j.dayN === 0 && !j.approved).flatMap(j => j.assignments.filter(a => onClockMs(a, j) != null)
     .map(a => ({ j, a, who: a.driver || a.owner || a.truck, go: "job:" + j.id })));
-  return workingNowCard(rows, "Trucks on your jobs today. Tap one to open the job.");
+  return workingNowCard(rows, "Trucks on your jobs today. Tap one to open the job.", 3);
 }
 // Truck owner: my drivers who are clocked in, whether or not they've reached the job yet
 function ownerWorkingNow() {
