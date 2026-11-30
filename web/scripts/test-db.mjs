@@ -181,6 +181,28 @@ check((await db.query(`select count(*)::int c from public.events where assignmen
 check(await fails(() => as('driver', `select public.clock_out('${ta}')`)), "can't clock out twice");
 check(await fails(() => as('driver', `select public.clock_in('${pa}')`)), "can't clock in before the job's day");
 
+// ── Approve the day ────────────────────────────────────────────────
+check((await db.query(`select break_min from public.assignments where id = $1`, [ta])).rows[0].break_min === 45, 'clock-out keeps the break minutes');
+check(await fails(() => as('driver', `select public.fix_hours('${ta}', now() - interval '9 hours', now(), 30, 'x')`)), "drivers can't fix their own hours");
+check(await fails(() => as('contractor', `select public.fix_hours('${ta}', now() - interval '9 hours', now(), 30, '')`)), 'fixing hours needs a reason');
+const fx = (await as('contractor', `select public.fix_hours('${ta}', now() - interval '9 hours', now(), 30, 'Forgot to clock out at the plant') as h`)).rows[0].h;
+check(Number(fx) === 8.5, 'the foreman fixes the times: 9 h minus a 30 min break = ' + fx);
+check(/Forgot to clock out/.test((await db.query(`select note from public.events where assignment_id = $1 and kind = 'adjust'`, [ta])).rows[0].note), 'the change and the reason are kept');
+await as('contractor', `select public.approve_job('${tj.id}')`);
+check((await db.query(`select status, approved_by from public.jobs where id = $1`, [tj.id])).rows[0].status === 'approved', 'the foreman approves the day');
+check(await fails(() => as('driver', `insert into public.tickets (assignment_id, no) values ('${ta}', 'late')`)), 'an approved day is locked: no new tickets');
+check(await fails(() => as('contractor', `select public.fix_hours('${ta}', now() - interval '8 hours', now(), 0, 'x')`)), 'and no time changes');
+await as('contractor', `select public.reopen_job('${tj.id}')`);
+check((await db.query(`select status from public.jobs where id = $1`, [tj.id])).rows[0].status === 'done', 'the foreman can reopen it');
+check(await fails(() => as('contractor', `select public.approve_job('${pj.id}')`)), "can't approve while a truck hasn't clocked out");
+check(await fails(() => as('contractor2', `select public.approve_job('${tj.id}')`)), "another contractor can't approve our job");
+check(await fails(() => as('driver', `update public.assignments set hours = 12 where id = '${ta}'`)), "a driver can't change their own hours directly");
+check(await fails(() => as('contractor', `update public.assignments set hours = 12 where id = '${ta}'`)), 'the foreman changes hours only through Fix times');
+check(await fails(() => as('driver', `update public.assignments set start_at = 'plant' where id = '${ta}'`)), "drivers don't pick where they start");
+check(await fails(() => as('contractor', `update public.jobs set status = 'approved' where id = '${pj.id}'`)), 'approving only through Approve (it checks every truck)');
+await as('contractor', `update public.jobs set status = 'cancelled' where id = '${pj.id}'`);
+check((await db.query(`select status from public.jobs where id = $1`, [pj.id])).rows[0].status === 'cancelled', 'the foreman can still cancel a job');
+
 // ── Admins ─────────────────────────────────────────────────────────
 check(await count('admin', 'jobs') === 5 && await count('admin', 'profiles') === 7, 'admins see everyone and every job');
 await as('admin', `update public.profiles set status = 'approved' where user_id = '${u.newbie}'`);
