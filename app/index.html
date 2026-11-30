@@ -5202,17 +5202,17 @@ function liveMaps() {
 // Status taps: each job type has its own four steps of a round trip
 function statusLabels(r) {
   const x = ljDest(r), short = x ? x.name.split(/[,(]/)[0].trim() : "";
-  if (r.kind === 0) return ["Loaded", `At ${short || "the dump"}`, "Dumped", "Back at the job"];
-  if (r.kind === 1 || r.kind === 3) return [`Loaded${short ? " at " + short : ""}`, "At the job", "Unloaded", `Back at ${short || "the plant"}`];
-  if (r.kind === 2) return ["Loaded grindings", `At ${short || "the plant"}`, "Loaded asphalt", "Back at the job"];
+  if (r.kind === 0) return ["Loaded", `At ${short || "the dump"}`, "Dumped", `Leaving ${short || "the dump"}`, "Back at the job"];
+  if (r.kind === 1 || r.kind === 3) return [`Loaded${short ? " at " + short : ""}`, `Leaving ${short || "the plant"}`, "At the job", "Unloaded", `Back at ${short || "the plant"}`];
+  if (r.kind === 2) return ["Loaded grindings", `At ${short || "the plant"}`, "Loaded asphalt", `Leaving ${short || "the plant"}`, "Back at the job"];
   return ["Loaded", "Unloaded"];
 }
 const lastStatus = a => (a.events || []).filter(e => e.kind.startsWith("status:")).sort((x, y) => String(y.at).localeCompare(String(x.at)))[0];
 const lastStatusTxt = (r, a) => { const br = liveOnBreak(a); if (br) return `On break · since ${tOf(br.at)}`; const e = lastStatus(a); return e ? `<strong>${esc(e.note || "")}</strong> <span class="muted">· ${tOf(e.at)}</span>` : '<span class="muted">No status yet</span>'; };
 function ldStatusCard(r, a) {
-  const L = statusLabels(r), e = lastStatus(a), i = e ? +e.kind.split(":")[1] : -1, nx = (i + 1) % L.length;
+  const L = statusLabels(r), e = lastStatus(a), i = e ? L.indexOf(e.note) : -1;   // the one tapped last shows green
   return `<div class="card"><div class="row"><h2>Where are you?</h2>${e ? `<span class="muted" style="font-size:13px">${esc(e.note)} · ${tOf(e.at)}</span>` : ""}</div>
-    <div class="grid2">${L.map((l, k) => `<button class="btn ${k === nx ? "" : "ghost"} small" type="button" data-act="ld-status:${a.id}:${k}">${esc(l)}</button>`).join("")}</div>
+    <div class="grid2">${L.map((l, k) => `<button class="btn ${k === i ? "good" : "ghost"} small" type="button" data-act="ld-status:${a.id}:${k}" aria-pressed="${k === i}" ${k === L.length - 1 && L.length % 2 ? 'style="grid-column:1/-1"' : ""}>${k === i ? "✓ " : ""}${esc(l)}</button>`).join("")}</div>
     <span class="muted" style="font-size:12.5px">One tap at each stop. The foreman sees where every truck is, and the day report shows round trips and wait times.</span></div>`;
 }
 // Breaks: the open one (break_start with no break_end after it), and minutes taken so far
