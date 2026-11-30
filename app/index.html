@@ -592,6 +592,8 @@ button.psc { cursor: pointer; }
 .lmap-tip { background: #111; color: #fff; border: 0; border-radius: 999px; padding: 2px 8px; font: 700 12px/1.3 var(--body); box-shadow: none; }
 .lmap-tip::before { display: none; }
 .pcal .pd.sel { outline: 2.5px solid var(--fg); outline-offset: 1px; }
+.updbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #111; color: #fff; padding: 10px 14px; font-size: 14px; font-weight: 600; }
+.updbar[hidden] { display: none; }
 .lmap.big { height: 58vh; min-height: 320px; }
 .lmap-tip.truck { background: #22a454; } .lmap-tip.old { background: #c98a1b; }
 .lkey { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
@@ -2800,6 +2802,7 @@ const jobSteps = j => j.steps && j.steps.length ? j.steps.map(esc) : tripSteps(j
 const tripOl = (l, st = "") => `<ol class="trip"${st ? ` style="${st}"` : ""}>${l.map(t => `<li>${t}</li>`).join("")}</ol>`;
 /* "Edit trip": reword, reorder, add or remove steps. Used on the request ("rq") and on Change the trip ("ct"). */
 function stepHolder(pre) {
+  if (pre === "lt") { const c = LIVE.lt, r = (LIVE.jobs || []).find(x => x.id === c.id), x = plant(c.site) || ljDest(r); return { o: c, auto: tripRaw(r.kind, x ? x.name : "the site", r.material) }; }
   if (pre === "rq") { const d = ui.req, pl = plant(d.plant); return { o: d, auto: tripRaw(d.kind, pl ? pl.name : "the site", d.material) }; }
   const c = ui.ct, j = c && job(c.id), x = c && (plant(c.site) || destSite(j));
   return { o: c, auto: tripRaw(j.kindIx, x ? x.name : short(destText(j)), j.material) };
@@ -4763,12 +4766,16 @@ document.addEventListener("input", e => {
   if (el.id === "rq-snote" && ui.req) ui.req.siteNote = el.value;
   if (el.dataset && el.dataset.step) { const [pre, i] = el.dataset.step.split(":"), { o } = stepHolder(pre); if (o && o.steps) o.steps[+i] = el.value; }
   if (el.id === "ct-note" && ui.ct) ui.ct.note = el.value;
+  if (el.id === "lt-note" && LIVE.lt) LIVE.lt.note = el.value;
+  if (el.id === "lt-q" && LIVE.lt) LIVE.lt.q = el.value;
+  if (el.id === "jn-email" && LIVE.on) LIVE.jnEmail = el.value;
   if (el.id === "pl-q" && LIVE.on) { LIVE.plq = el.value; const b = $("#pl-list"); if (b) b.innerHTML = plantRows(); }
   if (el.id === "ct-q" && ui.ct) ui.ct.q = el.value;
 });
 document.addEventListener("change", e => {
   const el = e.target;
   if (el.id === "ct-time" && ui.ct) { ui.ct.time = el.value; render(); return; }
+  if (el.id === "lt-time" && LIVE.lt) { LIVE.lt.time = el.value; return; }
   if (newUserField(el)) return;
   if (suField(el)) { if (el.dataset.det && el.dataset.det.endsWith(".exp")) render(); return; }   // re-draw to show expiry warnings
   if (setDraftFrom(el)) { if (el.type === "checkbox" || el.tagName === "SELECT") render(); return; }
@@ -4822,7 +4829,7 @@ applyLayout();
    Everyone signs in. Data comes from the Trucks2U database (Supabase); its access rules decide who sees what.
    The publishable key below is meant for browsers: it can only do what a signed-in person is allowed to do.
    The clickable demo with sample data lives at ../demo/ */
-const LIVE = { on: true, st: "loading", msg: "", busy: false, sb: null, uid: null, me: null, fromLink: false, jobs: null, view: null, confirm: null, photos: {}, tab: "today", ctab: "jobs", people: {}, fix: null, pings: {}, pos: null, plq: "", projects: [],
+const LIVE = { on: true, st: "loading", msg: "", busy: false, sb: null, uid: null, me: null, fromLink: false, jobs: null, view: null, confirm: null, photos: {}, team: [], trucks: [], invites: [], lt: null, tab: "today", ctab: "jobs", people: {}, fix: null, pings: {}, pos: null, plq: "", projects: [],
   url: "https://dtjwyycplzlbhxqrefru.supabase.co", key: "sb_publishable_65-n09Cg3m_tf54h_E0D8g_aGTg68Lj" };
 const ROLE_NAME = { contractor: "Foreman", driver: "Driver", owner: "Fleet owner", broker: "Fleet owner", admin: "Admin" };
 const liveCard = (body) => `<div class="stack" style="gap:16px;max-width:440px;margin:0 auto;width:100%">${body}</div>`;
@@ -4851,13 +4858,15 @@ function liveScreen() {
       <button class="btn" type="submit" ${LIVE.busy ? "disabled" : ""}>${LIVE.busy ? "Saving…" : "Save password"}</button>
     </form>
     <button class="linkbtn" type="button" data-act="live-skip" style="font-size:14px;justify-self:start">Skip for now</button>`);
-  if (st === "noprofile") return liveCard(`<h1>Almost there</h1><div class="card"><p>You're signed in${me && me.email ? ` as <strong>${esc(me.email)}</strong>` : ""}, but your account isn't set up in Trucks2U yet. Ask Al to add you.</p></div>
+  if (st === "join") return liveJoinScreen();
+  if (st === "noprofile") return liveCard(`<h1>Almost there</h1>${liveMsg()}<div class="card"><p>You're signed in${me && me.email ? ` as <strong>${esc(me.email)}</strong>` : ""}, but your account isn't set up in Trucks2U yet. Ask Al to add you.</p></div>
     <button class="btn ghost" type="button" data-act="live-signout">Sign out</button>`);
   if (me.role === "contractor") {
     if (ui.req) return ui.req.step === "where" ? reqWhere() : ui.req.step === "site" ? reqSite() : reqOptions();
     if (!LIVE.view && LIVE.ctab === "live") return liveMapTab();
     if (!LIVE.view && LIVE.ctab === "reps") return liveReportsTab();
     if (!LIVE.view && LIVE.ctab === "plants") return livePlantsTab();
+    if (!LIVE.view && LIVE.ctab === "team") return liveTeamTab();
     if (LIVE.view === "projects") return liveProjectsAll();
     if (LIVE.view && LIVE.view.startsWith("proj:")) return liveProjectPage(lproj(LIVE.view.slice(5)));
     if (LIVE.view && LIVE.view.startsWith("rep:")) return liveReport((LIVE.jobs || []).find(r => r.id === LIVE.view.slice(4)));
@@ -4919,6 +4928,7 @@ function liveJobsHome() {
     ${LIVE.jv === "cal" ? liveJobsCal() : up.length ? `<p class="eyebrow">Coming up</p>${up.map(ljCard).join("")}` : `<div class="note">No jobs coming up. Tap <strong>Request trucks</strong> to add one.</div>`}
     ${past.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">Past and cancelled (${past.length})</summary><div class="stack" style="gap:10px;margin-top:10px">${past.map(ljCard).join("")}</div></details>` : ""}
     <button class="linkbtn" type="button" data-act="lj-refresh" style="font-size:14px;justify-self:start">Refresh</button>
+    ${installCard()}
     ${liveAccount()}`;
 }
 function liveJobPage(r) {
@@ -4937,14 +4947,15 @@ function liveJobPage(r) {
       ${ljTrucks(r)}
       ${open && ljBooked(r) < ljNeed(r) ? `<p class="muted" style="font-size:13px">Open spots show on your drivers' phones under <strong>Open jobs</strong>. The first ones to accept get them.</p>` : ""}</div>
     ${liveMyTruckCard(r)}
+    ${LIVE.lt && LIVE.lt.id === r.id ? ltCard(r) : ltButton(r)}
     ${ljApproveCard(r)}
+    ${ljDispatch(r)}
     ${liveNotesForeman(r)}
     ${ljTickets(r)}
     <div class="card"><h2>${esc(ljKind(r))}</h2>
       ${x ? `<div class="sum"><div class="row"><span>${r.kind === 3 ? "Load at" : r.kind === 0 ? "Dump at" : "Plant"}</span><span style="text-align:right">${esc(x.name)}<br><span class="muted" style="font-size:13px">${esc(x.addr)}</span></span></div></div>` : ""}
       ${r.kind < BUILTIN_KINDS ? tripOl(steps) : ""}
       ${r.site_note ? `<div class="msg"><strong>${r.kind === 3 ? "Load" : "Dump"} site:</strong> ${esc(r.site_note)}</div>` : ""}
-      ${r.notes ? `<div class="msg"><strong>Notes for drivers:</strong> ${esc(r.notes)}</div>` : ""}
       <a class="linkbtn" href="https://www.google.com/maps/search/?api=1&query=${r.site_lat},${r.site_lng}" target="_blank" rel="noopener" style="font-size:14px;justify-self:start">Job site in Google Maps ›</a></div>
     <button class="btn ghost" type="button" data-act="lj-again:${r.id}">Same job, another day</button>
     ${open ? `<button class="btn ghost danger" type="button" data-act="lj-cancel:${r.id}">${LIVE.confirm === r.id ? "Tap again to cancel this job" : "Cancel this job"}</button>` : ""}`;
@@ -5004,14 +5015,14 @@ function liveDriverHome() {
     + (today.length ? today.map(r => liveDriverJob(r, true)).join('<hr style="border:0;border-top:1px solid var(--line);margin:6px 0">') : `<div class="note"><strong>No job today.</strong>${open ? ` ${open} open job${open === 1 ? "" : "s"} you can take in <strong>My jobs</strong>.` : ""}</div>`)
     + (next ? `<p class="eyebrow">Next job</p>${ldCard(next)}` : "")
     + (!today.length && open ? `<button class="btn ghost" type="button" data-act="lt:jobs">See open jobs</button>` : "")
-    + refresh;
+    + refresh + installCard();
 }
 // Bottom tabs for drivers (a foreman who drives keeps the foreman screens)
 function liveTabs() {
   const me = LIVE.me;
   if (LIVE.st === "home" && me && me.role === "contractor" && !ui.req) {
     const wait = (LIVE.jobs || []).filter(r => ljReady(r) || ljNeedsTimes(r)).length, on = liveWorking().length;
-    return [["jobs", "Jobs", "jobs", wait], ["live", "Live map", "live", on], ["reps", "Reports", "reps", 0], ["plants", "Plants", "plants", 0]].map(([k, l, ic, n]) =>
+    return [["jobs", "Jobs", "jobs", wait], ["live", "Live map", "live", on], ["reps", "Reports", "reps", 0], ["plants", "Plants", "plants", 0], ["team", "Team", "fleet", 0]].map(([k, l, ic, n]) =>
       `<button type="button" data-act="lct:${k}" ${LIVE.ctab === k && !LIVE.view ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[ic]}</svg><span>${l}</span>${n ? `<span class="dot${k === "live" ? " live" : ""}">${n}</span>` : ""}</button>`).join("");
   }
   if (LIVE.st !== "home" || !me || !me.role || me.role === "contractor" || !me.trucks || !me.trucks.length || ui.req) return "";
@@ -5085,8 +5096,8 @@ function liveDriverJob(r, inline) {
       <div class="row"><span>About</span><span class="num">${r.hours} hours</span></div></div>
       ${r.kind < BUILTIN_KINDS ? tripOl(steps) : ""}
       ${r.site_note ? `<div class="msg"><strong>${r.kind === 3 ? "Load" : "Dump"} site:</strong> ${esc(r.site_note)}</div>` : ""}
-      ${r.notes ? `<div class="msg"><strong>Notes:</strong> ${esc(r.notes)}</div>` : ""}</div>
-    ${d.contact ? `<div class="card"><h2>On-site contact</h2><span>${esc(d.contact)}</span>${d.phone ? talk(d.phone, `Hi ${firstName(d.contact)}, it's ${firstName(LIVE.me.name)} about ${r.site_name} (${dayName(n)}): `, d.contact) : ""}</div>` : ""}
+</div>
+    ${ldDispatch(r)}
     ${t ? `<button class="btn pin" type="button" data-act="ld-accept:${r.id}:${t.id}">Accept with ${esc(t.unit)}</button>` : ""}
     ${a && a.status === "assigned" && r.status !== "cancelled" && n >= 0 && !ldAsk(r) ? `<button class="btn ghost danger" type="button" data-act="ld-leave:${a.id}">${LIVE.confirm === a.id ? "Tap again: give the spot back" : "I can't make it"}</button>` : ""}`;
 }
@@ -5365,6 +5376,7 @@ function liveReport(r) {
   return `<button class="back noprint" type="button" data-act="${LIVE.repFrom === "reps" ? "lct:reps" : "lj-open:" + r.id}">‹ ${LIVE.repFrom === "reps" ? "Reports" : "Job"}</button>
     <div class="stack" style="gap:4px"><span class="eyebrow">Day report · ${esc(dayName(n))} · ${esc(r.ref)}</span><h1>${esc(r.site_name)}</h1>
       <p class="muted">${esc(ljKind(r))}${x ? " · " + esc(x.name) : ""} · ${r.status === "approved" ? `approved by ${esc(LIVE.people[r.approved_by] || "the foreman")}` : "not approved yet"}</p></div>
+    ${(r.job_updates || []).filter(u => u.kind === "trip").map(u => `<div class="msg"><strong>${tOf(u.created_at)}</strong> · ${esc(u.text)}</div>`).join("")}
     <div class="stats"><div class="stat"><span>Trucks</span><div class="big num">${as.length}</div></div><div class="stat"><span>Truck hours</span><div class="big num">${hrs}</div></div><div class="stat"><span>Loads</span><div class="big num">${loads}</div></div></div>
     <div class="stats"><div class="stat"><span>Tons</span><div class="big num">${tons.toFixed(1)}</div></div><div class="stat"><span>Avg round trip</span><div class="big num" style="font-size:20px">${minTxt(avgOf("avgTrip"))}</div></div><div class="stat"><span>Avg wait at ${esc(waitAt)}</span><div class="big num" style="font-size:20px">${minTxt(avgOf("avgWait"))}</div></div></div>
     ${as.map((a, i) => { const z = st[i], tk = (a.tickets || []).slice().sort((p, q) => String(p.at).localeCompare(String(q.at)));
@@ -5665,7 +5677,226 @@ Object.assign(ACTS, {
   "lj-setproj": async (jid, pid) => { const { error } = await LIVE.sb.from("jobs").update({ project_id: pid || null }).eq("id", jid);
     if (error) { toast(liveErr(error)); return false; } await liveData(); toast(pid ? "Moved to " + (lproj(pid) || {}).name + "." : "Taken out of the project."); render(); return false; }
 });
-const liveErr = e => { const m = (e && e.message) || String(e); return /no longer taking|No spots|already has a job|already started|own trucks|Not your|clocked in|clock in on the day|was cancelled|foreman|approved|truck\(s\)|break is longer|Clock out has to|Say why|locked|No trucks worked/.test(m) ? m.replace(/^.*?: /, "") + "." : "Couldn't save: " + m; };
+/* ---------- Live: Dispatch info ---------- */
+const DSP2 = [["contact", "On-site contact"], ["phone", "Contact phone"], ["staging", "Staging spot"], ["gate", "Gate and access"], ["order", "Plant order or ticket #"], ["mix", "Material or mix"], ["ppe", "Safety gear"], ["notes", "Other notes"]];
+const dspOf = r => ({ ...(r.dispatch || {}), notes: (r.dispatch && r.dispatch.notes) || r.notes || "" });
+const dspRows = d => DSP2.filter(([k]) => d[k]).map(([k, l]) => `<div class="row" style="align-items:flex-start"><span class="muted" style="flex:none;width:40%">${l}</span><span style="text-align:right">${k === "phone" ? tel(d[k]) : esc(d[k])}</span></div>`).join("");
+function ljDispatch(r) {
+  if (r.status === "cancelled") return "";
+  const d = dspOf(r);
+  if (LIVE.dspEdit === r.id) return `<div class="card"><h2>Dispatch info for drivers</h2>
+    ${DSP2.map(([k, l]) => k === "notes" ? `<label class="field">${l}<textarea id="dsp-${k}" rows="2">${esc(d[k] || "")}</textarea></label>`
+      : `<label class="field">${l}<input id="dsp-${k}" value="${esc(d[k] || "")}" ${k === "phone" ? 'inputmode="tel"' : ""} placeholder="${esc({ contact: "Jose Lopez, foreman", phone: "(510) 555-0144", staging: "Along the curb, north side", gate: "Gate code 4512", order: "PO 55120", mix: "1/2 inch hot mix", ppe: "Hard hat, vest, boots", notes: "" }[k])}"></label>`).join("")}
+    <div class="grid2"><button class="btn small" type="button" data-act="dsp-save:${r.id}">Save and tell drivers</button><button class="btn small ghost" type="button" data-act="dsp-x">Cancel</button></div></div>`;
+  return `<div class="card"><div class="row"><h2>Dispatch info for drivers</h2><button class="btn small ghost" type="button" data-act="dsp-ed:${r.id}">Edit</button></div>
+    ${dspRows(d) ? `<div class="sum">${dspRows(d)}</div>` : '<span class="muted" style="font-size:13.5px">Add the on-site contact, staging spot, gate code, order number and more. Drivers see it on their job.</span>'}</div>`;
+}
+function ldDispatch(r) {
+  const d = dspOf(r); if (!dspRows(d)) return "";
+  return `<div class="card"><h2>Dispatch info</h2><div class="sum">${dspRows(d)}</div>
+    ${d.phone && digits10(d.phone).length === 10 ? talk(d.phone, `Hi ${firstName(d.contact || "")}, it's ${firstName(LIVE.me.name)} about ${r.site_name} (${dayName(dayOff(r.day))}): `, d.contact || "the contact") : ""}</div>`;
+}
+/* ---------- Live: Change the trip after booking ---------- */
+const ltLabel = r => r.kind === 0 ? "Change dump site or trip" : r.kind === 3 ? "Change load site or trip" : "Change plant or trip";
+const ltButton = r => r.kind < BUILTIN_KINDS && r.status !== "cancelled" && r.status !== "approved" && dayOff(r.day) >= 0 ? `<button class="btn ghost" type="button" data-act="lt-open:${r.id}">${ltLabel(r)}</button>` : "";
+function ltCard(r) {
+  const c = LIVE.lt, k = r.kind, cur = ljDest(r), sel = plant(c.site) || cur, pt = { lat: r.site_lat, lng: r.site_lng };
+  let l = k === 0 || k === 3 ? routeSites(pt, k, r.material) : plantsNear(pt).filter(({ p }) => !asphaltJob(k) || !p.recycle);
+  let shown = l.slice(0, 5); [cur, sel].forEach(x => { if (x && !shown.some(y => y.p.id === x.id)) { const me = l.find(y => y.p.id === x.id); if (me) shown = [me, ...shown.slice(0, 4)]; } });
+  const loadedIx = k === 1 || k === 3 ? [] : [0], loaded = liveAsgs(r).filter(a => a.status === "onsite" && lastStatus(a) && loadedIx.includes(statusLabels(r).indexOf(lastStatus(a).note))).length;
+  const n = liveAsgs(r).length, moved = sel && cur && sel.id !== cur.id;
+  return `<div class="card" style="border:2px solid var(--fg)"><div class="row"><h2>Change the trip</h2><button class="linkbtn" type="button" data-act="lt-x" style="font-size:13.5px">Cancel</button></div>
+    <strong style="font-size:14px">${k === 0 ? "Dump site" : k === 3 ? "Load site" : "Asphalt plant"}</strong>
+    <div class="list" style="gap:0">${shown.map(({ p: x, mi }) => `<button type="button" class="place siteopt${sel && sel.id === x.id ? " on" : ""}" data-act="lt-site:${x.id}" aria-pressed="${!!(sel && sel.id === x.id)}"><span class="radio" aria-hidden="true"></span>
+      <span style="flex:1;min-width:0"><b>${esc(x.name)}</b><span>${cur && cur.id === x.id ? "Now · " : ""}${esc(x.city || (x.addr || "").split(",").slice(-1)[0].trim())} · ${esc(siteKindOf(x))} · ${mi.toFixed(0)} mi</span></span></button>`).join("")}
+      ${k === 0 || k === 3 ? (c.addr ? `<div class="stack" style="gap:6px;padding:10px 0"><label class="field">Another site or address<input id="lt-q" type="search" placeholder="2500 Davis St, San Leandro" autocomplete="off" value="${esc(c.q || "")}"></label>
+          <div class="row" style="justify-content:flex-start;gap:10px"><button class="btn small" type="button" data-act="lt-addr:${r.id}">Use this address</button><button class="linkbtn" type="button" data-act="lt-addr-x" style="font-size:13.5px">Cancel</button></div></div>`
+        : `<button type="button" class="place siteopt" data-act="lt-addr-open">${PIN_IC}<span style="flex:1"><b>Another site or address</b><span>Type any address. It's saved for next time.</span></span></button>`) : ""}</div>
+    <strong style="font-size:14px">Starting</strong>
+    <div class="chips"><button class="pick" type="button" data-act="lt-when:now" aria-pressed="${c.when !== "time"}">Right now</button><button class="pick" type="button" data-act="lt-when:time" aria-pressed="${c.when === "time"}">At a set time</button></div>
+    ${c.when === "time" ? `<label class="field">From<select id="lt-time">${CT_TIMES.map(t => `<option ${t === c.time ? "selected" : ""}>${t}</option>`).join("")}</select></label>` : ""}
+    ${loaded && moved ? `<div class="msg"><strong>${loaded} truck${loaded === 1 ? " is" : "s are"} loaded and on the way to ${esc(cur.name)}.</strong> ${loaded === 1 ? "It finishes that load there, then goes" : "They finish that load there, then go"} to ${esc(sel.name)}.</div>` : ""}
+    <label class="field">Notes about the ${k === 3 ? "load" : k === 0 ? "dump" : ""} site<textarea id="lt-note" rows="2" placeholder="Dump ticket required. Open 6 AM to 4 PM.">${esc(c.note || "")}</textarea></label>
+    ${stepEditor("lt")}
+    <button class="btn" type="button" data-act="lt-send:${r.id}">${n ? `Send to ${n} driver${n === 1 ? "" : "s"}` : "Save the change"}</button>
+    <span class="muted" style="font-size:12.5px">Drivers see "Trip changed" highlighted on their job, their Dispatch card and Navigate switch to the new site, and the day report keeps the change.</span></div>`;
+}
+/* ---------- Live: an update bar when a new version is out ---------- */
+function liveWatchUpdates() {
+  if (!document.getElementById("updbar")) { const b = document.createElement("div"); b.id = "updbar"; b.className = "updbar"; b.hidden = true;
+    b.innerHTML = '<span>A new version of Trucks2U is ready.</span><button type="button" class="btn small">Reload</button>'; b.querySelector("button").onclick = () => location.reload();
+    $("#app").prepend(b); }
+  const tag = async () => { try { const r = await fetch(location.pathname, { method: "HEAD", cache: "no-store" }); return r.headers.get("etag") || r.headers.get("last-modified") || ""; } catch (e) { return ""; } };
+  tag().then(t0 => { if (!t0) return; const check = async () => { const t = await tag(); if (t && t !== t0) $("#updbar").hidden = false; };
+    setInterval(() => { if (!document.hidden) check(); }, 180000); document.addEventListener("visibilitychange", () => { if (!document.hidden) check(); }); });
+}
+/* ---------- Live: Team (foremen): people, trucks, invite links ---------- */
+const inviteLink = code => `${location.origin}${location.pathname}#join=${code}`;
+const roleName = r => r === "contractor" ? "Foreman" : "Driver";
+function liveTeamTab() {
+  const me = LIVE.me, people = LIVE.team.filter(x => x.status === "approved").sort((a, b) => a.full_name.localeCompare(b.full_name)), gone = LIVE.team.filter(x => x.status === "suspended");
+  const trucksOf = uid => LIVE.trucks.filter(t => t.driver_id === uid && t.active).map(t => t.unit).join(", ");
+  const nameOf = uid => (LIVE.team.find(x => x.user_id === uid) || {}).full_name || "";
+  const personRow = x => LIVE.tedit === x.user_id ? `<div class="card" style="background:var(--surface)"><strong>${esc(x.full_name)}</strong>
+      <div class="grid2"><label class="field">Name<input id="tm-name" value="${esc(x.full_name)}"></label><label class="field">Phone<input id="tm-phone" inputmode="tel" value="${esc(x.phone || "")}"></label></div>
+      <span class="muted" style="font-size:12.5px">Sign-in name: ${esc(x.email || "")}</span>
+      <div class="grid2"><button class="btn small" type="button" data-act="tm-save:${x.user_id}">Save</button><button class="btn small ghost" type="button" data-act="tm-x">Cancel</button></div>
+      ${x.user_id !== me.id ? `<button class="linkbtn" type="button" data-act="tm-remove:${x.user_id}" style="font-size:13.5px;color:var(--bad);justify-self:start">${LIVE.confirm === "rm:" + x.user_id ? `Tap again to remove ${esc(firstName(x.full_name))}` : `Remove from ${esc(me.company)}`}</button>` : ""}</div>`
+    : `<button type="button" class="rep-row" data-act="tm-ed:${x.user_id}"><div><strong>${esc(x.full_name)}${x.user_id === me.id ? " (you)" : ""}</strong><div class="muted" style="font-size:13px">${roleName(x.role)}${trucksOf(x.user_id) ? " · drives " + esc(trucksOf(x.user_id)) : ""}${x.phone ? " · " + esc(x.phone) : ""}</div></div><span aria-hidden="true">›</span></button>`;
+  const truckForm = t => `<div class="card" style="background:var(--surface)"><strong>${t ? "Edit " + esc(t.unit) : "Add a truck"}</strong>
+      <div class="grid2"><label class="field">Truck number<input id="tk-unit" value="${esc(t ? t.unit : "")}" placeholder="DT03"></label><label class="field">Type<select id="tk-type">${["w10", "sd"].map(k => `<option value="${k}" ${t && t.type === k ? "selected" : ""}>${esc(TYPES[k].name)}</option>`).join("")}</select></label></div>
+      <div class="grid2"><label class="field">Plate<input id="tk-plate" value="${esc(t && t.plate || "")}" placeholder="7HTR904" autocapitalize="characters"></label><label class="field">Driver<select id="tk-driver"><option value="">No driver yet</option>${people.map(x => `<option value="${x.user_id}" ${t && t.driver_id === x.user_id ? "selected" : ""}>${esc(x.full_name)}</option>`).join("")}</select></label></div>
+      <div class="grid2"><button class="btn small" type="button" data-act="tk-save:${t ? t.id : "new"}">Save</button><button class="btn small ghost" type="button" data-act="tk-x">Cancel</button></div>
+      ${t ? `<button class="linkbtn" type="button" data-act="tk-off:${t.id}" style="font-size:13.5px;color:var(--bad);justify-self:start">${LIVE.confirm === "tk:" + t.id ? "Tap again to take it out of service" : "Take out of service"}</button>` : ""}</div>`;
+  const trucks = LIVE.trucks.filter(t => t.active);
+  return `<div class="stack" style="gap:4px"><span class="eyebrow">${esc(me.company)}</span><h1>Team</h1></div>
+    ${liveMsg()}
+    ${LIVE.newInv ? `<div class="card" style="border:2px solid var(--good)"><h2>Invite link for ${esc(LIVE.newInv.full_name)}</h2>
+        <p class="muted" style="font-size:13.5px">Text this to ${esc(firstName(LIVE.newInv.full_name))}. They open it, choose a password and they're in${LIVE.newInv.truck_id ? ", on " + esc((LIVE.trucks.find(t => t.id === LIVE.newInv.truck_id) || {}).unit || "their truck") : ""}. It works once, for 7 days.</p>
+        <input readonly value="${esc(inviteLink(LIVE.newInv.code))}" onclick="this.select()" style="font-size:13px">
+        <div class="grid2"><button class="btn small" type="button" data-act="inv-copy:${LIVE.newInv.code}">Copy link</button>${LIVE.newInv.phone && digits10(LIVE.newInv.phone).length === 10 ? `<a class="btn small ghost" href="${esc(smsHref(LIVE.newInv.phone, `Hi ${firstName(LIVE.newInv.full_name)}, here's your Trucks2U link for ${me.company}. Open it on your phone and pick a password: ${inviteLink(LIVE.newInv.code)}`))}">Text it</a>` : ""}</div>
+        <button class="linkbtn" type="button" data-act="inv-done" style="font-size:13.5px;justify-self:start">Done</button></div>`
+      : LIVE.invForm ? `<div class="card"><h2>Invite someone</h2>
+        <div class="grid2"><label class="field">Name<input id="iv-name" placeholder="Joe Rivera"></label><label class="field">Cell phone<input id="iv-phone" inputmode="tel" placeholder="(925) 555-0101"></label></div>
+        <div class="grid2"><label class="field">Role<select id="iv-role"><option value="driver">Driver</option><option value="contractor">Foreman (can request trucks)</option></select></label>
+          <label class="field">Truck<select id="iv-truck"><option value="">No truck</option>${trucks.map(t => `<option value="${t.id}">${esc(t.unit)} · ${esc(TYPES[t.type] ? TYPES[t.type].name : t.type)}${t.driver_id ? " (now " + esc(firstName(nameOf(t.driver_id))) + ")" : ""}</option>`).join("")}</select></label></div>
+        <span class="muted" style="font-size:12.5px">No truck in the list? Add it under Trucks first.</span>
+        <div class="grid2"><button class="btn small" type="button" data-act="inv-make">Make invite link</button><button class="btn small ghost" type="button" data-act="inv-x">Cancel</button></div></div>`
+      : `<button class="btn" type="button" data-act="inv-form">+ Invite someone</button>`}
+    ${LIVE.invites.length ? `<div class="card"><h2>Waiting to join</h2><div class="list">${LIVE.invites.map(i => `<div class="row"><div><strong>${esc(i.full_name)}</strong><div class="muted" style="font-size:13px">${roleName(i.role)} · link works until ${new Date(i.expires_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</div></div>
+      <div class="row" style="gap:8px;flex:none"><button class="linkbtn" type="button" data-act="inv-show:${i.code}" style="font-size:13.5px">Link</button><button class="linkbtn" type="button" data-act="inv-del:${i.code}" style="font-size:13.5px;color:var(--bad)">${LIVE.confirm === "iv:" + i.code ? "Delete?" : "✕"}</button></div></div>`).join("")}</div></div>` : ""}
+    <div class="card"><h2>People</h2><div class="list">${people.map(personRow).join("")}</div></div>
+    <div class="card"><div class="row"><h2>Trucks</h2>${LIVE.tkedit === "new" ? "" : '<button class="btn small ghost" type="button" data-act="tk-ed:new">+ Add truck</button>'}</div>
+      ${LIVE.tkedit === "new" ? truckForm(null) : ""}
+      <div class="list">${trucks.map(t => LIVE.tkedit === t.id ? truckForm(t) : `<button type="button" class="rep-row" data-act="tk-ed:${t.id}"><div><strong>${esc(t.unit)} · ${esc(TYPES[t.type] ? TYPES[t.type].name : t.type)}</strong><div class="muted" style="font-size:13px">${t.plate ? esc(t.plate) + " · " : '<span class="act-ink">No plate yet</span> · '}${t.driver_id ? esc(nameOf(t.driver_id)) : "No driver"}</div></div><span aria-hidden="true">›</span></button>`).join("") || '<span class="muted">No trucks yet.</span>'}</div></div>
+    ${gone.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">Removed (${gone.length})</summary><div class="list" style="margin-top:8px">${gone.map(x => `<div class="muted">${esc(x.full_name)} · ${roleName(x.role)}</div>`).join("")}</div></details>` : ""}`;
+}
+/* ---------- Live: joining from an invite link ---------- */
+async function liveInviteInfo() {
+  if (!LIVE.sb || LIVE.inv) return;
+  const { data } = await LIVE.sb.rpc("invite_info", { p_code: LIVE.join });
+  LIVE.inv = data || { ok: false }; render();
+}
+function liveJoinScreen() {
+  const i = LIVE.inv, me = LIVE.me;
+  if (!i) return liveCard(`<div class="card" style="text-align:center"><p class="muted">Opening your invite…</p></div>`);
+  if (!i.ok) return liveCard(`<h1>This invite link doesn't work</h1><div class="card"><p>${i.name ? "It was already used or has expired." : "The link isn't right."} Ask for a new one.</p></div>
+    <button class="btn ghost" type="button" data-act="jn-cancel">Go to sign in</button>`);
+  const what = `${i.role === "contractor" ? "a foreman" : "a driver"}${i.truck ? " on " + esc(i.truck) : ""}`;
+  if (me && me.email) return liveCard(`<div class="stack" style="gap:4px"><span class="eyebrow">Invite</span><h1>Join ${esc(i.company)}</h1></div>${liveMsg()}
+    <div class="card"><p>You're signed in as <strong>${esc(me.email)}</strong>. Join ${esc(i.company)} as ${what}?</p>
+      <button class="btn" type="button" data-act="jn-go">Join ${esc(i.company)}</button></div>
+    <button class="linkbtn" type="button" data-act="live-signout" style="font-size:14px;justify-self:start">This isn't me: sign out</button>`);
+  return liveCard(`<div class="stack" style="gap:4px"><span class="eyebrow">Invite for ${esc(i.name)}</span><h1>Join ${esc(i.company)}</h1><p class="muted">As ${what}.</p></div>
+    ${liveMsg()}
+    <form class="card" id="jn-form" novalidate>
+      <label class="field">Email <span class="muted" style="font-weight:500">(optional)</span><input id="jn-email" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="No email? Leave it blank" value="${esc(LIVE.jnEmail || "")}"></label>
+      <label class="field">Choose a password<input id="jn-pw" type="password" autocomplete="new-password" minlength="8"></label>
+      <span class="muted" style="font-size:12.5px">At least 8 characters. You stay signed in on this phone.</span>
+      <button class="btn" type="submit" ${LIVE.busy ? "disabled" : ""}>${LIVE.busy ? "Setting you up…" : "Join " + esc(i.company)}</button>
+    </form>
+    <button class="linkbtn" type="button" data-act="jn-signin" style="font-size:14px;justify-self:start">Already have a Trucks2U sign-in? Sign in first</button>`);
+}
+document.addEventListener("submit", e => { if (e.target.id === "jn-form") { e.preventDefault(); act("jn-make"); } });
+Object.assign(ACTS, {
+  // Dispatch info
+  "dsp-ed": id => { LIVE.dspEdit = id; },
+  "dsp-x": () => { LIVE.dspEdit = null; },
+  "dsp-save": async id => {
+    const r = (LIVE.jobs || []).find(x => x.id === id); if (!r) return false;
+    const old = dspOf(r), v = Object.fromEntries(DSP2.map(([k]) => [k, ($("#dsp-" + k).value || "").trim()]));
+    const changed = DSP2.filter(([k]) => (old[k] || "") !== v[k]).map(([, l]) => l.toLowerCase());
+    if (!changed.length) { LIVE.dspEdit = null; return; }
+    const { error } = await LIVE.sb.from("jobs").update({ dispatch: { ...(r.dispatch || {}), ...v }, notes: v.notes || null }).eq("id", id);
+    if (error) { toast(liveErr(error)); return false; }
+    if (liveAsgs(r).length) await LIVE.sb.from("job_updates").insert({ job_id: id, text: `Dispatch info was updated: ${changed.join(", ")}. Check the Dispatch info on your job.`, created_by: LIVE.me.id, kind: "note" });
+    LIVE.dspEdit = null; await liveData(); toast(liveAsgs(r).length ? "Saved. Drivers on this job see it highlighted." : "Saved."); render(); return false; },
+  // Change the trip
+  "lt-open": id => { const r = (LIVE.jobs || []).find(x => x.id === id), x = ljDest(r), h = Math.min(19, Math.max(5, new Date().getHours() + 1));
+    LIVE.lt = { id, site: x ? x.id : null, when: "now", time: `${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}`, note: r.site_note || "", steps: r.steps && r.steps.length ? r.steps.slice() : null, editSteps: false };
+    loadGoogle(); },
+  "lt-x": () => { LIVE.lt = null; },
+  "lt-site": id => { const c = LIVE.lt, r = (LIVE.jobs || []).find(x => x.id === c.id), was = plant(c.site) || ljDest(r); c.site = id; renameInSteps(c, was, plant(id)); if (was && id !== was.id && c.note === (r.site_note || "")) c.note = ""; },
+  "lt-when": w => { LIVE.lt.when = w; },
+  "lt-addr-open": () => { LIVE.lt.addr = true; setTimeout(() => { const el = $("#lt-q"); if (el) el.focus(); }, 0); },
+  "lt-addr-x": () => { LIVE.lt.addr = false; },
+  "lt-addr": async id => {
+    const c = LIVE.lt, r = (LIVE.jobs || []).find(x => x.id === id), q = (c.q || "").trim(); if (!q) { toast("Type the address first."); return false; }
+    let loc = null;
+    if (await loadGoogle() && !G.noPlaces) { try { const { Place } = await google.maps.importLibrary("places"); const { places } = await Place.searchByText({ textQuery: q, fields: ["location", "formattedAddress"], locationBias: { lat: r.site_lat, lng: r.site_lng }, maxResultCount: 1 });
+      if (places && places[0]) loc = { lat: places[0].location.lat(), lng: places[0].location.lng(), addr: (places[0].formattedAddress || q).replace(/, USA$/, "") }; } catch (e) {} }
+    if (!loc) { toast("Couldn't find that address on the map. Check it, or pick a site from the list."); return false; }
+    const x = { id: "X" + Date.now().toString(36), name: q.split(",")[0], addr: loc.addr, lat: loc.lat, lng: loc.lng, site: "custom", use_for: r.kind === 3 ? "load" : "dump", city: (loc.addr.split(",")[1] || "").trim() || null, company_id: LIVE.me.companyId };
+    const { error } = await LIVE.sb.from("plants").insert(x); if (error) { toast(liveErr(error)); return false; }
+    SITES.unshift({ ...x, use: x.use_for }); c.site = x.id; c.addr = false; c.q = ""; c.note = ""; toast(`${x.name} added. It's saved for next time.`); render(); return false; },
+  "lt-send": async id => {
+    const r = (LIVE.jobs || []).find(x => x.id === id), c = LIVE.lt, k = r.kind, old = ljDest(r), nw = plant(c.site) || old;
+    if (c.editSteps) act("trip-done", "lt");
+    const siteChanged = !!(nw && (!old || nw.id !== old.id)), steps = c.steps && cleanSteps(c.steps).length ? cleanSteps(c.steps) : null;
+    const stepsChanged = (steps || []).join("|") !== (r.steps || []).join("|"), note = (c.note || "").trim(), noteChanged = note !== (r.site_note || "");
+    if (!siteChanged && !stepsChanged && !noteChanged) { toast("Nothing changed yet. Pick a new site or edit the trip."); return false; }
+    const at = c.when === "time" ? c.time : null, from = old ? old.name : "the old site", verb = k === 3 ? "load at" : k === 0 ? "dump at" : "use";
+    let text = siteChanged ? `Trip changed: ${at ? "from " + at : "starting now"}, ${verb} ${nw.name} instead of ${from}.` : stepsChanged ? "Trip changed: the steps for the trip are different. Check your Dispatch card." : "Trip changed: new notes about the site.";
+    if (siteChanged && stepsChanged) text += " The trip steps changed too.";
+    if (note && (noteChanged || siteChanged)) text += ` Site notes: ${note}`;
+    const { error } = await LIVE.sb.from("jobs").update({ plant_id: nw ? nw.id : r.plant_id, steps, site_note: note || null }).eq("id", id);
+    if (error) { toast(liveErr(error)); return false; }
+    await LIVE.sb.from("job_updates").insert({ job_id: id, text, created_by: LIVE.me.id, kind: "trip" });
+    LIVE.lt = null; await liveData(); toast(liveAsgs(r).length ? "Sent. Drivers see Trip changed on their job." : "Saved."); render(); window.scrollTo(0, 0); return false; },
+  // Team
+  "tm-ed": uid => { LIVE.tedit = uid; LIVE.tkedit = null; LIVE.confirm = null; },
+  "tm-x": () => { LIVE.tedit = null; },
+  "tm-save": async uid => { const v = { full_name: ($("#tm-name").value || "").trim(), phone: ($("#tm-phone").value || "").trim() || null };
+    if (!v.full_name) { toast("Enter a name."); return false; }
+    const { error } = await LIVE.sb.from("profiles").update(v).eq("user_id", uid); if (error) { toast(liveErr(error)); return false; }
+    LIVE.tedit = null; await liveData(); toast("Saved."); render(); return false; },
+  "tm-remove": async uid => { if (LIVE.confirm !== "rm:" + uid) { LIVE.confirm = "rm:" + uid; render(); return false; }
+    LIVE.confirm = null; const { error } = await LIVE.sb.rpc("team_remove", { p_user: uid }); if (error) { toast(liveErr(error)); return false; }
+    LIVE.tedit = null; await liveData(); toast("Removed. They can't open your company's jobs any more."); render(); return false; },
+  "tk-ed": id => { LIVE.tkedit = id; LIVE.tedit = null; LIVE.confirm = null; },
+  "tk-x": () => { LIVE.tkedit = null; },
+  "tk-save": async id => { const v = { unit: ($("#tk-unit").value || "").trim().toUpperCase(), type: $("#tk-type").value, plate: ($("#tk-plate").value || "").trim().toUpperCase() || null, driver_id: $("#tk-driver").value || null };
+    if (!v.unit) { toast("Enter the truck number."); return false; }
+    const q = id === "new" ? LIVE.sb.from("trucks").insert({ ...v, company_id: LIVE.me.companyId }) : LIVE.sb.from("trucks").update(v).eq("id", id);
+    const { error } = await q; if (error) { toast(/duplicate|unique/i.test(error.message) ? `There's already a truck ${v.unit}.` : liveErr(error)); return false; }
+    LIVE.tkedit = null; await liveData(); toast(`${v.unit} saved.`); render(); return false; },
+  "tk-off": async id => { if (LIVE.confirm !== "tk:" + id) { LIVE.confirm = "tk:" + id; render(); return false; }
+    LIVE.confirm = null; const { error } = await LIVE.sb.from("trucks").update({ active: false, driver_id: null }).eq("id", id); if (error) { toast(liveErr(error)); return false; }
+    LIVE.tkedit = null; await liveData(); toast("Taken out of service."); render(); return false; },
+  "inv-form": () => { LIVE.invForm = true; LIVE.newInv = null; },
+  "inv-x": () => { LIVE.invForm = false; },
+  "inv-done": () => { LIVE.newInv = null; },
+  "inv-make": async () => { const v = { full_name: ($("#iv-name").value || "").trim(), phone: ($("#iv-phone").value || "").trim() || null, role: $("#iv-role").value, truck_id: $("#iv-truck").value || null };
+    if (!v.full_name) { toast("Enter their name."); return false; }
+    const { data, error } = await LIVE.sb.from("invites").insert({ ...v, company_id: LIVE.me.companyId, created_by: LIVE.me.id }).select("*").single();
+    if (error) { toast(liveErr(error)); return false; }
+    LIVE.invForm = false; LIVE.newInv = data; await liveData(); render(); return false; },
+  "inv-show": code => { LIVE.newInv = LIVE.invites.find(i => i.code === code) || null; window.scrollTo(0, 0); },
+  "inv-copy": code => { const l = inviteLink(code); (navigator.clipboard ? navigator.clipboard.writeText(l) : Promise.reject()).then(() => toast("Link copied."), () => toast("Press and hold the link to copy it.")); return false; },
+  "inv-del": async code => { if (LIVE.confirm !== "iv:" + code) { LIVE.confirm = "iv:" + code; render(); return false; }
+    LIVE.confirm = null; await LIVE.sb.from("invites").delete().eq("code", code); await liveData(); render(); return false; },
+  // Joining
+  "jn-cancel": () => { LIVE.join = null; LIVE.inv = null; LIVE.st = LIVE.me && LIVE.me.email ? "noprofile" : "signin"; },
+  "jn-signin": () => { LIVE.st = "signin"; LIVE.msg = "Sign in, then you'll join " + ((LIVE.inv && LIVE.inv.company) || "the company") + "."; },
+  "jn-make": async () => {
+    const i = LIVE.inv, pw = $("#jn-pw").value || ""; let email = ($("#jn-email").value || "").trim().toLowerCase();
+    if (pw.length < 8) { LIVE.msg = "Use at least 8 characters for the password."; render(); return false; }
+    if (email && !/^[^@\s]+@[^@\s]+\.[^@\s]+$/.test(email)) { LIVE.msg = "Check the email, or leave it blank."; render(); return false; }
+    const made = !email; if (!email) email = `${i.name.toLowerCase().replace(/[^a-z]+/g, ".").replace(/^\.|\.$/g, "")}.${LIVE.join.toLowerCase()}@crew.trucks2u.app`;   // no email: a sign-in name made from their name
+    LIVE.busy = true; LIVE.msg = ""; render();
+    const { data, error } = await LIVE.sb.auth.signUp({ email, password: pw, options: { data: { pw_set: true, full_name: i.name } } });
+    if (error) { LIVE.busy = false; LIVE.msg = /registered|exists/i.test(error.message) ? "That email already has a Trucks2U sign-in. Tap Sign in first below." : error.message; render(); return false; }
+    if (!data.session) { LIVE.busy = false; LIVE.msg = "Your account was made, but Trucks2U is set to confirm emails first. Ask Al to turn off Confirm email in Supabase, then sign in."; render(); return false; }
+    LIVE.madeName = made ? email : null;   // the join itself happens when the sign-in arrives (liveSession sees the invite)
+    return false; },
+  "jn-go": async () => {
+    LIVE.busy = true; render();
+    const { error } = await LIVE.sb.rpc("join_company", { p_code: LIVE.join }); LIVE.busy = false;
+    if (error) { LIVE.msg = liveErr(error); render(); return false; }
+    const { data: { user } } = await LIVE.sb.auth.getUser(); LIVE.join = null; LIVE.inv = null; LIVE.msg = LIVE.madeName ? `You're in. Your sign-in name is ${LIVE.madeName}. It's saved under Me.` : "";
+    await liveLoad(user); if (LIVE.st === "setpw") LIVE.st = "home"; render(); return false; }
+});
+const liveErr = e => { const m = (e && e.message) || String(e); return /no longer taking|No spots|already has a job|already started|own trucks|Not your|clocked in|clock in on the day|was cancelled|foreman|approved|truck\(s\)|break is longer|Clock out has to|Say why|locked|No trucks worked|invite|another company|not in your company|remove/.test(m) ? m.replace(/^.*?: /, "") + "." : "Couldn't save: " + m; };
 Object.assign(ACTS, {
   "ld-accept": async (jid, tid) => { if (LIVE.busy) return false; LIVE.busy = true;
     const { error } = await LIVE.sb.rpc("accept_job", { p_job: jid, p_truck: tid }); LIVE.busy = false;
@@ -5702,7 +5933,11 @@ async function liveData() {
     const { data: pg } = await sb.from("events").select("assignment_id, lat, lng, at").eq("kind", "gps").gte("at", t0.toISOString()).order("at", { ascending: false }).limit(1000);
     LIVE.pings = {}; (pg || []).forEach(e => { if (!LIVE.pings[e.assignment_id]) LIVE.pings[e.assignment_id] = e; }); }
   if (LIVE.me && LIVE.me.role === "contractor") { const { data: pp } = await sb.from("profiles").select("user_id, full_name"); LIVE.people = Object.fromEntries((pp || []).map(x => [x.user_id, x.full_name]));
-    const { data: pr } = await sb.from("projects").select("*").order("created_at", { ascending: false }); LIVE.projects = pr || []; }
+    const { data: pr } = await sb.from("projects").select("*").order("created_at", { ascending: false }); LIVE.projects = pr || [];
+    const [tm, tt, ti] = await Promise.all([sb.from("profiles").select("user_id, full_name, phone, email, role, status").eq("company_id", LIVE.me.companyId),
+      sb.from("trucks").select("id, unit, type, plate, driver_id, active").eq("company_id", LIVE.me.companyId).order("unit"),
+      sb.from("invites").select("*").is("used_by", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false })]);
+    LIVE.team = tm.data || []; LIVE.trucks = tt.data || []; LIVE.invites = ti.data || []; }
   const paths = jb.data.flatMap(r => (r.assignments || []).flatMap(a => (a.tickets || []).map(t => t.photo_path))).filter(x => x && !LIVE.photos[x]);
   if (paths.length) { const { data: urls } = await sb.storage.from("tickets").createSignedUrls(paths, 3600 * 6); (urls || []).forEach(u => { if (u.signedUrl) LIVE.photos[u.path] = u.signedUrl; }); }
   // Recent job sites (for "Where's the job?") and dump/load sites used before, newest first
@@ -5764,6 +5999,7 @@ async function liveLoad(user) {
   const { data: p, error } = await LIVE.sb.from("profiles").select("full_name, phone, email, role, status, company_id, companies(name, kind)").eq("user_id", user.id).maybeSingle();
   if (error) { LIVE.st = "error"; LIVE.msg = "Couldn't load your account: " + error.message; return; }
   if (!p) { LIVE.me = { email: user.email }; LIVE.st = "noprofile"; return; }
+  if (p.status !== "approved") { LIVE.me = { email: user.email }; LIVE.st = "noprofile"; LIVE.msg = p.status === "suspended" ? "You've been removed from this company's Trucks2U. Ask the foreman if that's a mistake." : ""; return; }
   const { data: trucks } = await LIVE.sb.from("trucks").select("id, unit, type, plate").eq("driver_id", user.id).eq("active", true);
   LIVE.me = { id: user.id, email: user.email, name: p.full_name || user.email, phone: p.phone, role: p.role, status: p.status,
     companyId: p.company_id, company: p.companies ? p.companies.name : "", trucks: trucks || [], pwSet: !!(user.user_metadata && user.user_metadata.pw_set) };
@@ -5771,18 +6007,23 @@ async function liveLoad(user) {
   LIVE.st = LIVE.fromLink && !LIVE.me.pwSet ? "setpw" : "home";
 }
 async function liveSession(session) {
+  if (!session && LIVE.join) { LIVE.uid = null; LIVE.me = null; LIVE.st = "join"; render(); liveInviteInfo(); return; }
   if (!session) { LIVE.uid = null; LIVE.me = null; LIVE.st = "signin"; render(); return; }
   if (session.user.id === LIVE.uid && LIVE.me) return;   // a token refresh: nothing to reload
   LIVE.st = "loading"; render();
-  await liveLoad(session.user); LIVE.fromLink = false; render();
+  await liveLoad(session.user); LIVE.fromLink = false;
+  if (LIVE.join && (LIVE.st === "noprofile" || (LIVE.me && !LIVE.me.companyId))) { if (LIVE.madeName !== undefined || LIVE.inv) { LIVE.st = "join"; await liveInviteInfo(); if (LIVE.inv && LIVE.inv.ok && LIVE.madeName !== undefined) { await ACTS["jn-go"](); return; } } else { LIVE.st = "join"; liveInviteInfo(); } }
+  render();
 }
 function liveStart() {
-  $("#demo").style.display = "none";   // the demo's "Viewing as" switcher
+  $("#demo").style.display = "none";
+  liveWatchUpdates();   // the demo's "Viewing as" switcher
   $(".foot").textContent = "Trucks2U · live";
   const h = new URLSearchParams(location.hash.slice(1));
   // A sign-in link that has expired or was already used comes back with an error instead of a session
   if (h.get("error_description")) { LIVE.msg = /expired|invalid/i.test(h.get("error_description") + h.get("error_code")) ? "That sign-in link has expired or was already used. Ask Al for a new one." : h.get("error_description"); history.replaceState(null, "", location.pathname); }
   LIVE.fromLink = h.has("access_token");
+  if (h.get("join")) { LIVE.join = h.get("join").toUpperCase(); history.replaceState(null, "", location.pathname); }
   if (!window.supabase) { LIVE.st = "error"; LIVE.msg = "Couldn't load sign-in. Check your signal and try again."; render(); return; }
   LIVE.sb = window.supabase.createClient(LIVE.url, LIVE.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" } });
   // Supabase calls back on start, after a link, after sign-in and sign-out. Work is done outside the callback (its own advice).

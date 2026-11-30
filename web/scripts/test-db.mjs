@@ -219,8 +219,31 @@ const p2 = (await as('contractor2', `insert into public.projects (company_id, na
 check(await fails(() => as('contractor', `update public.jobs set project_id = '${p2}' where id = '${job.id}'`)), "a job can't go in another company's project");
 check(await fails(() => as('contractor', `insert into public.projects (company_id, name) values ('${C2}', 'Sneaky')`)), "nobody makes projects for another company");
 
+// ── Team: invites, trucks, people ──────────────────────────────────
+const inv = (await as('contractor', `insert into public.invites (company_id, full_name, phone, role, truck_id) values ('${C1}', 'Joe Rivera', '9255550101', 'driver', '${C1T}') returning code`)).rows[0].code;
+check(/^[0-9A-F]{8}$/.test(inv), 'a foreman makes an invite link: ' + inv);
+check(await fails(() => as('driver', `insert into public.invites (company_id, full_name) values ('${C1}', 'x')`)), "drivers can't make invites");
+check(await count('contractor2', 'invites') === 0, "another contractor doesn't see our invites");
+await db.exec(`insert into auth.users (id, email) values ('10000000-0000-0000-0000-000000000077', 'joe@example.com')`); u.joe = '10000000-0000-0000-0000-000000000077';
+check(JSON.parse(JSON.stringify((await as('joe', `select public.invite_info('${inv.toLowerCase()}') as i`)).rows[0].i)).company === 'Lucas Paving', 'the invite shows who it is from, before joining');
+await as('joe', `select public.join_company('${inv}')`);
+const joe = (await db.query(`select role, status, company_id from public.profiles where user_id = $1`, [u.joe])).rows[0];
+check(joe.status === 'approved' && joe.company_id === C1 && joe.role === 'driver', 'opening the link puts them in the company, approved');
+check((await db.query(`select driver_id from public.trucks where id = $1`, [C1T])).rows[0].driver_id === u.joe, 'and on their truck');
+check(await fails(() => as('sneaky', `select public.join_company('${inv}')`)), 'an invite works once');
+check(await fails(() => as('joe', `update public.profiles set role = 'contractor' where user_id = '${u.joe}'`)), "they still can't change their own role");
+await as('contractor', `insert into public.trucks (company_id, unit, type, plate) values ('${C1}', 'DT05', 'sd', '8ABC123')`);
+check(await count('contractor', 'trucks', `unit = 'DT05'`) === 1, 'a foreman adds a truck');
+check(await fails(() => as('contractor', `update public.trucks set driver_id = '${u.driver2}' where unit = 'DT05'`)), "a truck only goes to someone in the company");
+await as('contractor', `update public.profiles set phone = '9255550199' where user_id = '${u.joe}'`);
+check((await db.query(`select phone from public.profiles where user_id = $1`, [u.joe])).rows[0].phone === '9255550199', "a foreman fixes a driver's phone");
+check(await fails(() => as('contractor', `update public.profiles set status = 'suspended' where user_id = '${u.joe}'`)), 'removing goes through Remove');
+await as('contractor', `select public.team_remove('${u.joe}')`);
+check((await db.query(`select status from public.profiles where user_id = $1`, [u.joe])).rows[0].status === 'suspended', 'a foreman removes someone');
+check(await fails(() => as('contractor2', `select public.team_remove('${u.contractor}')`)), "nobody removes people from another company");
+
 // ── Admins ─────────────────────────────────────────────────────────
-check(await count('admin', 'jobs') === 5 && await count('admin', 'profiles') === 7, 'admins see everyone and every job');
+check(await count('admin', 'jobs') === 5 && await count('admin', 'profiles') === 8, 'admins see everyone and every job');
 await as('admin', `update public.profiles set status = 'approved' where user_id = '${u.newbie}'`);
 check((await db.query(`select status from public.profiles where user_id = $1`, [u.newbie])).rows[0].status === 'approved', 'admins approve people');
 
