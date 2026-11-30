@@ -588,6 +588,8 @@ button.psc { cursor: pointer; }
 .demo-row { display: grid; gap: 8px; justify-items: center; text-align: center; background: var(--tile); border-radius: 16px; padding: 14px 12px; }
 .demo-row .chips { justify-content: center; }
 .demo-row .pick { background: #fff; }
+.lclock { font-size: 44px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.lclock-s { font-variant-numeric: tabular-nums; font-weight: 700; }
 .stepedit { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
 .stepline { display: flex; gap: 6px; align-items: flex-start; } .stepline .stepn { margin-top: 8px; }
 .stepline textarea { flex: 1; min-width: 0; font-size: 14px; padding: 8px 10px; min-height: 38px; resize: none; field-sizing: content; overflow: hidden; }
@@ -4937,7 +4939,7 @@ function ldCard(r) {
   const pill = r.status === "cancelled" ? '<span class="pill">Cancelled</span>' : a ? (a.status === "onsite" ? '<span class="pill live"><i></i>On the clock</span>' : a.status === "done" ? '<span class="pill good">Done</span>' : a.confirmed ? '<span class="pill good">Confirmed</span>' : '<span class="pill info">Booked</span>') : '<span class="pill warn">Open</span>';
   return `<div class="card"><button type="button" class="tap" data-act="lj-open:${r.id}" style="all:unset;cursor:pointer;display:grid;gap:4px">
       <div class="row"><span class="eyebrow">${esc(dayName(n))} · ${esc(to12(r.start_time))}</span>${pill}</div>
-      <strong style="font-size:16px">${a ? `Be at ${esc(sp.what)} at ${esc(to12(r.start_time))}` : esc(r.site_name)}</strong>
+      <strong style="font-size:16px">${a && a.status === "onsite" ? `On the clock · <span class="lclock-s" data-since="${esc(a.check_in)}">${clockTxt(a.check_in)}</span>` : a ? `Be at ${esc(sp.what)} at ${esc(to12(r.start_time))}` : esc(r.site_name)}</strong>
       <span class="muted" style="font-size:13px">${a ? esc(r.site_name) + " · " : ""}${esc(ljKind(r))}${x ? ` · ${r.kind === 3 ? "load at" : r.kind === 0 ? "dump at" : ""} ${esc(x.name)}` : ""} · about ${r.hours} hrs</span></button>
     ${t ? `<button class="btn small" type="button" data-act="ld-accept:${r.id}:${t.id}">Accept with ${esc(t.unit)}</button>` : ""}</div>`;
 }
@@ -5019,11 +5021,14 @@ function liveMyTruckCard(r) {
 }
 /* ---------- Live: the work day. Clock in, a ticket for every load, clock out. ---------- */
 const tOf = iso => iso ? new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+// Running clock: h:mm:ss since clock-in. Ticks once a second without redrawing the page (so a half-typed ticket stays put).
+const clockTxt = iso => { const t = Math.max(0, Math.floor((Date.now() - new Date(iso)) / 1000)); return `${Math.floor(t / 3600)}:${String(Math.floor(t / 60) % 60).padStart(2, "0")}:${String(t % 60).padStart(2, "0")}`; };
+setInterval(() => document.querySelectorAll("[data-since]").forEach(el => { el.textContent = clockTxt(el.dataset.since); }), 1000);
 const sinceTxt = iso => { const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr ${m % 60} min`; };
 const tkTons = a => (a.tickets || []).reduce((s, t) => s + (+t.tons || 0), 0);
 const asgPillLive = a => a.status === "onsite" ? '<span class="pill live"><i></i>On the clock</span>' : a.status === "done" ? '<span class="pill good">Clocked out</span>' : a.confirmed ? '<span class="pill good">Confirmed</span>' : '<span class="pill info">Booked</span>';
 const asgTimes = a => { const n = (a.tickets || []).length;
-  return `In ${tOf(a.check_in)}${a.check_out ? ` · out ${tOf(a.check_out)} · ${a.hours} hrs` : ` · ${sinceTxt(a.check_in)} so far`} · ${n} load${n === 1 ? "" : "s"}${n ? ` · ${tkTons(a).toFixed(1)} t` : ""}`; };
+  return `In ${tOf(a.check_in)}${a.check_out ? ` · out ${tOf(a.check_out)} · ${a.hours} hrs` : ` · <span class="lclock-s" data-since="${esc(a.check_in)}">${clockTxt(a.check_in)}</span>`} · ${n} load${n === 1 ? "" : "s"}${n ? ` · ${tkTons(a).toFixed(1)} t` : ""}`; };
 const tkThumb = t => t.photo_path && LIVE.photos[t.photo_path] ? `<a href="${esc(LIVE.photos[t.photo_path])}" target="_blank" rel="noopener"><img class="thumb" src="${esc(LIVE.photos[t.photo_path])}" alt="Ticket ${esc(t.no)}"></a>` : '<span class="thumb">no photo</span>';
 function ldWorkCard(r, a) {
   if (!a || r.status === "cancelled") return "";
@@ -5037,7 +5042,8 @@ function ldWorkCard(r, a) {
       <div class="sum"><div class="row"><span>In</span><span class="num">${tOf(a.check_in)}</span></div><div class="row"><span>Out</span><span class="num">${tOf(a.check_out)}</span></div>
         <div class="row"><span>Hours</span><span class="num">${a.hours}</span></div><div class="row"><span>Loads</span><span class="num">${tk.length}${tk.length ? ` · ${tkTons(a).toFixed(1)} t` : ""}</span></div></div>${list}</div>`;
   return `<div class="card" style="border:2px solid var(--good)"><div class="row"><h2>On the clock</h2><span class="pill live"><i></i>Since ${tOf(a.check_in)}</span></div>
-      <span class="muted num" style="font-size:13px">${sinceTxt(a.check_in)} so far · ${tk.length} load${tk.length === 1 ? "" : "s"}${tk.length ? ` · ${tkTons(a).toFixed(1)} t` : ""}</span></div>
+      <div class="lclock num" data-since="${esc(a.check_in)}" aria-label="Time on the clock">${clockTxt(a.check_in)}</div>
+      <span class="muted num" style="font-size:13px">${tk.length} load${tk.length === 1 ? "" : "s"}${tk.length ? ` · ${tkTons(a).toFixed(1)} t` : ""}</span></div>
     <div class="card"><h2>Add a load ticket</h2>
       <div class="grid2"><label class="field">Ticket #<input id="tk-no" inputmode="numeric" autocomplete="off" placeholder="448801"></label><label class="field">Tons<input id="tk-tons" type="number" step="0.01" inputmode="decimal" placeholder="18.5"></label></div>
       <label class="field">Photo of the ticket<input id="tk-photo" type="file" accept="image/*" capture="environment"></label>
