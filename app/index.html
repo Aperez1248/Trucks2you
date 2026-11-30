@@ -588,6 +588,14 @@ button.psc { cursor: pointer; }
 .demo-row { display: grid; gap: 8px; justify-items: center; text-align: center; background: var(--tile); border-radius: 16px; padding: 14px 12px; }
 .demo-row .chips { justify-content: center; }
 .demo-row .pick { background: #fff; }
+.stepedit { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
+.stepline { display: flex; gap: 6px; align-items: flex-start; } .stepline .stepn { margin-top: 8px; }
+.stepline textarea { flex: 1; min-width: 0; font-size: 14px; padding: 8px 10px; min-height: 38px; resize: none; field-sizing: content; overflow: hidden; }
+.stepn { width: 22px; height: 22px; border-radius: 50%; background: var(--line); display: grid; place-items: center; font-size: 12px; flex: none; }
+.stepb { width: 32px; height: 32px; border: 1px solid var(--line); border-radius: 8px; background: none; color: inherit; font-size: 13px; cursor: pointer; flex: none; }
+.stepb:disabled { opacity: .35; cursor: default; }
+.tchg { font-size: 13.5px; margin-top: 6px; } .tchg s { color: var(--muted); }
+.tchg-card { border: 2px solid var(--warn); background: var(--act-bg); color: var(--act-deep); }
 .linkbtn { background: none; border: 0; padding: 6px 2px; font: 700 15px/1 var(--body); color: var(--fg); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 .truckpick { display: flex; align-items: center; gap: 12px; text-align: left; width: 100%; border-radius: 12px; padding: 8px 14px 8px 10px; }
 .truckpick[aria-pressed="true"] .tpic * { filter: invert(1); }
@@ -2641,6 +2649,7 @@ function jobReport(j) {
   const trips = tl.filter(x => x.d.avgTrip), avg = trips.length ? trips.reduce((s, x) => s + x.d.avgTrip, 0) / trips.length : 0, wait = tl.reduce((s, x) => s + x.d.waitAll, 0);
   return `<button class="back noprint" type="button" data-go="back">‹ Reports</button>
     <div class="stack" style="gap:4px"><span class="eyebrow">Day report · ${esc(dayName(j.dayN))}${j.dayN === 0 ? " · updates live" : ""}</span><h1>${esc(j.name)}</h1><p class="muted">${esc(kindOf(j))} · ${w.length} truck${w.length === 1 ? "" : "s"}</p></div>
+    ${tripChanges(j).length ? `<div class="msg"><strong>Trip changed:</strong> ${tripChanges(j).map(c => esc(c.time + (c.siteChanged ? ` · ${c.verb.toLowerCase()} ${c.to} instead of ${c.from}${c.at ? " from " + c.at : ""} (after ${c.afterLoads} load${c.afterLoads === 1 ? "" : "s"})` : " · trip steps updated"))).join("; ")}</div>` : ""}
     ${repStats([["Loads", loads], ["Truck hours", hrs.toFixed(1)], ["Avg round trip", avg ? minsTxt(avg) : "—"], ["Waiting at the plant", minsTxt(wait), wait >= 60]])}
     <div class="card"><h2>Trucks</h2><div class="list">${tl.map(({ a, d }) => { const slow = avg && d.avgTrip > avg * 1.15;
       return `<button type="button" class="rep-row" data-go="rep:${j.id}:${a.truck}"><div><strong>${esc(repWho(a))} · ${esc(a.truck)}</strong>
@@ -2731,7 +2740,10 @@ function contractorJob(j) {
     <div class="stack" style="gap:4px"><span class="eyebrow">${esc(j.id)} · ${esc(j.date)} · start ${esc(j.start)}</span><h1>${esc(j.name)}</h1><p class="muted">${esc(kindOf(j))}</p></div>
     ${jobSummary(j, ready)}
     ${j.req ? reqCard(j) : ""}
-    <div class="card">${jobMap(j, { all: true })}${route(j)}${directions(j)}</div>
+    <div class="card">${jobMap(j, { all: true })}${route(j)}${directions(j)}
+      ${j.kindIx < BUILTIN_KINDS && j.pts && !ready && !j.approved && !(ui.ct && ui.ct.id === j.id) ? `<button class="btn small ghost" type="button" data-act="ct-open:${j.id}" style="justify-self:start">${ctLabel(j)}</button>` : ""}</div>
+    ${ui.ct && ui.ct.id === j.id ? ctCard(j) : ""}
+    ${ctHistory(j)}
     ${feedOf(j).length ? feedCard(j) : ""}
     <div id="sec-info" class="anchor">${dspEditor(j, j.assignments.length)}</div>
     ${j.assignments.length ? (() => { const loads = j.assignments.reduce((s, a) => s + a.tickets.length, 0), tn = j.assignments.reduce((s, a) => s + tons(a), 0), on = j.assignments.filter(a => a.status === "onsite").length;
@@ -2743,7 +2755,7 @@ function contractorJob(j) {
         <button class="btn small ghost" type="button" data-act="as-driver" style="justify-self:start">See what drivers see</button>` : ""}
       <div class="list">${assignRows || '<div class="muted">No trucks yet.</div>'}</div></div>
     <div class="card anchor" id="sec-tickets"><div class="row"><h2>Load tickets</h2><span class="muted num">${tickets.length}</span></div>
-      <div class="list">${tickets.length ? tickets.map(t => `<div class="row"><div class="row" style="justify-content:flex-start">${t.photo ? `<img class="thumb" src="${t.photo}" alt="Ticket ${esc(t.no)}">` : '<span class="thumb">photo</span>'}<div><strong class="num">#${esc(t.no)}</strong><div class="muted" style="font-size:13px">${esc(t.truck)} · ${esc(t.time)}</div></div></div><span class="num">${t.tons.toFixed(1)} t</span></div>`).join("") : '<div class="muted">Tickets show up here as drivers snap them.</div>'}</div></div>
+      <div class="list">${tickets.length ? tickets.map(t => `<div class="row"><div class="row" style="justify-content:flex-start">${t.photo ? `<img class="thumb" src="${t.photo}" alt="Ticket ${esc(t.no)}">` : '<span class="thumb">photo</span>'}<div><strong class="num">#${esc(t.no)}</strong><div class="muted" style="font-size:13px">${esc(t.truck)} · ${esc(t.time)}${t.site && lastSiteChange(j) ? " · " + esc(t.site) : ""}</div></div></div><span class="num">${t.tons.toFixed(1)} t</span></div>`).join("") : '<div class="muted">Tickets show up here as drivers snap them.</div>'}</div></div>
     ${ready || j.approved ? `<div class="card anchor" id="sec-bill"><h2>${j.approved ? "Invoice" : j.req ? "Job complete: check hours and pay" : "Approve the day"}</h2>
       <div class="sum">${j.assignments.map(a => `<div class="row"><span>${esc(a.truck)} · ${a.hours} hrs${a.hours < MIN_HRS ? ` (paid ${MIN_HRS}, the minimum)` : ""} × $${rateOf(j, a.type)}</span><span class="num">${money(billOf(j, a))}</span></div>`).join("")}
       <div class="row total"><span>Total, paid by bank transfer</span><span class="num">${money(bill)}</span></div></div>
@@ -2764,14 +2776,37 @@ function jobSummary(j, ready) {
 
 /* ---------- Request trucks: job site, then trucks, start and time (one flow; replaces "Post a job") ---------- */
 // What the trucks do, step by step, for each job type.
-function tripSteps(k, place, mat) {
-  const p = esc(place), m = esc((mat || (k === 0 ? "grindings" : "material")).toLowerCase());
+function tripRaw(k, place, mat) {
+  const p = String(place ?? ""), m = (mat || (k === 0 ? "grindings" : "material")).toLowerCase();
   if (k === 0) return [`Load ${m} at the job site`, `Dump at ${p}`, "Come back for the next load"];
   if (k === 3) return [`Load ${m} at ${p}`, "Deliver it to the job site", "Go back for the next load"];
   return [["Load grindings at the job site", `Dump them at ${p}`],
     [`Load asphalt at ${p}`, "Deliver it to the job site"],
     ["Load grindings at the job site", `Dump them at ${p}`, `Load asphalt at ${p}`, "Bring it back to the job site"]][k] || [`Run between the job site and ${p}`];
 }
+const tripSteps = (k, place, mat) => tripRaw(k, place, mat).map(esc);
+// The trip a job's drivers see: the contractor's own steps if they edited them, otherwise the automatic ones
+const jobSteps = j => j.steps && j.steps.length ? j.steps.map(esc) : tripSteps(j.kindIx, short(destText(j)), j.material);
+const tripOl = (l, st = "") => `<ol class="trip"${st ? ` style="${st}"` : ""}>${l.map(t => `<li>${t}</li>`).join("")}</ol>`;
+/* "Edit trip": reword, reorder, add or remove steps. Used on the request ("rq") and on Change the trip ("ct"). */
+function stepHolder(pre) {
+  if (pre === "rq") { const d = ui.req, pl = plant(d.plant); return { o: d, auto: tripRaw(d.kind, pl ? pl.name : "the site", d.material) }; }
+  const c = ui.ct, j = c && job(c.id), x = c && (plant(c.site) || destSite(j));
+  return { o: c, auto: tripRaw(j.kindIx, x ? x.name : short(destText(j)), j.material) };
+}
+function stepEditor(pre) {
+  const { o, auto } = stepHolder(pre), l = o.steps || auto;
+  if (!o.editSteps) return tripOl(l.map(esc)) + `<div class="row" style="justify-content:flex-start;gap:14px"><button class="linkbtn" type="button" data-act="trip-edit:${pre}" style="font-size:13.5px">Edit trip</button>
+    ${o.steps ? `<span class="muted" style="font-size:12.5px">You edited these steps</span><button class="linkbtn" type="button" data-act="trip-reset:${pre}" style="font-size:13.5px">Reset to automatic</button>` : ""}</div>`;
+  return `<div class="stepedit"><div class="row"><strong style="font-size:14px">Driver's trip</strong><button class="linkbtn" type="button" data-act="trip-done:${pre}" style="font-size:13.5px">Done</button></div>
+    ${l.map((t, i) => `<div class="stepline"><span class="stepn num">${i + 1}</span><textarea data-step="${pre}:${i}" rows="${Math.min(3, Math.ceil(t.length / 28) || 1)}" aria-label="Step ${i + 1}" placeholder="Weigh in at the scale house first">${esc(t)}</textarea>
+      <button type="button" class="stepb" data-act="trip-up:${pre}:${i}" aria-label="Move step ${i + 1} up" ${i ? "" : "disabled"}>↑</button><button type="button" class="stepb" data-act="trip-del:${pre}:${i}" aria-label="Remove step ${i + 1}">✕</button></div>`).join("")}
+    <div class="row" style="justify-content:flex-start;gap:14px"><button class="linkbtn" type="button" data-act="trip-add:${pre}" style="font-size:13.5px">+ Add a step</button><button class="linkbtn" type="button" data-act="trip-reset:${pre}" style="font-size:13.5px;color:var(--muted)">Reset to automatic</button></div>
+    <span class="muted" style="font-size:12.5px">Most jobs never need this. The steps fill in from the site you picked.</span></div>`;
+}
+// Edited steps follow a new site: "Dump at Argent" becomes "Dump at Davis Street"
+const renameInSteps = (o, a, b) => { if (o && o.steps && a && b && a.name !== b.name) o.steps = o.steps.map(t => t.split(a.name).join(b.name)); };
+const cleanSteps = l => (l || []).map(t => t.trim()).filter(Boolean);
 // "Pay more to fill faster": extra dollars an hour on top of the standard rate (never below it)
 const BOOSTS = [0, 5, 10, 15];
 const boostTag = j => j.boost ? ` <span class="pill good">+$${j.boost} pay</span>` : "";
@@ -2836,7 +2871,7 @@ function routeSiteCard(d, pt, pl) {
         <span class="radio" aria-hidden="true"></span><span style="flex:1;min-width:0"><b>${esc(x.name)}</b><span>${esc(x.city || (x.addr || "").split(",").slice(-1)[0].trim())} · ${esc(siteKindOf(x))}${x.mats ? " · " + esc(x.mats.toLowerCase()) : ""} · ${mi.toFixed(0)} mi</span></span>${used ? '<span class="muted" style="font-size:12px;flex:none">Used before</span>' : ""}</button>`).join("")}
         <button type="button" class="place siteopt" data-act="rq-site-new">${PIN_IC}<span style="flex:1"><b>Another job site or address</b><span>Type any address. It's saved for next time.</span></span></button></div>
       <label class="field">Notes about the ${off ? "dump" : "load"} site<textarea id="rq-snote" rows="2" placeholder="${off ? "Dump ticket required. Open 6 AM to 4 PM. Clean dirt only." : "Order number 55120. Pay at the scale house."}">${esc(d.siteNote || "")}</textarea></label>
-      <ol class="trip">${tripSteps(d.kind, pl ? pl.name : "the site", d.material).map(t => `<li>${t}</li>`).join("")}</ol></div>`;
+      ${stepEditor("rq")}</div>`;
 }
 // Picking "Another job site or address": the same address search as the job site, then it's saved as one of your places
 function reqSite() {
@@ -2872,7 +2907,7 @@ function reqOptions() {
       ${d.kind === 0 || d.kind === 3 ? `<strong style="font-size:14px">${d.kind === 0 ? "What are they hauling?" : "What are they bringing?"}</strong>
         <div class="chips">${(d.kind === 0 ? OFF_MATS : DEL_MATS).map(m => `<button class="pick" type="button" data-act="rq-mat:${esc(m)}" aria-pressed="${d.material === m}">${esc(m)}</button>`).join("")}</div>` : ""}</div>
     ${d.kind === 0 || d.kind === 3 ? routeSiteCard(d, pt, pl) : `<div class="card"><label class="field">${asphalt ? "Asphalt plant" : "Plant or dump site"} (closest first)<select id="rq-plant">${plants.map(({ p, mi }) => `<option value="${p.id}" ${p.id === d.plant ? "selected" : ""}>${esc(p.name)} · ${mi.toFixed(1)} mi${p.recycle ? " · recycling yard" : ""}</option>`).join("")}</select></label>
-      <ol class="trip">${tripSteps(d.kind, pl.name).map(t => `<li>${t}</li>`).join("")}</ol></div>`}
+      ${d.kind < BUILTIN_KINDS ? stepEditor("rq") : ""}</div>`}
     <div class="card"><div class="row"><h2>Which trucks?</h2><span class="muted num">${n} total</span></div>
       ${shown.map(t => `<div class="typecount"><div class="tline">${truckPic(t)}<div><strong>${esc(TYPES[t].name)}</strong> <span class="${d.boost ? "good-ink" : "muted"} num" style="font-size:13px">$${TYPES[t].rate + (d.boost || 0)}/hr</span><div class="muted" style="font-size:13px">${nearby(t, d.radius)} nearby · ${esc(TYPES[t].spec)}</div></div></div>
         <div class="stepper"><button type="button" data-act="rq-dec:${t}" aria-label="Fewer ${esc(TYPES[t].name)}s">−</button><output class="num">${d.counts[t] || 0}</output><button type="button" data-act="rq-inc:${t}" aria-label="More ${esc(TYPES[t].name)}s">+</button></div></div>`).join("")}
@@ -2913,6 +2948,7 @@ function sendRequest() {
     dayN: d.day, date: dayName(d.day), start: d.day ? d.time : nowTime(), hours: d.hours, needs,
     rate: Object.fromEntries(ON().map(t => [t, TYPES[t].rate + (d.boost || 0)])), boost: d.boost || 0, notes: d.note.trim(), approved: false,
     material: d.kind === 0 || d.kind === 3 ? d.material : null, siteNote: (d.siteNote || "").trim(),
+    steps: d.steps && cleanSteps(d.steps).length ? cleanSteps(d.steps) : null,
     dsp: { contact: `${ME_CONTACT.name}, ${ME_CONTRACTOR}`, phone: ME_CONTACT.phone, notes: d.note.trim() }, updates: [], feed: [], assignments: [],
     req: { status: "searching", radius: d.radius, sentTo, plantN: asphaltJob(d.kind) ? Math.min(d.plantN, n) : 0, t0: Date.now(), live: d.day === 0, now: d.day === 0 } };
   S.jobs.unshift(j); ui.req = null; ui.tab = "jobs"; ui.view = "job:" + id;
@@ -2991,7 +3027,44 @@ Object.assign(ACTS, {
     if (d.kind === 0 || d.kind === 3) { if (was !== d.kind) { d.material = d.kind === 0 ? "Dirt" : "Base rock"; d.plant = bestPlant(d.place, d.kind, d.material); } }
     else if (!plant(d.plant) || plant(d.plant).recycle || plant(d.plant).site) d.plant = bestPlant(d.place, d.kind); },
   "rq-mat": m => { const d = ui.req; d.material = m; if (!routeSites(d.place, d.kind, m).some(x => x.p.id === d.plant)) d.plant = bestPlant(d.place, d.kind, m); },
-  "rq-site": id => { ui.req.plant = id; },
+  "rq-site": id => { renameInSteps(ui.req, plant(ui.req.plant), plant(id)); ui.req.plant = id; },
+  "trip-edit": pre => { const { o, auto } = stepHolder(pre); o.steps ||= auto.slice(); o.editSteps = true; },
+  "trip-done": pre => { const { o, auto } = stepHolder(pre); o.editSteps = false; o.steps = cleanSteps(o.steps); if (!o.steps.length || o.steps.join("|") === auto.join("|")) o.steps = null; },
+  "trip-reset": pre => { const { o } = stepHolder(pre); o.steps = null; o.editSteps = false; },
+  "trip-add": pre => { const { o } = stepHolder(pre); o.steps.push(""); setTimeout(() => { const l = document.querySelectorAll(`[data-step^="${pre}:"]`); if (l.length) l[l.length - 1].focus(); }, 0); },
+  "trip-del": (pre, i) => { const { o } = stepHolder(pre); o.steps.splice(+i, 1); },
+  "trip-up": (pre, i) => { const { o } = stepHolder(pre); i = +i; if (i > 0) [o.steps[i - 1], o.steps[i]] = [o.steps[i], o.steps[i - 1]]; },
+  "ct-open": id => { const j = job(id), x = destSite(j), h = Math.min(19, Math.max(5, new Date(demoNow()).getHours() + 1));
+    const t = `${h % 12 || 12}:00 ${h < 12 ? "AM" : "PM"}`;
+    ui.ct = { id, site: x ? x.id : null, when: "now", time: CT_TIMES.includes(t) ? t : CT_TIMES[10], note: j.siteNote || "", steps: j.steps ? j.steps.slice() : null, editSteps: false };
+    setTimeout(() => { const el = $("#ct-card"); if (el) el.scrollIntoView({ block: "start", behavior: "smooth" }); }, 0); },
+  "ct-close": () => { ui.ct = null; },
+  "ct-site": id => { const c = ui.ct, j = job(c.id), cur = destSite(j), was = plant(c.site) || cur; c.site = id; renameInSteps(c, was, plant(id)); if (cur && id !== cur.id && c.note === (j.siteNote || "")) c.note = ""; else if (cur && id === cur.id) c.note = j.siteNote || ""; },
+  "ct-when": w => { ui.ct.when = w; },
+  "ct-addr-open": () => { ui.ct.addr = true; setTimeout(() => { const el = $("#ct-q"); if (el) el.focus(); }, 0); },
+  "ct-addr-x": () => { ui.ct.addr = false; },
+  "ct-addr": () => { const c = ui.ct, j = job(c.id), q = (c.q || "").trim(); if (!q) { toast("Type the address first."); return false; }
+    const sp = siteP(j), x = { id: "X" + Date.now().toString(36), name: q.split(",")[0], addr: q, lat: sp.lat + 0.03, lng: sp.lng - 0.02, site: "custom", use: j.kindIx === 3 ? "load" : "dump", city: q.includes(",") ? q.split(",")[1].trim() : "" };   // until the real app geocodes the address
+    SITES.unshift(x); c.site = x.id; c.addr = false; c.q = ""; c.note = ""; toast(`${x.name} added. It's saved for next time.`); },
+  "ct-send": id => { const j = job(id), c = ui.ct, k = j.kindIx, old = destSite(j), nw = plant(c.site) || old;
+    if (c.editSteps) act("trip-done", "ct");
+    const siteChanged = !!(nw && (!old || nw.id !== old.id)), steps = c.steps && cleanSteps(c.steps).length ? cleanSteps(c.steps) : null;
+    const stepsChanged = (steps || []).join("|") !== (j.steps || []).join("|"), note = (c.note || "").trim(), noteChanged = note !== (j.siteNote || "");
+    if (!siteChanged && !stepsChanged && !noteChanged) { toast("Nothing changed yet. Pick a new site or edit the trip."); return false; }
+    const from = old ? old.name : short(destText(j)), verb = k === 3 ? "Load at" : k === 0 ? "Dump at" : "Use";
+    if (siteChanged) { const pt = { lat: nw.lat, lng: nw.lng }, txt = nw.site === "custom" ? nw.addr : `${nw.name}, ${nw.addr}`;
+      if (delivers(j)) { j.pts.pickup = pt; j.pickup = txt; } else { j.pts.dropoff = pt; j.dropoff = txt; }
+      if ((k === 0 || k === 3) && !usedSites(k).includes(nw.id)) usedSites(k).unshift(nw.id); }
+    j.steps = steps; j.siteNote = note;
+    const at = c.when === "time" ? c.time : null, afterLoads = j.assignments.reduce((s, a) => s + a.tickets.length, 0);
+    tripChanges(j).push({ time: nowTime(), from, to: nw ? nw.name : from, verb, at, siteChanged, stepsChanged, afterLoads });
+    let text = siteChanged ? `Trip changed: ${at ? "from " + at : "starting now"}, ${verb.toLowerCase()} ${nw.name} instead of ${from}.` : stepsChanged ? "Trip changed: the steps for the trip are different. Check your Dispatch card." : "Trip changed: new notes about the site.";
+    if (siteChanged && stepsChanged) text += " The trip steps changed too.";
+    if (note && (noteChanged || siteChanged)) text += ` Site notes: ${note}`;
+    updatesOf(j).push({ time: nowTime(), text, readBy: [], trip: true });
+    const n = j.assignments.filter(a => a.status !== "done").length, me = myDriverTruck();
+    if (me && j.assignments.some(a => a.truck === me.id)) notifyMe("Trip changed", text.replace(/^Trip changed: (.)/, (_, c) => c.toUpperCase()));
+    ui.ct = null; toast(`Sent to ${n} driver${n === 1 ? "" : "s"}. Their Dispatch card shows the new trip.`); window.scrollTo(0, 0); },
   "rq-site-new": () => { const d = ui.req; d.jq = d.q; d.q = ""; d.gs = null; d.step = "site"; window.scrollTo(0, 0); },
   "rq-site-back": () => { const d = ui.req; d.q = d.jq || ""; d.gs = null; d.step = "opt"; window.scrollTo(0, 0); },
   "rq-inc": t => { const d = ui.req; d.counts[t] = Math.min(25, (d.counts[t] || 0) + 1); },
@@ -3479,6 +3552,53 @@ const destSite = j => j.pts ? projPlant(j) : null;
 const destLine = j => { const x = destSite(j); return x ? (x.site === "custom" ? x.addr : `${x.name} · ${x.addr}`) : destText(j); };
 const reportAt = (j, a) => { if (startsAt(j, a) !== "plant") return { what: "the job site", where: siteText(j) };
   const x = destSite(j); return { what: j.kindIx === 3 ? (x ? x.name : short(destText(j))) : "the plant", where: x ? x.addr : destText(j) }; };
+/* Change the trip after trucks are booked: new dump or load site (or plant), new steps, right now or from a set time.
+   Each change is kept, so the day report and the load tickets show which site each load went to. */
+const tripChanges = j => (j.changes ||= []);
+const lastSiteChange = j => tripChanges(j).filter(c => c.siteChanged).slice(-1)[0];
+const tripChangeLine = j => { const c = lastSiteChange(j); return c ? `<div class="tchg"><s>${esc(c.from)}</s> → <b>${esc(c.to)}</b> <span class="pill info">${c.at ? "from " + esc(c.at) : "since " + esc(c.time)}</span></div>` : ""; };
+// Big heads-up on the driver's day when dispatch changed the trip and they haven't said "Got it"
+function tripChangedCard(j, truck) {
+  const u = updatesOf(j).filter(x => x.trip && !x.readBy.includes(truck)).slice(-1)[0]; if (!u) return "";
+  return `<div class="card tchg-card"><div class="row"><strong>🔔 Trip changed</strong><span class="num" style="font-size:12.5px">${esc(u.time)}</span></div>
+    <span>${esc(u.text.replace(/^Trip changed: (.)/, (_, c) => c.toUpperCase()))}</span>
+    <button class="btn small" type="button" data-act="dsp-ack:${j.id}:${truck}" style="justify-self:start">Got it</button></div>`;
+}
+// Times a change can start from: every half hour through the work day
+const CT_TIMES = Array.from({ length: 31 }, (_, i) => { const m = 300 + i * 30, h = Math.floor(m / 60); return `${h % 12 || 12}:${m % 60 ? "30" : "00"} ${h < 12 ? "AM" : "PM"}`; });
+const ctLabel = j => j.kindIx === 0 ? "Change dump site or trip" : j.kindIx === 3 ? "Change load site or trip" : "Change plant or trip";
+const ctLoaded = j => j.dayN === 0 && (j.kindIx === 0 || j.kindIx === 2) ? j.assignments.filter(a => a.status === "onsite" && !a.otw && !S.gpsPaused[a.truck] && truckState(phase(a)).stage === 1).length : 0;
+function ctOptions(j) {
+  const k = j.kindIx, cur = destSite(j);
+  let l = k === 0 || k === 3 ? routeSites(siteP(j), k, j.material) : plantsNear(siteP(j)).filter(({ p }) => !asphaltJob(k) || !p.recycle);
+  let shown = l.slice(0, 5); [cur, plant(ui.ct.site)].forEach(x => { if (x && !shown.some(y => y.p.id === x.id)) { const me = l.find(y => y.p.id === x.id); if (me) shown = [me, ...shown.slice(0, 4)]; } });
+  return shown;
+}
+function ctCard(j) {
+  const c = ui.ct, k = j.kindIx, cur = destSite(j), sel = plant(c.site) || cur, n = j.assignments.filter(a => a.status !== "done").length, loaded = ctLoaded(j);
+  const what = k === 0 ? "New dump site" : k === 3 ? "New load site" : "Asphalt plant";
+  return `<div class="card" id="ct-card" style="border:2px solid var(--fg)"><div class="row"><h2>Change the trip</h2><button class="linkbtn" type="button" data-act="ct-close" style="font-size:13.5px">Cancel</button></div>
+    <span class="muted" style="font-size:12.5px;margin-top:-6px">${esc(kindOf(j))} · ${n} truck${n === 1 ? "" : "s"} booked</span>
+    <strong style="font-size:14px">${what}</strong>
+    <div class="list" style="gap:0">${ctOptions(j).map(({ p: x, mi, used }) => { const on = sel && sel.id === x.id;
+      return `<button type="button" class="place siteopt${on ? " on" : ""}" data-act="ct-site:${x.id}" aria-pressed="${on}"><span class="radio" aria-hidden="true"></span>
+        <span style="flex:1;min-width:0"><b>${esc(x.name)}</b><span>${cur && cur.id === x.id ? "Now · " : ""}${esc(x.city || (x.addr || "").split(",").slice(-1)[0].trim())} · ${esc(siteKindOf(x))} · ${mi.toFixed(0)} mi</span></span>${used ? '<span class="muted" style="font-size:12px;flex:none">Used before</span>' : ""}</button>`; }).join("")}
+      ${k === 0 || k === 3 ? (c.addr ? `<div class="stack" style="gap:6px;padding:10px 0"><label class="field">Another site or address<input id="ct-q" type="search" placeholder="2500 Davis St, San Leandro" autocomplete="off" value="${esc(c.q || "")}"></label>
+          <div class="row" style="justify-content:flex-start;gap:10px"><button class="btn small" type="button" data-act="ct-addr">Use this address</button><button class="linkbtn" type="button" data-act="ct-addr-x" style="font-size:13.5px">Cancel</button></div></div>`
+        : `<button type="button" class="place siteopt" data-act="ct-addr-open">${PIN_IC}<span style="flex:1"><b>Another site or address</b><span>Type any address. It's saved for next time.</span></span></button>`) : ""}</div>
+    <strong style="font-size:14px">Starting</strong>
+    <div class="chips"><button class="pick" type="button" data-act="ct-when:now" aria-pressed="${c.when !== "time"}">Right now</button><button class="pick" type="button" data-act="ct-when:time" aria-pressed="${c.when === "time"}">At a set time</button></div>
+    ${c.when === "time" ? `<label class="field">From<select id="ct-time">${CT_TIMES.map(t => `<option ${t === c.time ? "selected" : ""}>${t}</option>`).join("")}</select></label>` : ""}
+    ${loaded && sel && cur && sel.id !== cur.id ? `<div class="msg"><strong>${loaded} truck${loaded === 1 ? " is" : "s are"} loaded and on the way to ${esc(cur.name)}.</strong> ${loaded === 1 ? "It finishes" : "They finish"} that load there, then go to ${esc(sel.name)}.</div>` : ""}
+    ${c.when === "time" && sel && cur && sel.id !== cur.id ? `<span class="muted" style="font-size:12.5px">Trucks keep going to ${esc(cur.name)} until ${esc(c.time)}.</span>` : ""}
+    <label class="field">Notes about the ${k === 3 ? "load" : k === 0 ? "dump" : ""} site<textarea id="ct-note" rows="2" placeholder="Dump ticket required. Open 6 AM to 4 PM.">${esc(c.note || "")}</textarea></label>
+    ${stepEditor("ct")}
+    <button class="btn pin" type="button" data-act="ct-send:${j.id}">Send to ${n} driver${n === 1 ? "" : "s"}</button>
+    <span class="muted" style="font-size:12.5px">Each driver gets a text and an alert, their Dispatch card updates, and Navigate goes to the new site on the next load.</span></div>`;
+}
+const ctHistory = j => tripChanges(j).length ? `<div class="card"><h2>Trip changes</h2><div class="list">${tripChanges(j).map(c => `<div class="stack" style="gap:2px"><span class="eyebrow">${esc(c.time)}${c.at ? " · starting " + esc(c.at) : ""}</span>
+    <span style="font-size:14px">${c.siteChanged ? `${esc(c.verb)} ${esc(c.to)} instead of ${esc(c.from)}` : "Trip steps updated"}${c.siteChanged && c.stepsChanged ? ", and the trip steps updated" : ""}</span>
+    <span class="muted" style="font-size:12.5px">${c.afterLoads ? `After ${c.afterLoads} load${c.afterLoads === 1 ? "" : "s"}` : "Before the first load"}</span></div>`).join("")}</div></div>` : "";
 function reportCard(j, a) {
   const r = reportAt(j, a), d = j.dsp || {}, ms = startMs(j), left = ms == null ? null : Math.round((ms - demoNow()) / 60000);
   const when = left == null ? "" : left > 0 ? `in ${left >= 60 ? Math.floor(left / 60) + " hr " : ""}${left % 60 ? (left % 60) + " min" : ""}`.trim() : left > -10 ? "now" : "start time has passed";
@@ -3489,7 +3609,7 @@ function reportCard(j, a) {
       <span style="font-size:15px">${esc(r.where.replace(/^Job site: /, ""))}</span>
       ${d.staging || d.gate ? `<div class="sum">${d.staging ? `<div class="row"><span>Staging</span><span style="text-align:right">${esc(d.staging)}</span></div>` : ""}${d.gate ? `<div class="row"><span>Gate</span><span style="text-align:right">${esc(d.gate)}</span></div>` : ""}</div>` : ""}
       ${j.kindIx < BUILTIN_KINDS ? `<div style="border-top:1px solid var(--line);padding-top:8px"><span class="eyebrow">The trip</span>
-        <ol class="trip" style="margin:4px 0 0">${tripSteps(j.kindIx, short(destText(j)), j.material).map(t => `<li>${t}</li>`).join("")}</ol>
+        ${tripOl(jobSteps(j), "margin:4px 0 0")}${tripChangeLine(j)}
         <span class="muted" style="font-size:12.5px">${j.kindIx === 3 ? "Load at" : "Dump at"} ${esc(destLine(j))}${j.pts ? ` · ${miles(siteP(j), destP(j)).toFixed(0)} mi from the job` : ""}</span></div>` : ""}
       ${j.siteNote ? `<div class="msg" style="background:var(--act-bg);color:var(--act-deep)"><strong>${j.kindIx === 3 ? "Load" : "Dump"} site:</strong> ${esc(j.siteNote)}</div>` : ""}
       <span class="muted" style="font-size:12.5px">${esc(j.name)} · ${esc(j.by)} · ${esc(kindOf(j))}</span></div>`;
@@ -3509,7 +3629,7 @@ function driverDay(t, { j, a }, ask, next) {
   const tix = a.tickets.length ? `<div class="card"><div class="row"><h2>Today's tickets</h2><span class="muted num">${a.tickets.length} · ${tons(a).toFixed(1)} t</span></div>
       <div class="list">${a.tickets.map(k => `<div class="row"><div class="row" style="justify-content:flex-start">${k.photo ? `<img class="thumb" src="${k.photo}" alt="Ticket ${esc(k.no)}">` : '<span class="thumb">photo</span>'}<div><strong class="num">#${esc(k.no)}</strong><div class="muted" style="font-size:13px">${esc(k.time)}</div></div></div><span class="num">${k.tons.toFixed(1)} t</span></div>`).join("")}</div></div>` : "";
   // The clock goes right under the map: "Clock in" is the first thing to do, and the running clock stays in view
-  return tripTop(j, a, false, alertBanner() + (on ? clockBar(t) : reportCard(j, a) + clockCard(t)))
+  return tripTop(j, a, false, alertBanner() + tripChangedCard(j, a.truck) + (on ? clockBar(t) : reportCard(j, a) + clockCard(t)))
     + work + askCards   // the day's buttons first; tomorrow's question after
     + dspDriverCard(j, a.truck) + tix + (on ? gpsCard(j, a) : "")
     + (next ? `<button type="button" class="card tap" data-go="work:${next.j.id}:${next.a.truck}"><span class="eyebrow">Next job</span><strong>${esc(next.j.date)}, be at ${esc(reportAt(next.j, next.a).what)} at ${esc(next.j.start)}</strong><span class="muted" style="font-size:13px">${esc(reportAt(next.j, next.a).where.replace(/^Job site: /, ""))} · ${esc(next.j.name)}</span></button>` : "")
@@ -3826,10 +3946,10 @@ Object.assign(ACTS, {
     return false;
   },
   "ticket": (id, tk) => {
-    const a = job(id).assignments.find(x => x.truck === tk);
+    const j = job(id), a = j.assignments.find(x => x.truck === tk);
     const no = $("#t-no").value.trim(), tn = parseFloat($("#t-tons").value), file = $("#t-photo").files[0];
     if (!no || isNaN(tn)) { toast("Enter the ticket number and tons."); return false; }
-    const add = photo => { a.tickets.push({ no, tons: tn, time: nowTime(), photo }); toast("Ticket saved. The contractor can see it now."); render(); };
+    const add = photo => { a.tickets.push({ no, tons: tn, time: nowTime(), photo, site: short(destText(j)) }); toast("Ticket saved. The contractor can see it now."); render(); };
     if (file) { const r = new FileReader(); r.onload = () => add(r.result); r.readAsDataURL(file); } else add(null);
     return false;
   },
@@ -4629,9 +4749,13 @@ document.addEventListener("input", e => {
   if (el.id === "rq-q" && ui.req) { ui.req.q = el.value; $("#rq-results").innerHTML = placeList(el.value.trim()); gSuggest(el.value.trim()); }
   if (el.id === "rq-note" && ui.req) ui.req.note = el.value;
   if (el.id === "rq-snote" && ui.req) ui.req.siteNote = el.value;
+  if (el.dataset && el.dataset.step) { const [pre, i] = el.dataset.step.split(":"), { o } = stepHolder(pre); if (o && o.steps) o.steps[+i] = el.value; }
+  if (el.id === "ct-note" && ui.ct) ui.ct.note = el.value;
+  if (el.id === "ct-q" && ui.ct) ui.ct.q = el.value;
 });
 document.addEventListener("change", e => {
   const el = e.target;
+  if (el.id === "ct-time" && ui.ct) { ui.ct.time = el.value; render(); return; }
   if (newUserField(el)) return;
   if (suField(el)) { if (el.dataset.det && el.dataset.det.endsWith(".exp")) render(); return; }   // re-draw to show expiry warnings
   if (setDraftFrom(el)) { if (el.type === "checkbox" || el.tagName === "SELECT") render(); return; }
