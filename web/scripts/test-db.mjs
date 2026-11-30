@@ -207,6 +207,18 @@ check(await fails(() => as('contractor', `update public.jobs set status = 'appro
 await as('contractor', `update public.jobs set status = 'cancelled' where id = '${pj.id}'`);
 check((await db.query(`select status from public.jobs where id = $1`, [pj.id])).rows[0].status === 'cancelled', 'the foreman can still cancel a job');
 
+// ── Projects ───────────────────────────────────────────────────────
+const prj = (await as('contractor', `insert into public.projects (company_id, name, customer, plan) values ('${C1}', 'Main St overlay', 'City of Oakland', array[public.t2u_today() + 5]) returning id`)).rows[0].id;
+check(!!prj, 'a foreman starts a project with a planned day');
+await as('contractor', `update public.jobs set project_id = '${prj}' where id = '${job.id}'`);
+check((await db.query(`select project_id from public.jobs where id = $1`, [job.id])).rows[0].project_id === prj, 'and puts a job in it');
+check(await count('contractor2', 'projects') === 0, "another contractor doesn't see our projects");
+check(await count('driver', 'projects') === 0, "drivers don't see them either");
+check(await fails(() => as('driver', `insert into public.projects (company_id, name) values ('${OW}', 'x')`)), "drivers can't make projects");
+const p2 = (await as('contractor2', `insert into public.projects (company_id, name) values ('${C2}', 'Theirs') returning id`)).rows[0].id;
+check(await fails(() => as('contractor', `update public.jobs set project_id = '${p2}' where id = '${job.id}'`)), "a job can't go in another company's project");
+check(await fails(() => as('contractor', `insert into public.projects (company_id, name) values ('${C2}', 'Sneaky')`)), "nobody makes projects for another company");
+
 // ── Admins ─────────────────────────────────────────────────────────
 check(await count('admin', 'jobs') === 5 && await count('admin', 'profiles') === 7, 'admins see everyone and every job');
 await as('admin', `update public.profiles set status = 'approved' where user_id = '${u.newbie}'`);
