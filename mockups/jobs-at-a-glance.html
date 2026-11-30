@@ -1,0 +1,207 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Trucks2U jobs at a glance</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+@page { size: 11in 8.5in; margin: 0.4in 0.45in; }
+* { box-sizing: border-box; margin: 0; }
+body { font-family: Figtree, "Helvetica Neue", Arial, sans-serif; color: #000; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page { page-break-after: always; min-height: 7.6in; display: flex; flex-direction: column; gap: 12px; padding: 4px 0 24px; }
+.page:last-child { page-break-after: auto; }
+.kicker { font: 700 11px/1 Figtree; letter-spacing: 1.2px; color: #5e5e5e; text-transform: uppercase; }
+h1 { font: 800 28px/1.1 Figtree; }
+.lead { font-size: 13.5px; color: #333; max-width: 9.8in; line-height: 1.45; }
+.row { display: flex; gap: 26px; align-items: flex-start; }
+.cap { width: 250px; font-size: 11.5px; color: #333; line-height: 1.4; margin-top: 8px; }
+.cap b { color: #000; }
+.label { font: 800 11px/1 Figtree; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; color: #5e5e5e; }
+.label.new { color: #06a35a; }
+
+.phone { width: 250px; height: 520px; border: 7px solid #111; border-radius: 30px; overflow: hidden; background: #fff; display: flex; flex-direction: column; flex: none; }
+.pbar { height: 40px; border-bottom: 1px solid #e8e8e8; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; flex: none; }
+.logo { font: 800 14px/1 Figtree; } .logo span { color: #06a35a; }
+.av { width: 24px; height: 24px; border-radius: 50%; background: #000; color: #fff; font: 800 9.5px/24px Figtree; text-align: center; }
+.sc { flex: 1; padding: 10px; display: flex; flex-direction: column; gap: 7px; overflow: hidden; }
+.tabs { height: 42px; border-top: 1px solid #e8e8e8; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex: none; }
+.tabs span { font: 600 8px/1 Figtree; color: #5e5e5e; display: grid; place-items: center; padding-top: 18px; position: relative; }
+.tabs span::before { content: ""; position: absolute; top: 8px; width: 13px; height: 10px; border: 1.8px solid currentColor; border-radius: 3px; }
+.tabs span.on { color: #000; }
+.eb { font: 700 7.5px/1 Figtree; letter-spacing: .8px; color: #5e5e5e; text-transform: uppercase; }
+.h1 { font: 800 19px/1 Figtree; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.tile { background: #f3f3f3; border-radius: 10px; padding: 6px 4px; text-align: center; font: 600 7.5px/1.2 Figtree; color: #444; }
+.tile b { display: block; font: 800 18px/1 Figtree; color: #000; }
+.tile.act { background: #fff1de; } .tile.act b { color: #a85500; }
+.btn { border-radius: 10px; background: #000; color: #fff; font: 800 10px/1 Figtree; text-align: center; padding: 9px 8px; }
+.btn.sm { font-size: 9px; padding: 6px 8px; border-radius: 8px; display: inline-block; }
+.btn.ghost { background: #fff; color: #000; border: 1.5px solid #e1e1e1; }
+.card { background: #f3f3f3; border-radius: 12px; padding: 9px; display: flex; flex-direction: column; gap: 4px; }
+.card.warn { background: #fff; border: 2px solid #e8890c; }
+.card.line { background: #fff; border: 1.5px solid #e8e8e8; }
+.t { font: 800 12px/1.2 Figtree; }
+.s { font-size: 9px; color: #5e5e5e; line-height: 1.35; }
+.pill { font: 800 7.5px/1 Figtree; letter-spacing: .5px; border-radius: 999px; padding: 4px 6px; display: inline-block; white-space: nowrap; background: #fff1de; color: #a85500; }
+.rowx { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.sec { font: 800 8px/1 Figtree; letter-spacing: .9px; color: #5e5e5e; text-transform: uppercase; margin-top: 3px; }
+.sec.red { color: #c0392b; }
+
+/* truck blocks */
+.blocks { display: flex; gap: 3px; }
+.blocks i { width: 18px; height: 11px; border-radius: 3px; display: block; }
+.blocks.big i { width: 30px; height: 16px; border-radius: 4px; }
+i.ok { background: #06a35a; } i.wait { background: #f2b234; } i.open { border: 1.6px dashed #c96a00; background: #fff; }
+.need { font: 800 9.5px/1.2 Figtree; }
+.need.red { color: #c0392b; } .need.amber { color: #a85500; } .need.good { color: #06a35a; }
+.tm { font: 800 12px/1 Figtree; }
+.who { display: grid; gap: 5px; }
+.who div { display: flex; align-items: center; gap: 6px; font-size: 10px; }
+.who i { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+.who span { color: #5e5e5e; margin-left: auto; font-size: 9px; }
+.arrow { align-self: center; font: 800 26px/1 Figtree; color: #c9c9c9; }
+
+/* computer */
+.mac { width: 9.9in; border: 8px solid #1b1b1b; border-radius: 14px; background: #fff; overflow: hidden; flex: none; }
+.mbar { height: 38px; border-bottom: 1px solid #e8e8e8; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; }
+.desk { display: grid; grid-template-columns: 140px 300px 1fr; height: 5.2in; }
+.side { border-right: 1px solid #ececec; padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; }
+.side span { font: 700 11px/1 Figtree; color: #444; padding: 8px 9px; border-radius: 8px; }
+.side span.on { background: #f1f1f1; color: #000; }
+.side .btn { margin-top: 8px; background: #06a35a; }
+.list { border-right: 1px solid #ececec; padding: 10px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.detail { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.sel { outline: 2px solid #000; outline-offset: -2px; }
+</style></head>
+<body>
+
+<!-- 1. The jobs list -->
+<section class="page">
+  <div class="kicker">Mockup 1 of 2 · Jobs list (phone)</div>
+  <h1>See every job's trucks at a glance</h1>
+  <p class="lead">Each truck is a small block: <b style="color:#06a35a">green</b> confirmed, <b style="color:#a85500">amber</b> booked but hasn't confirmed, <b style="color:#c96a00">dashed</b> still open. One colored line says what needs you. Jobs with a problem move to the top under <b>Needs you</b>; jobs that are all set sit below.</p>
+  <div class="row">
+    <div>
+      <div class="label">Today</div>
+      <div class="phone">
+        <div class="pbar"><span class="logo">TRUCKS<span>2</span>U</span><span class="av">AP</span></div>
+        <div class="sc">
+          <div class="eb">Lucas Paving</div><div class="h1">Jobs</div>
+          <div class="tiles"><div class="tile"><b>0</b>Trucks working</div><div class="tile act"><b>3</b>Spots still open</div><div class="tile"><b>0</b>Days to approve</div></div>
+          <div class="btn">+ Request trucks</div>
+          <div class="sec">Coming up</div>
+          <div class="card"><div class="rowx"><span class="eb">Tomorrow · 6:00 AM</span><span class="pill">2 OF 3 TRUCKS</span></div><span class="t">Mt Diablo Blvd, Lafayette</span><span class="s">Deliver asphalt · County Asphalt (County Quarry Products) · 3 DT</span></div>
+          <div class="card"><div class="rowx"><span class="eb">Wed, Dec 2 · 7:30 AM</span><span class="pill">0 OF 2 TRUCKS</span></div><span class="t">Moraga Way, Orinda</span><span class="s">Deliver asphalt · County Asphalt (County Quarry Products) · 2 DT</span></div>
+          <div class="card"><div class="rowx"><span class="eb">Wed, Dec 2 · 9:00 AM</span><span class="pill" style="background:#e3f6ec;color:#06a35a">ALL TRUCKS BOOKED</span></div><span class="t">Pleasant Hill Rd, Lafayette</span><span class="s">Deliver asphalt · County Asphalt (County Quarry Products) · 1 DT</span></div>
+        </div>
+        <div class="tabs"><span class="on">Jobs</span><span>Live map</span><span>Reports</span><span>Plants</span><span>Team</span></div>
+      </div>
+      <p class="cap"><b>Today.</b> "2 of 3 trucks" hides that Leo hasn't confirmed. Every card looks the same, so you read each one to find the problem.</p>
+    </div>
+    <div class="arrow">→</div>
+    <div>
+      <div class="label new">New</div>
+      <div class="phone">
+        <div class="pbar"><span class="logo">TRUCKS<span>2</span>U</span><span class="av">AP</span></div>
+        <div class="sc">
+          <div class="eb">Lucas Paving</div><div class="h1">Jobs</div>
+          <div class="tiles"><div class="tile"><b>0</b>Trucks working</div><div class="tile act"><b>3</b>Spots still open</div><div class="tile"><b>0</b>Days to approve</div></div>
+          <div class="btn">+ Request trucks</div>
+          <div class="sec red">Needs you (2)</div>
+          <div class="card warn">
+            <div class="rowx"><span class="tm">Tomorrow 6:00 AM</span><div class="blocks"><i class="ok"></i><i class="wait"></i><i class="open"></i></div></div>
+            <span class="t">Mt Diablo Blvd, Lafayette</span>
+            <span class="need amber">Leo hasn't confirmed · 1 spot open</span>
+          </div>
+          <div class="card warn">
+            <div class="rowx"><span class="tm">Wed 7:30 AM</span><div class="blocks"><i class="open"></i><i class="open"></i></div></div>
+            <span class="t">Moraga Way, Orinda</span>
+            <span class="need red">2 spots open, no trucks yet</span>
+          </div>
+          <div class="sec">All set</div>
+          <div class="card">
+            <div class="rowx"><span class="tm">Wed 9:00 AM</span><div class="blocks"><i class="ok"></i></div></div>
+            <span class="t">Pleasant Hill Rd, Lafayette</span>
+            <span class="need good">✓ All set · Anthony confirmed</span>
+          </div>
+        </div>
+        <div class="tabs"><span class="on">Jobs</span><span>Live map</span><span>Reports</span><span>Plants</span><span>Team</span></div>
+      </div>
+      <p class="cap"><b>New.</b> Problems first, in color. Tomorrow's job shows 🟩🟨⬜: one coming, one waiting, one open. The Orinda job is all open, so it's red.</p>
+    </div>
+    <div style="width:250px;display:flex;flex-direction:column;gap:10px;margin-top:24px">
+      <div class="card line" style="gap:8px">
+        <span class="t" style="font-size:13px">What goes in "Needs you"</span>
+        <span class="s" style="font-size:11px;line-height:1.5">• An open spot today or tomorrow<br>• A driver who hasn't confirmed, from 6 PM the night before<br>• A truck late to clock in<br>• A day waiting for your approval</span>
+      </div>
+      <div class="card line" style="gap:8px">
+        <span class="t" style="font-size:13px">The colored line</span>
+        <span class="s" style="font-size:11px;line-height:1.5"><b class="need red">Red</b>: no trucks, or a truck late today<br><b class="need amber">Amber</b>: waiting on someone, or some spots open<br><b class="need good">Green</b>: all set</span>
+      </div>
+      <div class="card line" style="gap:8px">
+        <span class="t" style="font-size:13px">Shorter names</span>
+        <span class="s" style="font-size:11px;line-height:1.5">"County Asphalt (County Quarry Products)" becomes "County Asphalt" on cards and the calendar. The full name stays on the job page.</span>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. The job page -->
+<section class="page">
+  <div class="kicker">Mockup 2 of 2 · Job page (computer and phone)</div>
+  <h1>The same picture, bigger, at the top of the job</h1>
+  <p class="lead">Under the bold start time: a row of truck blocks and one line per truck, with where and when it starts and whether the driver confirmed. When someone hasn't confirmed, a <b>Text Leo</b> button is right there.</p>
+  <div class="row">
+    <div class="mac" style="width:7.1in">
+      <div class="mbar"><span class="logo">TRUCKS<span>2</span>U</span><span class="av">AP</span></div>
+      <div class="desk" style="grid-template-columns:120px 230px 1fr">
+        <div class="side"><span class="on">Jobs</span><span>Calendar</span><span>Live map</span><span>Reports</span><span>Plants</span><span>Team</span><div class="btn">+ Request trucks</div></div>
+        <div class="list">
+          <div class="sec red">Needs you (2)</div>
+          <div class="card warn sel"><div class="rowx"><span class="tm">Tomorrow 6:00 AM</span><div class="blocks"><i class="ok"></i><i class="wait"></i><i class="open"></i></div></div><span class="t">Mt Diablo Blvd, Lafayette</span><span class="need amber">Leo hasn't confirmed · 1 spot open</span></div>
+          <div class="card warn"><div class="rowx"><span class="tm">Wed 7:30 AM</span><div class="blocks"><i class="open"></i><i class="open"></i></div></div><span class="t">Moraga Way, Orinda</span><span class="need red">2 spots open, no trucks yet</span></div>
+          <div class="sec">All set</div>
+          <div class="card"><div class="rowx"><span class="tm">Wed 9:00 AM</span><div class="blocks"><i class="ok"></i></div></div><span class="t">Pleasant Hill Rd, Lafayette</span><span class="need good">✓ All set</span></div>
+        </div>
+        <div class="detail">
+          <div style="display:flex;flex-direction:column;gap:3px"><span class="eb">T-1042 · Tomorrow</span><span style="font:800 17px/1.1 Figtree">Start 6:00 AM</span><span style="font:800 21px/1.1 Figtree">Mt Diablo Blvd, Lafayette</span><span class="s" style="font-size:10.5px">3500 Mt Diablo Blvd, Lafayette · Lafayette overlay</span></div>
+          <div class="card line" style="border:2px solid #e8890c;gap:8px;padding:12px">
+            <div class="rowx"><div class="blocks big"><i class="ok"></i><i class="wait"></i><i class="open"></i></div><span class="need amber" style="font-size:12px">1 confirmed · 1 waiting · 1 open</span></div>
+            <div class="who">
+              <div><i class="ok" style="display:block"></i><b>DT01 · Anthony</b> County Asphalt 6:00 AM<span>✓ Confirmed</span></div>
+              <div><i class="wait" style="display:block"></i><b>DT02 · Leo</b> County Asphalt 6:15 AM<span style="color:#a85500;font-weight:800">Hasn't confirmed</span></div>
+              <div><i class="open" style="display:block"></i><b>Open</b> Job site 7:00 AM<span>Sent to drivers</span></div>
+            </div>
+            <div style="display:flex;gap:6px"><span class="btn sm">Text Leo</span><span class="btn sm ghost">Book a truck for the open spot</span></div>
+          </div>
+          <div class="card" style="height:90px;background:linear-gradient(135deg,#e9efe6,#dfe8f0)"></div>
+          <div class="card"><span class="t">Trucks</span><span class="s">The full list with Call, Text, Change start and Fix times stays below, as today.</span></div>
+        </div>
+      </div>
+    </div>
+    <div>
+      <div class="phone" style="height:500px">
+        <div class="pbar"><span class="logo">TRUCKS<span>2</span>U</span><span class="av">AP</span></div>
+        <div class="sc">
+          <span class="eb">T-1042 · Tomorrow</span>
+          <span style="font:800 15px/1 Figtree">Start 6:00 AM</span>
+          <span style="font:800 18px/1.1 Figtree">Mt Diablo Blvd, Lafayette</span>
+          <span class="s">3500 Mt Diablo Blvd, Lafayette</span>
+          <div class="card line" style="border:2px solid #e8890c;gap:7px">
+            <div class="rowx"><div class="blocks big"><i class="ok"></i><i class="wait"></i><i class="open"></i></div></div>
+            <span class="need amber">1 confirmed · 1 waiting · 1 open</span>
+            <div class="who">
+              <div><i class="ok" style="display:block"></i><b>DT01 Anthony</b> 6:00<span>✓</span></div>
+              <div><i class="wait" style="display:block"></i><b>DT02 Leo</b> 6:15<span style="color:#a85500;font-weight:800">Waiting</span></div>
+              <div><i class="open" style="display:block"></i><b>Open</b> site 7:00<span>Sent</span></div>
+            </div>
+            <span class="btn sm" style="text-align:center">Text Leo</span>
+          </div>
+          <div class="card" style="height:80px;background:linear-gradient(135deg,#e9efe6,#dfe8f0)"></div>
+        </div>
+        <div class="tabs"><span class="on">Jobs</span><span>Live map</span><span>Reports</span><span>Plants</span><span>Team</span></div>
+      </div>
+      <p class="cap"><b>On a phone</b> it's the same card, tighter. When every truck is green, the border turns green and the line reads "✓ All 3 confirmed".</p>
+    </div>
+  </div>
+</section>
+
+</body></html>
