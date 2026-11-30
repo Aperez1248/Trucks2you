@@ -5944,7 +5944,14 @@ async function livePushState() {
   if (isIOS() && !standalone()) st = "install";
   else if ("serviceWorker" in navigator && "PushManager" in window && "Notification" in window) {
     if (Notification.permission === "denied") st = "denied";
-    else { try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); st = sub && Notification.permission === "granted" ? "on" : "off"; } catch (e) { st = "off"; } }
+    else { try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+      // "On" only when this phone's sign-up is also saved for this person (an old one from the demo was only on the phone)
+      if (sub && Notification.permission === "granted" && LIVE.sb && LIVE.me && LIVE.me.id) {
+        const { data } = await LIVE.sb.from("push_subscriptions").select("endpoint").eq("endpoint", sub.endpoint).eq("user_id", LIVE.me.id).maybeSingle();
+        if (data) st = "on";
+        else { const j = sub.toJSON(), { error } = await LIVE.sb.from("push_subscriptions").upsert({ endpoint: j.endpoint, user_id: LIVE.me.id, keys: j.keys }, { onConflict: "endpoint" }); st = error ? "off" : "on"; }
+      } else st = "off";
+    } catch (e) { st = "off"; } }
   }
   if (st !== LIVE.push) { LIVE.push = st; render(); }
 }
@@ -5956,7 +5963,8 @@ function liveAlertsCard(full) {
   if (st === "install") return `<div class="card" style="border:2px solid var(--warn)"><strong>Get alerts on this iPhone</strong><span style="font-size:14px">iPhones only send alerts to apps on the Home Screen. Tap <strong>Share</strong> <span aria-hidden="true">⬆︎</span> at the bottom of Safari, then <strong>Add to Home Screen</strong>. Open Trucks2U from there and turn alerts on.</span></div>`;
   if (st === "denied") return `<div class="card" style="border:2px solid var(--warn)"><strong>Alerts are blocked</strong><span style="font-size:14px">Turn them on for Trucks2U in your phone's Settings, under Notifications, then come back here.</span></div>`;
   return `<div class="card" style="border:2px solid var(--warn)"><strong>Turn on phone alerts</strong><span style="font-size:14px">Get ${what}, even when the app is closed.</span>
-    <button class="btn" type="button" data-act="push-on" ${LIVE.busy ? "disabled" : ""}>${LIVE.busy ? "Turning on…" : "Turn on alerts"}</button></div>`;
+    <button class="btn" type="button" data-act="push-on" ${LIVE.busy ? "disabled" : ""}>${LIVE.busy ? "Turning on…" : "Turn on alerts"}</button>
+    ${LIVE.pushErr ? `<span class="muted" style="font-size:12.5px">Last try didn't work: ${esc(LIVE.pushErr)}</span>` : ""}</div>`;
 }
 Object.assign(ACTS, {
   "push-on": async () => {
@@ -5971,13 +5979,18 @@ Object.assign(ACTS, {
       if (error) throw error;
       LIVE.push = "on"; toast("Alerts are on for this phone.");
       liveNotify("test");
-    } catch (e) { toast("Couldn't turn on alerts: " + (e.message || e)); }
+    } catch (e) { LIVE.pushErr = (e && (e.message || e.name)) || String(e); toast("Couldn't turn on alerts: " + LIVE.pushErr); }
     LIVE.busy = false; await livePushState(); render(); return false; },
   "push-off": async () => {
     try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
       if (sub) { await LIVE.sb.from("push_subscriptions").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); } } catch (e) {}
     LIVE.push = "off"; toast("Alerts are off for this phone."); render(); return false; },
-  "push-test": () => { liveNotify("test"); toast("Sent. It should show up in a few seconds, even with the phone locked."); return false; }
+  "push-test": async () => {
+    try { const { data, error } = await LIVE.sb.functions.invoke("notify", { body: { event: "test" } });
+      if (error) throw error;
+      toast(data && data.sent ? "Sent. It should show up in a few seconds, even with the phone locked." : "No phone of yours is signed up yet. Tap Turn off, then Turn on alerts again.");
+    } catch (e) { toast("The alert server didn't answer: " + (e.message || e)); }
+    return false; }
 });
 // The app opened from an alert while it was already open: go to that job
 addEventListener("hashchange", () => { if (!LIVE.on) return; const id = new URLSearchParams(location.hash.slice(1)).get("job"); if (id && LIVE.st === "home") { LIVE.view = "job:" + id; history.replaceState(null, "", location.pathname); render(); window.scrollTo(0, 0); } });
