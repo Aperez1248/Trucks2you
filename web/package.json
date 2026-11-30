@@ -12,7 +12,8 @@
     "test:db": "node scripts/test-db.mjs",
     "db:status": "node scripts/db-status.mjs",
     "add-person": "node scripts/add-person.mjs",
-    "set-secret-key": "node scripts/set-secret-key.mjs"
+    "set-secret-key": "node scripts/set-secret-key.mjs",
+    "push-test": "node scripts/push-test.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",

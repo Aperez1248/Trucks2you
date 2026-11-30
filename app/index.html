@@ -592,6 +592,9 @@ button.psc { cursor: pointer; }
 .lmap-tip { background: #111; color: #fff; border: 0; border-radius: 999px; padding: 2px 8px; font: 700 12px/1.3 var(--body); box-shadow: none; }
 .lmap-tip::before { display: none; }
 .pcal .pd.sel { outline: 2.5px solid var(--fg); outline-offset: 1px; }
+.acct { margin-left: auto; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--fg); color: var(--surface); font: 800 14px/1 var(--body); letter-spacing: .5px; cursor: pointer; flex: none; display: grid; place-items: center; }
+.acct[hidden] { display: none; }
+.acct[aria-current="page"] { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--fg); }
 .updbar { display: flex; align-items: center; justify-content: space-between; gap: 10px; background: #111; color: #fff; padding: 10px 14px; font-size: 14px; font-weight: 600; }
 .updbar[hidden] { display: none; }
 details.jobdet > summary { cursor: pointer; display: grid; gap: 2px; list-style: none; }
@@ -4663,7 +4666,11 @@ function screen() {
   return { over: adminOverview, drivers: adminDrivers, set: adminSettings }[ui.tab]?.() ?? adminVetting();
 }
 function render() {
-  if (LIVE.on) { $("#screen").innerHTML = liveScreen(); $("#screen").classList.add("form"); const tb = liveTabs();
+  if (LIVE.on) { const ab = $("#acctBtn"), me = LIVE.me;
+    if (ab) { const on = LIVE.st === "home" && me && me.name; ab.hidden = !on;
+      if (on) { ab.textContent = me.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("");
+        ab.setAttribute("aria-label", "Your account, " + me.name); ab.setAttribute("aria-current", LIVE.view === "acct" || (LIVE.tab === "me" && me.role !== "contractor") ? "page" : "false"); } }
+    $("#screen").innerHTML = liveScreen(); $("#screen").classList.add("form"); const tb = liveTabs();
     $("#app").classList.toggle("notabs", !tb); $("#tabs").hidden = !tb; if (tb) $("#tabs").innerHTML = tb; liveMaps(); renderOverlay(); return; }
   document.querySelectorAll("[data-role]").forEach(b => b.setAttribute("aria-pressed", b.dataset.role === ui.role));
   const rb = document.querySelector(`[data-role="${ui.role}"]`); if (rb) $("#roleName").textContent = ui.welcome || ui.login || (ui.csu && !ui.csu.done) || (ui.bsu && !ui.bsu.done) ? "New user" : rb.textContent;
@@ -4873,6 +4880,7 @@ function liveScreen() {
     if (!LIVE.view && LIVE.ctab === "reps") return liveReportsTab();
     if (!LIVE.view && LIVE.ctab === "plants") return livePlantsTab();
     if (!LIVE.view && LIVE.ctab === "team") return liveTeamTab();
+    if (LIVE.view === "acct") return liveAccountPage();
     if (LIVE.view === "projects") return liveProjectsAll();
     if (LIVE.view && LIVE.view.startsWith("proj:")) return liveProjectPage(lproj(LIVE.view.slice(5)));
     if (LIVE.view && LIVE.view.startsWith("rep:")) return liveReport((LIVE.jobs || []).find(r => r.id === LIVE.view.slice(4)));
@@ -4935,8 +4943,7 @@ function liveJobsHome() {
     ${past.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">Past and cancelled (${past.length})</summary><div class="stack" style="gap:10px;margin-top:10px">${past.map(ljCard).join("")}</div></details>` : ""}
     <button class="linkbtn" type="button" data-act="lj-refresh" style="font-size:14px;justify-self:start">Refresh</button>
     ${liveAlertsCard(false)}
-    ${installCard()}
-    ${liveAccount()}`;
+    ${installCard()}`;
 }
 function liveJobPage(r) {
   if (!r) { LIVE.view = null; return liveJobsHome(); }
@@ -5994,6 +6001,30 @@ Object.assign(ACTS, {
 });
 // The app opened from an alert while it was already open: go to that job
 addEventListener("hashchange", () => { if (!LIVE.on) return; const id = new URLSearchParams(location.hash.slice(1)).get("job"); if (id && LIVE.st === "home") { LIVE.view = "job:" + id; history.replaceState(null, "", location.pathname); render(); window.scrollTo(0, 0); } });
+/* ---------- Live: Your account (the initials button, top right) ---------- */
+function liveAccountPage() {
+  const me = LIVE.me;
+  return `<button class="back" type="button" data-act="acct-back">‹ Back</button>
+    <div class="stack" style="gap:4px"><span class="eyebrow">${esc(me.company || "Trucks2U")}</span><h1>${esc(me.name)}</h1></div>
+    ${liveMsg()}
+    ${liveAlertsCard(true)}
+    <div class="card"><h2>Your details</h2><div class="sum">
+      <div class="row"><span>Role</span><span style="text-align:right">${esc(ROLE_NAME[me.role] || me.role)}${me.role === "contractor" && me.trucks.length ? " and driver" : ""}</span></div>
+      ${me.trucks.length ? `<div class="row"><span>Truck</span><span style="text-align:right">${me.trucks.map(t => `${esc(t.unit)} · ${esc((TYPES[t.type] || {}).name || t.type)}`).join("<br>")}</span></div>` : ""}
+      <div class="row"><span>Sign-in name</span><span style="text-align:right">${esc(me.email)}</span></div></div>
+      <label class="field">Your cell phone<input id="ac-phone" inputmode="tel" value="${esc(me.phone || "")}" placeholder="(925) 555-0100"></label>
+      <button class="btn small ghost" type="button" data-act="ac-save" style="justify-self:start">Save phone</button>
+      <span class="muted" style="font-size:12.5px">Your phone goes on new job requests as the on-site contact, so drivers can call or text you.</span></div>
+    <div class="grid2"><button class="btn ghost" type="button" data-act="live-pw">Change password</button><button class="btn ghost" type="button" data-act="live-signout">Sign out</button></div>
+    <a class="linkbtn" href="../demo/" style="font-size:14px;justify-self:start">Open the demo ›</a>`;
+}
+Object.assign(ACTS, {
+  "acct": () => { if (LIVE.me.role !== "contractor" && LIVE.me.trucks.length) { LIVE.tab = "me"; LIVE.view = null; } else { if (LIVE.view !== "acct") LIVE.prevView = LIVE.view; LIVE.view = "acct"; } LIVE.msg = ""; window.scrollTo(0, 0); },
+  "acct-back": () => { LIVE.view = LIVE.prevView || null; LIVE.prevView = null; window.scrollTo(0, 0); },
+  "ac-save": async () => { const phone = ($("#ac-phone").value || "").trim() || null;
+    const { error } = await LIVE.sb.from("profiles").update({ phone }).eq("user_id", LIVE.me.id);
+    if (error) { toast(liveErr(error)); return false; } LIVE.me.phone = phone; toast("Saved."); render(); return false; }
+});
 const liveErr = e => { const m = (e && e.message) || String(e); return /no longer taking|No spots|already has a job|already started|own trucks|Not your|clocked in|clock in on the day|was cancelled|foreman|approved|truck\(s\)|break is longer|Clock out has to|Say why|locked|No trucks worked|invite|another company|not in your company|remove/.test(m) ? m.replace(/^.*?: /, "") + "." : "Couldn't save: " + m; };
 Object.assign(ACTS, {
   "ld-accept": async (jid, tid) => { if (LIVE.busy) return false; LIVE.busy = true;
@@ -6122,6 +6153,7 @@ async function liveSession(session) {
 }
 function liveStart() {
   $("#demo").style.display = "none";
+  { const b = document.createElement("button"); b.type = "button"; b.id = "acctBtn"; b.className = "acct"; b.hidden = true; b.dataset.act = "acct"; $(".bar").appendChild(b); }
   liveWatchUpdates();   // the demo's "Viewing as" switcher
   $(".foot").textContent = "Trucks2U · live";
   const h = new URLSearchParams(location.hash.slice(1));
