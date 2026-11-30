@@ -2824,7 +2824,7 @@ const PIN_IC = '<span class="pin-ic" aria-hidden="true"><svg viewBox="0 0 24 24"
 function placeList(q) {
   const list = PLACES.filter(p => !q || (p.name + " " + p.sub).toLowerCase().includes(q.toLowerCase()));
   const gs = (q && ui.req && ui.req.gs) || [];   // Google's suggestions for what's typed
-  return (!q ? '<p class="eyebrow">Recent places</p>' : "") + `<div class="list">${gs.map((p, i) => `<button class="place" type="button" data-act="rq-g:${i}">${PIN_IC}<span><b>${esc(p.mainText ? p.mainText.text : p.text.text)}</b><span>${esc(p.secondaryText ? p.secondaryText.text.replace(/, USA$/, "") : "")}</span></span></button>`).join("")}
+  return (!q && PLACES.length ? '<p class="eyebrow">Recent places</p>' : "") + `<div class="list">${gs.map((p, i) => `<button class="place" type="button" data-act="rq-g:${i}">${PIN_IC}<span><b>${esc(p.mainText ? p.mainText.text : p.text.text)}</b><span>${esc(p.secondaryText ? p.secondaryText.text.replace(/, USA$/, "") : "")}</span></span></button>`).join("")}
     ${list.map(p => `<button class="place" type="button" data-act="rq-pick:${PLACES.indexOf(p)}">${PIN_IC}<span><b>${esc(p.name)}</b><span>${esc(p.sub)}</span></span></button>`).join("")}
     ${q ? `<button class="place" type="button" data-act="rq-addr">${PIN_IC}<span><b>Use "${esc(q)}"</b><span>${gs.length ? "Not in the list? We'll find it on the map." : "Any address works. We put the pin there and you can move it later."}</span></span></button>` : ""}</div>
     ${gs.length ? '<div class="gpowered">Powered by Google</div>' : ""}`;
@@ -2885,7 +2885,7 @@ function reqSite() {
 // A place chosen in the address search: the job site, or (while picking a dump or load site) a new saved site
 function takePlace(d, place) {
   if (d.step === "site") {
-    const x = { id: "X" + Date.now().toString(36), name: place.name, addr: [place.name, place.sub].filter(Boolean).join(", "), lat: place.lat, lng: place.lng, site: "custom", use: d.kind === 3 ? "load" : "dump", city: (place.sub || "").split(",")[0].trim() };
+    const x = { id: "X" + Date.now().toString(36), name: place.name, addr: [place.name, place.sub].filter(Boolean).join(", "), lat: place.lat, lng: place.lng, site: "custom", use: d.kind === 3 ? "load" : "dump", city: (place.sub || "").split(",")[0].trim(), unsaved: LIVE.on };
     SITES.unshift(x); d.plant = x.id; d.q = d.jq || ""; d.step = "opt"; toast(`${x.name} added. It's saved for next time.`);
   } else { d.place = place; d.plant = bestPlant(d.place, d.kind, d.material); d.step = "opt"; }
   window.scrollTo(0, 0);
@@ -2899,8 +2899,8 @@ function reqOptions() {
   const when = d.day === 0 ? "now" : d.day === 1 ? "for tomorrow" : "for " + dayName(d.day);
   return `<button class="back" type="button" data-act="rq-back">‹ Job site</button>
     <div class="stack" style="gap:4px"><span class="eyebrow">Request trucks · step 2 of 2</span><h1>${esc(d.project && proj(d.project) ? proj(d.project).name : pt.name)}</h1><p class="muted">${esc(d.project && proj(d.project) ? pt.name + ", " + pt.sub : pt.sub)}</p></div>
-    <div class="card"><label class="field">Project<select id="rq-proj"><option value="">New project: ${esc(pt.name)}</option>${activeProjects().map(p => `<option value="${p.id}" ${d.project === p.id ? "selected" : ""}>${esc(p.name)}${p.customer ? " · " + esc(p.customer) : ""}</option>`).join("")}</select></label>
-      <span class="muted" style="font-size:12.5px">Every day you request trucks for adds up on the project: days, tons, loads and trucking cost.</span></div>
+    ${LIVE.on ? "" : `<div class="card"><label class="field">Project<select id="rq-proj"><option value="">New project: ${esc(pt.name)}</option>${activeProjects().map(p => `<option value="${p.id}" ${d.project === p.id ? "selected" : ""}>${esc(p.name)}${p.customer ? " · " + esc(p.customer) : ""}</option>`).join("")}</select></label>
+      <span class="muted" style="font-size:12.5px">Every day you request trucks for adds up on the project: days, tons, loads and trucking cost.</span></div>`}
     <div class="card"><h2>What are the trucks doing?</h2>
       <div class="chips">${[[0, "Off haul material"], [3, "Deliver material"], [asphalt ? d.kind : 1, "Asphalt paving"]].map(([i, l]) => `<button class="pick" type="button" data-act="rq-kind:${i}" aria-pressed="${l === "Asphalt paving" ? asphalt : d.kind === i}">${l}</button>`).join("")}
         ${KINDS.slice(BUILTIN_KINDS).map((k, x) => `<button class="pick" type="button" data-act="rq-kind:${x + BUILTIN_KINDS}" aria-pressed="${d.kind === x + BUILTIN_KINDS}">${esc(k)}</button>`).join("")}</div>
@@ -2910,30 +2910,30 @@ function reqOptions() {
     ${d.kind === 0 || d.kind === 3 ? routeSiteCard(d, pt, pl) : `<div class="card"><label class="field">${asphalt ? "Asphalt plant" : "Plant or dump site"} (closest first)<select id="rq-plant">${plants.map(({ p, mi }) => `<option value="${p.id}" ${p.id === d.plant ? "selected" : ""}>${esc(p.name)} · ${mi.toFixed(1)} mi${p.recycle ? " · recycling yard" : ""}</option>`).join("")}</select></label>
       ${d.kind < BUILTIN_KINDS ? stepEditor("rq") : ""}</div>`}
     <div class="card"><div class="row"><h2>Which trucks?</h2><span class="muted num">${n} total</span></div>
-      ${shown.map(t => `<div class="typecount"><div class="tline">${truckPic(t)}<div><strong>${esc(TYPES[t].name)}</strong> <span class="${d.boost ? "good-ink" : "muted"} num" style="font-size:13px">$${TYPES[t].rate + (d.boost || 0)}/hr</span><div class="muted" style="font-size:13px">${nearby(t, d.radius)} nearby · ${esc(TYPES[t].spec)}</div></div></div>
+      ${shown.map(t => `<div class="typecount"><div class="tline">${truckPic(t)}<div><strong>${esc(TYPES[t].name)}</strong>${LIVE.on ? "" : ` <span class="${d.boost ? "good-ink" : "muted"} num" style="font-size:13px">$${TYPES[t].rate + (d.boost || 0)}/hr</span>`}<div class="muted" style="font-size:13px">${LIVE.on ? "" : nearby(t, d.radius) + " nearby · "}${esc(TYPES[t].spec)}</div></div></div>
         <div class="stepper"><button type="button" data-act="rq-dec:${t}" aria-label="Fewer ${esc(TYPES[t].name)}s">−</button><output class="num">${d.counts[t] || 0}</output><button type="button" data-act="rq-inc:${t}" aria-label="More ${esc(TYPES[t].name)}s">+</button></div></div>`).join("")}
       ${d.more || ON().length === shown.length ? "" : '<button class="btn small ghost" type="button" data-act="rq-more" style="justify-self:start">+ More truck types</button>'}
-      <p class="muted" style="font-size:12.5px">Paid by the hour, ${MIN_HRS}-hour minimum per truck.</p>
+      ${LIVE.on ? "" : `<p class="muted" style="font-size:12.5px">Paid by the hour, ${MIN_HRS}-hour minimum per truck.</p>
       <div class="stack" style="gap:6px"><strong style="font-size:14px">Pay more to fill faster</strong>
         <div class="chips">${BOOSTS.map(b => `<button class="pick" type="button" data-act="rq-boost:${b}" aria-pressed="${(d.boost || 0) === b}">${b ? "+$" + b + "/hr" : "Standard"}</button>`).join("")}</div>
         <span class="muted" style="font-size:12.5px">${d.boost ? `Every truck on this job gets $${d.boost} more an hour. Drivers see the higher pay right away, so it fills sooner.` : "Early start, night work or a busy day? A little more an hour fills it sooner."}</span></div>
       <div class="stack" style="gap:6px"><strong style="font-size:14px">Send to drivers within</strong>
-        <div class="chips">${RADII.map(r => `<button class="pick" type="button" data-act="rq-radius:${r}" aria-pressed="${d.radius === r}">${r} mi</button>`).join("")}</div></div></div>
+        <div class="chips">${RADII.map(r => `<button class="pick" type="button" data-act="rq-radius:${r}" aria-pressed="${d.radius === r}">${r} mi</button>`).join("")}</div></div>`}</div>
     ${asphalt ? `<div class="card"><div class="row"><h2>Where trucks start</h2><span class="muted num">${n} total</span></div>
       <div class="typecount"><div><strong>At the job site</strong><div class="muted" style="font-size:13px">${esc(pt.name)}</div></div>
         <div class="stepper"><button type="button" data-act="rq-pl+" aria-label="Fewer trucks start at the job site">−</button><output class="num">${Math.max(0, n - d.plantN)}</output><button type="button" data-act="rq-pl-" aria-label="More trucks start at the job site">+</button></div></div>
       <div class="typecount"><div><strong>At the asphalt plant</strong><div class="muted" style="font-size:13px">${esc(pl.name)} · load first, then come to the job</div></div>
         <div class="stepper"><button type="button" data-act="rq-pl-" aria-label="Fewer trucks start at the plant">−</button><output class="num">${d.plantN}</output><button type="button" data-act="rq-pl+" aria-label="More trucks start at the plant">+</button></div></div>
-      <p class="muted" style="font-size:13px">${d.plantN ? `Trucks2U picks which ${d.plantN === 1 ? "truck starts" : d.plantN + " trucks start"} at the plant: ${d.plantN === 1 ? "the one" : "the ones"} closest to it when they accept. Every driver is told where and when to be, and told again if it changes.` : `All ${n} start at the job site.`}</p></div>` : ""}
+      <p class="muted" style="font-size:13px">${d.plantN ? `${LIVE.on ? "You'll pick" : "Trucks2U picks"} which ${d.plantN === 1 ? "truck starts" : d.plantN + " trucks start"} at the plant: ${d.plantN === 1 ? "the one" : "the ones"} closest to it when they accept. Every driver is told where and when to be, and told again if it changes.` : `All ${n} start at the job site.`}</p></div>` : ""}
     <div class="card"><h2>When?</h2>
       <div class="chips">${[1, 2, 3, 4, 5].concat(d.day > 5 ? [d.day] : []).map(x => `<button class="pick" type="button" data-act="rq-day:${x}" aria-pressed="${d.day === x}">${chipDay(x)}</button>`).join("")}<button class="pick" type="button" data-act="rq-day:0" aria-pressed="${d.day === 0}">Today, right now</button></div>
-      <div class="grid2">${d.day ? `<label class="field">Start time<select id="rq-time">${TIMES.map(t => `<option ${t === d.time ? "selected" : ""}>${t}</option>`).join("")}</select></label>` : ""}
+      <div class="grid2">${d.day ? `<label class="field">Start time<select id="rq-time">${(LIVE.on ? CT_TIMES : TIMES).map(t => `<option ${t === d.time ? "selected" : ""}>${t}</option>`).join("")}</select></label>` : ""}
         <label class="field">About how many hours<select id="rq-hours">${hrs.map(h => `<option value="${h}" ${h === d.hours ? "selected" : ""}>${h} hours</option>`).join("")}</select></label></div></div>
     <div class="card"><h2>Notes for drivers</h2>
       <label class="field">Staging, gate code, what to bring<textarea id="rq-note" rows="2" placeholder="e.g. Stage on Oak Ave. Tarp every load. Gate code 4512.">${esc(d.note)}</textarea></label>
-      <p class="muted" style="font-size:12.5px">Add the on-site contact, plant order number and more on the job page after you send it.</p></div>
-    <div class="row" style="font-size:14px"><span class="muted">Hourly, ${MIN_HRS}-hour minimum per truck</span><strong class="num">Est. ${money0(est)}</strong></div>
-    <button class="btn pin" type="button" data-act="rq-send" ${n ? "" : "disabled"}>Request ${n} truck${n === 1 ? "" : "s"} ${when}</button>`;
+      ${LIVE.on ? "" : '<p class="muted" style="font-size:12.5px">Add the on-site contact, plant order number and more on the job page after you send it.</p>'}</div>
+    ${LIVE.on ? "" : `<div class="row" style="font-size:14px"><span class="muted">Hourly, ${MIN_HRS}-hour minimum per truck</span><strong class="num">Est. ${money0(est)}</strong></div>`}
+    <button class="btn pin" type="button" data-act="rq-send" ${n && !LIVE.busy ? "" : "disabled"}>${LIVE.busy ? "Saving…" : `Request ${n} truck${n === 1 ? "" : "s"} ${when}`}</button>`;
 }
 function sendRequest() {
   const d = ui.req, pl = plant(d.plant), del = d.kind === 1 || d.kind === 3, n = reqTotal(), id = "J-" + S.nextId++;
@@ -4809,7 +4809,7 @@ applyLayout();
    Everyone signs in. Data comes from the Trucks2U database (Supabase); its access rules decide who sees what.
    The publishable key below is meant for browsers: it can only do what a signed-in person is allowed to do.
    The clickable demo with sample data lives at ../demo/ */
-const LIVE = { on: true, st: "loading", msg: "", busy: false, sb: null, uid: null, me: null, fromLink: false,
+const LIVE = { on: true, st: "loading", msg: "", busy: false, sb: null, uid: null, me: null, fromLink: false, jobs: null, view: null, confirm: null,
   url: "https://dtjwyycplzlbhxqrefru.supabase.co", key: "sb_publishable_65-n09Cg3m_tf54h_E0D8g_aGTg68Lj" };
 const ROLE_NAME = { contractor: "Foreman", driver: "Driver", owner: "Fleet owner", broker: "Fleet owner", admin: "Admin" };
 const liveCard = (body) => `<div class="stack" style="gap:16px;max-width:440px;margin:0 auto;width:100%">${body}</div>`;
@@ -4840,7 +4840,12 @@ function liveScreen() {
     <button class="linkbtn" type="button" data-act="live-skip" style="font-size:14px;justify-self:start">Skip for now</button>`);
   if (st === "noprofile") return liveCard(`<h1>Almost there</h1><div class="card"><p>You're signed in${me && me.email ? ` as <strong>${esc(me.email)}</strong>` : ""}, but your account isn't set up in Trucks2U yet. Ask Al to add you.</p></div>
     <button class="btn ghost" type="button" data-act="live-signout">Sign out</button>`);
-  // Signed in and set up. Jobs, Dispatch and tickets come in the next updates.
+  if (me.role === "contractor") {
+    if (ui.req) return ui.req.step === "where" ? reqWhere() : ui.req.step === "site" ? reqSite() : reqOptions();
+    if (LIVE.view && LIVE.view.startsWith("job:")) return liveJobPage((LIVE.jobs || []).find(r => r.id === LIVE.view.slice(4)));
+    return liveJobsHome();
+  }
+  // Drivers: Dispatch, clocking in and tickets come in the next updates.
   const tr = me.trucks.map(t => `${esc(t.unit)} · ${esc((TYPES[t.type] || {}).name || t.type)}${t.plate ? " · " + esc(t.plate) : ""}`).join("<br>");
   return liveCard(`<div class="stack" style="gap:4px"><span class="eyebrow">${esc(me.company || "Trucks2U")}</span><h1>Hi, ${esc(firstName(me.name))}</h1></div>
     ${liveMsg()}
@@ -4855,6 +4860,129 @@ function liveScreen() {
     <div class="grid2"><button class="btn ghost" type="button" data-act="live-pw">Change password</button><button class="btn ghost" type="button" data-act="live-signout">Sign out</button></div>
     <a class="linkbtn" href="../demo/" style="font-size:14px;justify-self:start">Open the demo ›</a>`);
 }
+/* ---------- Live jobs (foremen): request trucks, see your company's jobs, open one, cancel it ---------- */
+const isoDate = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+const dayOff = iso => { const [y, m, d] = iso.split("-").map(Number), t = new Date(); t.setHours(0, 0, 0, 0); return Math.round((new Date(y, m - 1, d) - t) / 86400000); };
+const to24 = t => { const m = /(\d+):(\d+)\s*(AM|PM)/i.exec(t || ""); if (!m) return "06:00"; let h = +m[1] % 12; if (/pm/i.test(m[3])) h += 12; return `${String(h).padStart(2, "0")}:${m[2]}`; };
+const to12 = hhmm => { const [h, m] = String(hhmm || "06:00").split(":").map(Number); return `${h % 12 || 12}:${String(m).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; };
+const ljNeed = r => (r.job_needs || []).reduce((s, n) => s + n.count, 0);
+const ljBooked = r => (r.assignments || []).filter(a => a.status !== "cancelled").length;
+const ljKind = r => kindOf({ kindIx: r.kind, kindText: r.kind_text, material: r.material });
+const ljDest = r => plant(r.plant_id);
+function ljStatus(r) {
+  if (r.status === "cancelled") return '<span class="pill">Cancelled</span>';
+  if (r.status === "approved" || r.status === "done") return '<span class="pill good">Done</span>';
+  if (dayOff(r.day) < 0) return '<span class="pill">Past</span>';
+  const n = ljNeed(r), b = ljBooked(r);
+  return b >= n ? '<span class="pill good">All trucks booked</span>' : `<span class="pill warn">${b} of ${n} trucks</span>`;
+}
+function ljCard(r) {
+  const x = ljDest(r), n = dayOff(r.day);
+  return `<button type="button" class="card tap" data-act="lj-open:${r.id}"><div class="row"><span class="eyebrow">${esc(dayName(n))} · ${esc(to12(r.start_time))}</span>${ljStatus(r)}</div>
+    <strong style="font-size:16px">${esc(r.site_name)}</strong>
+    <span class="muted" style="font-size:13px">${esc(ljKind(r))}${x ? ` · ${r.kind === 3 ? "load at" : r.kind === 0 ? "dump at" : ""} ${esc(x.name)}` : ""} · ${(r.job_needs || []).map(nd => `${nd.count} ${esc((TYPES[nd.truck_type] || {}).short || nd.truck_type)}`).join(", ")}</span></button>`;
+}
+function liveJobsHome() {
+  const me = LIVE.me, all = LIVE.jobs || [];
+  const up = all.filter(r => r.status !== "cancelled" && dayOff(r.day) >= 0).sort((a, b) => a.day.localeCompare(b.day) || String(a.start_time).localeCompare(String(b.start_time)));
+  const past = all.filter(r => r.status === "cancelled" || dayOff(r.day) < 0).slice(0, 15);
+  return `<div class="stack" style="gap:4px"><span class="eyebrow">${esc(me.company)}</span><h1>Jobs</h1></div>
+    ${liveMsg()}
+    <button class="btn" type="button" data-act="live-req">Request trucks</button>
+    ${up.length ? `<p class="eyebrow">Coming up</p>${up.map(ljCard).join("")}` : `<div class="note">No jobs coming up. Tap <strong>Request trucks</strong> to add one.</div>`}
+    ${past.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">Past and cancelled (${past.length})</summary><div class="stack" style="gap:10px;margin-top:10px">${past.map(ljCard).join("")}</div></details>` : ""}
+    <button class="linkbtn" type="button" data-act="lj-refresh" style="font-size:14px;justify-self:start">Refresh</button>
+    ${liveAccount()}`;
+}
+function liveJobPage(r) {
+  if (!r) { LIVE.view = null; return liveJobsHome(); }
+  const x = ljDest(r), n = dayOff(r.day), open = r.status !== "cancelled" && n >= 0;
+  const steps = r.steps && r.steps.length ? r.steps.map(esc) : tripSteps(r.kind, x ? x.name : "the site", r.material);
+  return `<button class="back" type="button" data-act="lj-back">‹ Jobs</button>
+    <div class="stack" style="gap:4px"><span class="eyebrow">${esc(r.ref)} · ${esc(dayName(n))} · start ${esc(to12(r.start_time))}</span><h1>${esc(r.site_name)}</h1>${r.site_addr ? `<p class="muted">${esc(r.site_addr)}</p>` : ""}</div>
+    ${liveMsg()}
+    <div class="card"><div class="row"><h2>Trucks</h2>${ljStatus(r)}</div><div class="sum">
+      ${(r.job_needs || []).map(nd => `<div class="row"><span>${esc((TYPES[nd.truck_type] || {}).name || nd.truck_type)}</span><span class="num">${nd.count}</span></div>`).join("")}
+      <div class="row"><span>About</span><span class="num">${r.hours} hours</span></div>
+      ${r.plant_start ? `<div class="row"><span>Start at the plant</span><span class="num">${r.plant_start}</span></div>` : ""}</div>
+      ${open && ljBooked(r) < ljNeed(r) ? `<p class="muted" style="font-size:13px">Drivers can see and accept jobs starting with the next update. Until then, call or text your drivers as usual.</p>` : ""}</div>
+    <div class="card"><h2>${esc(ljKind(r))}</h2>
+      ${x ? `<div class="sum"><div class="row"><span>${r.kind === 3 ? "Load at" : r.kind === 0 ? "Dump at" : "Plant"}</span><span style="text-align:right">${esc(x.name)}<br><span class="muted" style="font-size:13px">${esc(x.addr)}</span></span></div></div>` : ""}
+      ${r.kind < BUILTIN_KINDS ? tripOl(steps) : ""}
+      ${r.site_note ? `<div class="msg"><strong>${r.kind === 3 ? "Load" : "Dump"} site:</strong> ${esc(r.site_note)}</div>` : ""}
+      ${r.notes ? `<div class="msg"><strong>Notes for drivers:</strong> ${esc(r.notes)}</div>` : ""}
+      <a class="linkbtn" href="https://www.google.com/maps/search/?api=1&query=${r.site_lat},${r.site_lng}" target="_blank" rel="noopener" style="font-size:14px;justify-self:start">Job site in Google Maps ›</a></div>
+    <button class="btn ghost" type="button" data-act="lj-again:${r.id}">Same job, another day</button>
+    ${open ? `<button class="btn ghost danger" type="button" data-act="lj-cancel:${r.id}">${LIVE.confirm === r.id ? "Tap again to cancel this job" : "Cancel this job"}</button>` : ""}`;
+}
+const liveAccount = () => { const me = LIVE.me;
+  return `<details class="card"><summary style="cursor:pointer;font-weight:700">Your account · ${esc(me.name)}</summary><div class="sum" style="margin-top:10px">
+      <div class="row"><span>Role</span><span style="text-align:right">${esc(ROLE_NAME[me.role] || me.role)}${me.role === "contractor" && me.trucks.length ? " and driver" : ""}</span></div>
+      ${me.trucks.length ? `<div class="row"><span>Truck</span><span style="text-align:right">${me.trucks.map(t => `${esc(t.unit)} · ${esc((TYPES[t.type] || {}).name || t.type)}`).join("<br>")}</span></div>` : ""}
+      <div class="row"><span>Sign-in name</span><span style="text-align:right">${esc(me.email)}</span></div></div>
+    <div class="grid2" style="margin-top:10px"><button class="btn small ghost" type="button" data-act="live-pw">Change password</button><button class="btn small ghost" type="button" data-act="live-signout">Sign out</button></div>
+    <a class="linkbtn" href="../demo/" style="font-size:13.5px;justify-self:start">Open the demo ›</a></details>`; };
+// Places and jobs from the database, poured into the lists the request screens already use
+async function liveData() {
+  const sb = LIVE.sb;
+  const [pl, jb] = await Promise.all([
+    sb.from("plants").select("id, name, addr, county, lat, lng, kinds, phone, recycle, site, use_for, mats, city"),
+    sb.from("jobs").select("*, job_needs(truck_type, count), assignments(id, status, truck_id, driver_id, truck_type)").order("day", { ascending: false }).limit(300)]);
+  if (pl.error || jb.error) { LIVE.msg = "Couldn't load jobs: " + (pl.error || jb.error).message; return; }
+  const rows = pl.data.map(r => ({ ...r, county: r.county || "", recycle: !!r.recycle, use: r.use_for || undefined, mats: r.mats || undefined }));
+  PLANTS.length = 0; PLANTS.push(...rows.filter(r => !r.site));
+  SITES.length = 0; SITES.push(...rows.filter(r => r.site));
+  LIVE.jobs = jb.data;
+  // Recent job sites (for "Where's the job?") and dump/load sites used before, newest first
+  const seen = new Set(); PLACES.length = 0;
+  jb.data.forEach(r => { const k = r.site_name + "|" + (r.site_addr || ""); if (!seen.has(k) && PLACES.length < 8) { seen.add(k); PLACES.push({ name: r.site_name, sub: r.site_addr || "", lat: r.site_lat, lng: r.site_lng }); } });
+  S.usedSites = { dump: [...new Set(jb.data.filter(r => r.kind === 0 && r.plant_id).map(r => r.plant_id))], load: [...new Set(jb.data.filter(r => r.kind === 3 && r.plant_id).map(r => r.plant_id))] };
+}
+async function liveSendRequest() {
+  const d = ui.req, n = reqTotal(), me = LIVE.me, sb = LIVE.sb, pl = plant(d.plant);
+  if (!n || LIVE.busy) return;
+  LIVE.busy = true; render();
+  try {
+    if (pl && pl.unsaved) {   // a dump or load site typed in for this job: saved as one of the company's places
+      const { error } = await sb.from("plants").insert({ id: pl.id, name: pl.name, addr: pl.addr, lat: pl.lat, lng: pl.lng, site: "custom", use_for: pl.use, city: pl.city || null, company_id: me.companyId });
+      if (error) throw error; delete pl.unsaved;
+    }
+    const note = (d.note || "").trim(), steps = d.steps && cleanSteps(d.steps).length ? cleanSteps(d.steps) : null, now = new Date();
+    const { data: j, error } = await sb.from("jobs").insert({
+      company_id: me.companyId, created_by: me.id, name: d.place.name, kind: d.kind, kind_text: d.kind >= BUILTIN_KINDS ? KINDS[d.kind] : null,
+      site_name: d.place.name, site_addr: d.place.sub || null, site_lat: d.place.lat, site_lng: d.place.lng, plant_id: pl ? pl.id : null,
+      day: isoDate(dateOf(d.day)), start_time: d.day ? to24(d.time) : `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`, hours: d.hours,
+      material: d.kind === 0 || d.kind === 3 ? d.material : null, site_note: (d.siteNote || "").trim() || null, steps,
+      plant_start: asphaltJob(d.kind) ? Math.min(d.plantN, n) : 0, notes: note || null,
+      dispatch: { contact: me.name, phone: me.phone || "", notes: note } }).select("id, ref").single();
+    if (error) throw error;
+    const { error: e2 } = await sb.from("job_needs").insert(ON().filter(t => d.counts[t]).map(t => ({ job_id: j.id, truck_type: t, count: d.counts[t] })));
+    if (e2) throw e2;
+    ui.req = null; LIVE.view = "job:" + j.id; await liveData();
+    toast(`${j.ref} saved. Everyone at ${me.company} can see it.`);
+  } catch (e) { toast("Couldn't save the request: " + (e.message || e)); }
+  LIVE.busy = false; render(); window.scrollTo(0, 0);
+}
+Object.assign(ACTS, {
+  "live-req": () => { ui.req = newReq(); ui.req.time = "6:00 AM"; LIVE.view = null; LIVE.msg = ""; loadGoogle(); window.scrollTo(0, 0); },
+  "lj-open": id => { LIVE.view = "job:" + id; LIVE.confirm = null; LIVE.msg = ""; window.scrollTo(0, 0); },
+  "lj-back": () => { LIVE.view = null; LIVE.confirm = null; window.scrollTo(0, 0); },
+  "lj-refresh": async () => { await liveData(); render(); toast("Up to date."); return false; },
+  "lj-again": id => { const r = (LIVE.jobs || []).find(x => x.id === id); if (!r) return false;
+    const d = newReq(); Object.assign(d, { step: "opt", place: { name: r.site_name, sub: r.site_addr || "", lat: r.site_lat, lng: r.site_lng }, kind: r.kind, plant: r.plant_id || bestPlant({ lat: r.site_lat, lng: r.site_lng }, r.kind, r.material),
+      counts: Object.fromEntries((r.job_needs || []).map(nd => [nd.truck_type, nd.count])), material: r.material || d.material, siteNote: r.site_note || "", steps: r.steps && r.steps.length ? r.steps.slice() : null,
+      hours: +r.hours || d.hours, time: to12(r.start_time), note: r.notes || "", plantN: r.plant_start || 0, day: 1 });
+    ui.req = d; LIVE.view = null; loadGoogle(); window.scrollTo(0, 0); },
+  "lj-cancel": async id => {
+    if (LIVE.confirm !== id) { LIVE.confirm = id; render(); return false; }
+    LIVE.confirm = null; const { error } = await LIVE.sb.from("jobs").update({ status: "cancelled", updated_at: new Date().toISOString() }).eq("id", id);
+    if (error) { toast("Couldn't cancel: " + error.message); return false; }
+    await liveData(); LIVE.view = null; toast("Job cancelled."); render(); return false; }
+});
+{ const send = ACTS["rq-send"]; ACTS["rq-send"] = (...a) => LIVE.on ? (liveSendRequest(), false) : send(...a); }
+// Back on the app after a while (phone unlocked, tab switched): pick up changes others made
+document.addEventListener("visibilitychange", () => { if (LIVE.on && !document.hidden && LIVE.me && LIVE.me.role === "contractor" && !ui.req) liveData().then(render); });
+
 // Who is signed in: their profile, company and truck
 async function liveLoad(user) {
   LIVE.uid = user.id;
@@ -4864,6 +4992,7 @@ async function liveLoad(user) {
   const { data: trucks } = await LIVE.sb.from("trucks").select("id, unit, type, plate").eq("driver_id", user.id).eq("active", true);
   LIVE.me = { id: user.id, email: user.email, name: p.full_name || user.email, phone: p.phone, role: p.role, status: p.status,
     companyId: p.company_id, company: p.companies ? p.companies.name : "", trucks: trucks || [], pwSet: !!(user.user_metadata && user.user_metadata.pw_set) };
+  if (p.role === "contractor") await liveData();
   LIVE.st = LIVE.fromLink && !LIVE.me.pwSet ? "setpw" : "home";
 }
 async function liveSession(session) {
