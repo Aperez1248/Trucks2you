@@ -591,6 +591,7 @@ button.psc { cursor: pointer; }
 .lmap { height: 190px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--surface-2); z-index: 0; }
 .lmap-tip { background: #111; color: #fff; border: 0; border-radius: 999px; padding: 2px 8px; font: 700 12px/1.3 var(--body); box-shadow: none; }
 .lmap-tip::before { display: none; }
+.pcal .pd.sel { outline: 2.5px solid var(--fg); outline-offset: 1px; }
 .lmap.big { height: 58vh; min-height: 320px; }
 .lmap-tip.truck { background: #22a454; } .lmap-tip.old { background: #c98a1b; }
 .lkey { display: inline-block; width: 10px; height: 10px; border-radius: 50%; margin-right: 5px; vertical-align: -1px; }
@@ -4909,7 +4910,8 @@ function liveJobsHome() {
     ${me.trucks.length ? liveDriverLists(true) : ""}
     ${liveWorkingCard()}
     ${liveWaiting()}
-    ${up.length ? `<p class="eyebrow">Coming up</p>${up.map(ljCard).join("")}` : `<div class="note">No jobs coming up. Tap <strong>Request trucks</strong> to add one.</div>`}
+    <div class="chips" role="group" aria-label="Show jobs as">${[["list", "List"], ["cal", "Calendar"]].map(([k, l]) => `<button class="pick" type="button" data-act="jv:${k}" aria-pressed="${(LIVE.jv || "list") === k}">${l}</button>`).join("")}</div>
+    ${LIVE.jv === "cal" ? liveJobsCal() : up.length ? `<p class="eyebrow">Coming up</p>${up.map(ljCard).join("")}` : `<div class="note">No jobs coming up. Tap <strong>Request trucks</strong> to add one.</div>`}
     ${past.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">Past and cancelled (${past.length})</summary><div class="stack" style="gap:10px;margin-top:10px">${past.map(ljCard).join("")}</div></details>` : ""}
     <button class="linkbtn" type="button" data-act="lj-refresh" style="font-size:14px;justify-self:start">Refresh</button>
     ${liveAccount()}`;
@@ -5017,7 +5019,8 @@ function liveDriverJobsTab() {
   const sortUp = (a, b) => a.day.localeCompare(b.day) || String(a.start_time).localeCompare(String(b.start_time));
   const mine = all.filter(r => myAsg(r) && dayOff(r.day) >= 0).sort(sortUp), open = all.filter(r => canTake(r)).sort(sortUp);
   const past = all.filter(r => myAsg(r) && dayOff(r.day) < 0 && dayOff(r.day) >= -45);
-  return `<p class="eyebrow">Coming up</p>${mine.length ? mine.map(ldCard).join("") : '<div class="note">No jobs booked. Take one from the open jobs below.</div>'}
+  if (LIVE.dday != null) return liveDayStrip() + liveDayList(LIVE.dday);
+  return liveDayStrip() + `<p class="eyebrow">Coming up</p>${mine.length ? mine.map(ldCard).join("") : '<div class="note">No jobs booked. Take one from the open jobs below.</div>'}
     <p class="eyebrow">Open jobs${open.length ? ` (${open.length})` : ""}</p>${open.length ? open.map(ldCard).join("") : `<div class="note">No open jobs for ${esc(unit)} right now. New ones show here as soon as they're requested.</div>`}
     ${past.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">Past jobs (${past.length})</summary><div class="list" style="margin-top:8px">${past.map(r => { const a = myAsg(r);
       return `<button type="button" class="rep-row" data-act="lj-open:${r.id}"><div><strong>${esc(dayName(dayOff(r.day)))} · ${esc(r.site_name)}</strong><div class="muted" style="font-size:13px">${a.hours != null ? a.hours + " hrs" : r.status === "cancelled" ? "Cancelled" : "No hours"} · ${(a.tickets || []).length} load${(a.tickets || []).length === 1 ? "" : "s"}</div></div><span aria-hidden="true">›</span></button>`; }).join("")}</div></details>` : ""}`;
@@ -5507,6 +5510,53 @@ setInterval(() => {   // every minute: if on the clock, watch the location; send
   LIVE.sb.from("events").insert({ assignment_id: a.id, kind: "gps", lat: p.lat, lng: p.lng, source: "gps" }).then(() => {});
 }, 60000);
 Object.assign(ACTS, { "rep-f": f => { LIVE.repF = f; } });
+/* ---------- Live: calendars. Foremen get a month of jobs; drivers get the next 14 days. ---------- */
+function liveJobsCal() {
+  const base = new Date(); base.setDate(1); base.setMonth(base.getMonth() + (LIVE.cm || 0)); base.setHours(0, 0, 0, 0);
+  const y = base.getFullYear(), m = base.getMonth(), first = new Date(y, m, 1).getDay(), days = new Date(y, m + 1, 0).getDate(), todayIso = isoDate(new Date());
+  const jobsOn = iso => (LIVE.jobs || []).filter(r => r.day === iso && r.status !== "cancelled");
+  const sel = LIVE.cday && LIVE.cday.slice(0, 7) === isoDate(base).slice(0, 7) ? LIVE.cday : (todayIso.slice(0, 7) === isoDate(base).slice(0, 7) ? todayIso : null);
+  const cells = [];
+  for (let i = 0; i < first; i++) cells.push('<span class="pd"></span>');
+  for (let d = 1; d <= days; d++) {
+    const iso = isoDate(new Date(y, m, d)), js = jobsOn(iso), past = iso < todayIso;
+    const need = js.reduce((t, r) => t + ljNeed(r), 0), got = js.reduce((t, r) => t + ljBooked(r), 0);
+    const cls = !js.length ? "" : past ? (js.every(r => r.status === "approved") ? "good" : "info") : got >= need ? "good" : "warn";
+    cells.push(`<button type="button" class="pd ${cls}${iso === todayIso ? " today" : ""}${iso === sel ? " sel" : ""}" data-act="cal-day:${iso}" aria-label="${esc(new Date(y, m, d).toDateString())}: ${js.length ? `${js.length} job${js.length === 1 ? "" : "s"}, ${got} of ${need} trucks` : "no jobs"}">${d}${js.length ? `<small>${past ? js.length + (js.length === 1 ? " job" : " jobs") : got + "/" + need}</small>` : ""}</button>`);
+  }
+  const sj = sel ? jobsOn(sel) : [], off = sel ? dayOff(sel) : null;
+  return `<div class="card"><div class="row"><button class="btn small ghost" type="button" data-act="cal-m:-1" aria-label="Previous month">‹</button>
+      <h2>${base.toLocaleDateString("en-US", { month: "long", year: "numeric" })}</h2><button class="btn small ghost" type="button" data-act="cal-m:1" aria-label="Next month">›</button></div>
+    <div class="pcal">${["S", "M", "T", "W", "T", "F", "S"].map(w => `<span class="pw">${w}</span>`).join("")}${cells.join("")}</div>
+    <div class="row" style="font-size:12px;gap:12px;justify-content:flex-start;flex-wrap:wrap"><span><span class="lkey" style="background:var(--good)"></span>All booked, or approved</span><span><span class="lkey" style="background:var(--act)"></span>Still short</span><span><span class="lkey" style="background:var(--accent)"></span>Past, not approved yet</span></div></div>
+    ${sel ? `<p class="eyebrow">${esc(off === 0 ? "Today" : off === 1 ? "Tomorrow" : new Date(sel + "T12:00").toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }))}</p>
+      ${sj.length ? sj.map(ljCard).join("") : '<div class="note">No jobs this day.</div>'}
+      ${off >= 0 ? `<button class="btn ghost" type="button" data-act="cal-req:${off}">+ Request trucks for ${esc(off === 0 ? "today" : off === 1 ? "tomorrow" : new Date(sel + "T12:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }))}</button>` : ""}`
+      : '<div class="note">Tap a day to see its jobs.</div>'}`;
+}
+// Drivers: the next 14 days. ✓ = you're booked; a number = open jobs for your truck that day.
+function liveDayStrip() {
+  const all = LIVE.jobs || [], sel = LIVE.dday;
+  return `<div class="dstrip" role="tablist" aria-label="Pick a day">${Array.from({ length: 14 }, (_, n) => {
+    const iso = isoDate(dateOf(n)), d = dateOf(n), bk = all.some(r => r.day === iso && myAsg(r) && r.status !== "cancelled"), c = all.filter(r => r.day === iso && canTake(r)).length;
+    return `<button type="button" class="dday${sel === n ? " on" : ""}${bk ? " bk" : ""}" data-act="dday:${n}" aria-pressed="${sel === n}" aria-label="${esc(dayName(n))}: ${bk ? "you're booked" : c ? c + " open job" + (c === 1 ? "" : "s") : "nothing"}">
+      <span class="dw">${n === 0 ? "Today" : d.toLocaleDateString("en-US", { weekday: "short" })}</span><span class="dn">${d.getDate()}</span><span class="dc">${bk ? "✓" : c || ""}</span></button>`; }).join("")}</div>`;
+}
+function liveDayList(n) {
+  const iso = isoDate(dateOf(n)), all = LIVE.jobs || [], mine = all.filter(r => r.day === iso && myAsg(r)), open = all.filter(r => r.day === iso && canTake(r));
+  return `<p class="eyebrow">${esc(n === 0 ? "Today" : n === 1 ? "Tomorrow" : dateOf(n).toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }))}</p>
+    ${mine.map(ldCard).join("")}
+    ${open.length ? `${mine.length ? '<p class="eyebrow">Also open that day</p>' : ""}${open.map(ldCard).join("")}` : ""}
+    ${!mine.length && !open.length ? '<div class="note">Nothing that day yet.</div>' : ""}
+    <button class="linkbtn" type="button" data-act="dday:x" style="font-size:14px;justify-self:start">Show all days</button>`;
+}
+Object.assign(ACTS, {
+  "jv": k => { LIVE.jv = k; },
+  "cal-m": d => { LIVE.cm = (LIVE.cm || 0) + +d; LIVE.cday = null; },
+  "cal-day": iso => { LIVE.cday = iso; },
+  "cal-req": off => { ui.req = newReq(); ui.req.time = "6:00 AM"; ui.req.day = +off; LIVE.view = null; LIVE.msg = ""; loadGoogle(); window.scrollTo(0, 0); },
+  "dday": n => { LIVE.dday = n === "x" || LIVE.dday === +n ? null : +n; }
+});
 const liveErr = e => { const m = (e && e.message) || String(e); return /no longer taking|No spots|already has a job|already started|own trucks|Not your|clocked in|clock in on the day|was cancelled|foreman|approved|truck\(s\)|break is longer|Clock out has to|Say why|locked|No trucks worked/.test(m) ? m.replace(/^.*?: /, "") + "." : "Couldn't save: " + m; };
 Object.assign(ACTS, {
   "ld-accept": async (jid, tid) => { if (LIVE.busy) return false; LIVE.busy = true;
