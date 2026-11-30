@@ -4835,7 +4835,7 @@ applyLayout();
    Everyone signs in. Data comes from the Trucks2U database (Supabase); its access rules decide who sees what.
    The publishable key below is meant for browsers: it can only do what a signed-in person is allowed to do.
    The clickable demo with sample data lives at ../demo/ */
-const LIVE = { on: true, st: "loading", msg: "", busy: false, sb: null, uid: null, me: null, fromLink: false, jobs: null, view: null, confirm: null, photos: {}, team: [], trucks: [], invites: [], lt: null, tab: "today", ctab: "jobs", people: {}, fix: null, pings: {}, pos: null, plq: "", projects: [],
+const LIVE = { on: true, st: "loading", msg: "", busy: false, sb: null, uid: null, me: null, fromLink: false, jobs: null, view: null, confirm: null, photos: {}, team: [], trucks: [], invites: [], lt: null, push: null, tab: "today", ctab: "jobs", people: {}, fix: null, pings: {}, pos: null, plq: "", projects: [],
   url: "https://dtjwyycplzlbhxqrefru.supabase.co", key: "sb_publishable_65-n09Cg3m_tf54h_E0D8g_aGTg68Lj" };
 const ROLE_NAME = { contractor: "Foreman", driver: "Driver", owner: "Fleet owner", broker: "Fleet owner", admin: "Admin" };
 const liveCard = (body) => `<div class="stack" style="gap:16px;max-width:440px;margin:0 auto;width:100%">${body}</div>`;
@@ -4934,6 +4934,7 @@ function liveJobsHome() {
     ${LIVE.jv === "cal" ? liveJobsCal() : up.length ? `<p class="eyebrow">Coming up</p>${up.map(ljCard).join("")}` : `<div class="note">No jobs coming up. Tap <strong>Request trucks</strong> to add one.</div>`}
     ${past.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">Past and cancelled (${past.length})</summary><div class="stack" style="gap:10px;margin-top:10px">${past.map(ljCard).join("")}</div></details>` : ""}
     <button class="linkbtn" type="button" data-act="lj-refresh" style="font-size:14px;justify-self:start">Refresh</button>
+    ${liveAlertsCard(false)}
     ${installCard()}
     ${liveAccount()}`;
 }
@@ -5021,7 +5022,7 @@ function liveDriverHome() {
     + (today.length ? today.map(r => liveDriverJob(r, true)).join('<hr style="border:0;border-top:1px solid var(--line);margin:6px 0">') : `<div class="note"><strong>No job today.</strong>${open ? ` ${open} open job${open === 1 ? "" : "s"} you can take in <strong>My jobs</strong>.` : ""}</div>`)
     + (next ? `<p class="eyebrow">Next job</p>${ldCard(next)}` : "")
     + (!today.length && open ? `<button class="btn ghost" type="button" data-act="lt:jobs">See open jobs</button>` : "")
-    + refresh + installCard();
+    + refresh + liveAlertsCard(false) + installCard();
 }
 // Bottom tabs for drivers (a foreman who drives keeps the foreman screens)
 function liveTabs() {
@@ -5066,7 +5067,7 @@ function liveHoursTab() {
 }
 function liveMeTab() {
   const me = LIVE.me;
-  return `<div class="card"><div class="sum">
+  return `${liveAlertsCard(true)}<div class="card"><div class="sum">
       <div class="row"><span>Company</span><span style="text-align:right">${esc(me.company)}</span></div>
       <div class="row"><span>Truck</span><span style="text-align:right">${me.trucks.map(t => `${esc(t.unit)} · ${esc((TYPES[t.type] || {}).name || t.type)}${t.plate ? " · " + esc(t.plate) : ""}`).join("<br>")}</span></div>
       ${me.phone ? `<div class="row"><span>Phone</span><span class="num" style="text-align:right">${esc(me.phone)}</span></div>` : ""}
@@ -5210,7 +5211,8 @@ Object.assign(ACTS, {
     if (LIVE.confirm !== aid + ":out") { LIVE.confirm = aid + ":out"; render(); return false; }
     LIVE.confirm = null; LIVE.busy = true; render();
     const g = await geoOnce(), { data: h, error } = await LIVE.sb.rpc("clock_out", { p_asg: aid, p_lat: g ? g.lat : null, p_lng: g ? g.lng : null });
-    LIVE.busy = false; await liveData(); toast(error ? liveErr(error) : `Clocked out. ${h} hours today.`); render(); return false; },
+    LIVE.busy = false; if (!error) { const r0 = (LIVE.jobs || []).find(x => liveAsgs(x).some(a => a.id === aid)); if (r0) liveNotify("ready", r0.id); }
+    await liveData(); toast(error ? liveErr(error) : `Clocked out. ${h} hours today.`); render(); return false; },
   "ld-ticket": async aid => {
     const no = ($("#tk-no").value || "").trim(), tonsTxt = ($("#tk-tons").value || "").trim(), file = $("#tk-photo").files[0];
     if (!no) { toast("Enter the ticket number."); return false; }
@@ -5322,7 +5324,7 @@ Object.assign(ACTS, {
     const text = ($("#ju-text").value || "").trim(); if (!text) { toast("Write the note first."); return false; }
     if (LIVE.busy) return false; LIVE.busy = true;
     const { error } = await LIVE.sb.from("job_updates").insert({ job_id: jid, text, created_by: LIVE.me.id, kind: "note" }); LIVE.busy = false;
-    if (error) { toast(liveErr(error)); return false; } await liveData(); toast("Sent. Drivers see it the next time they open the app."); render(); return false; },
+    if (error) { toast(liveErr(error)); return false; } liveNotify("note", jid); await liveData(); toast("Sent. Drivers on the job get an alert."); render(); return false; },
   "ju-ack": async jid => {
     const r = (LIVE.jobs || []).find(x => x.id === jid); if (!r) return false;
     for (const u of liveUnread(r)) { const { error } = await LIVE.sb.rpc("mark_update_read", { p_update: u.id }); if (error) { toast(liveErr(error)); break; } }
@@ -5824,7 +5826,7 @@ Object.assign(ACTS, {
     if (!changed.length) { LIVE.dspEdit = null; return; }
     const { error } = await LIVE.sb.from("jobs").update({ dispatch: { ...(r.dispatch || {}), ...v }, notes: v.notes || null }).eq("id", id);
     if (error) { toast(liveErr(error)); return false; }
-    if (liveAsgs(r).length) await LIVE.sb.from("job_updates").insert({ job_id: id, text: `Dispatch info was updated: ${changed.join(", ")}. Check the Dispatch info on your job.`, created_by: LIVE.me.id, kind: "note" });
+    if (liveAsgs(r).length) { await LIVE.sb.from("job_updates").insert({ job_id: id, text: `Dispatch info was updated: ${changed.join(", ")}. Check the Dispatch info on your job.`, created_by: LIVE.me.id, kind: "note" }); liveNotify("note", id); }
     LIVE.dspEdit = null; await liveData(); toast(liveAsgs(r).length ? "Saved. Drivers on this job see it highlighted." : "Saved."); render(); return false; },
   // Change the trip
   "lt-open": id => { const r = (LIVE.jobs || []).find(x => x.id === id), x = ljDest(r), h = Math.min(19, Math.max(5, new Date().getHours() + 1));
@@ -5856,7 +5858,7 @@ Object.assign(ACTS, {
     if (note && (noteChanged || siteChanged)) text += ` Site notes: ${note}`;
     const { error } = await LIVE.sb.from("jobs").update({ plant_id: nw ? nw.id : r.plant_id, steps, site_note: note || null }).eq("id", id);
     if (error) { toast(liveErr(error)); return false; }
-    await LIVE.sb.from("job_updates").insert({ job_id: id, text, created_by: LIVE.me.id, kind: "trip" });
+    await LIVE.sb.from("job_updates").insert({ job_id: id, text, created_by: LIVE.me.id, kind: "trip" }); liveNotify("trip", id);
     LIVE.lt = null; await liveData(); toast(liveAsgs(r).length ? "Sent. Drivers see Trip changed on their job." : "Saved."); render(); window.scrollTo(0, 0); return false; },
   // Team
   "tm-ed": uid => { LIVE.tedit = uid; LIVE.tkedit = null; LIVE.confirm = null; },
@@ -5929,18 +5931,70 @@ function reqOnSite(d) {
     <div class="grid2">${RQ_DSP.map(([k, l, ph]) => `<label class="field">${l}<input id="rq-dsp-${k}" value="${esc(d.dsp[k] || "")}" placeholder="${esc(ph)}" ${k === "phone" ? 'inputmode="tel"' : ""}></label>`).join("")}</div>
     <span class="muted" style="font-size:12.5px">Drivers see this on their job, with Call and Text for the contact. Add the order number, mix and safety gear on the job page later.</span></div>`;
 }
+/* ---------- Live: phone alerts ---------- */
+// Tell the alert server what happened. It checks who's asking and sends to the right people. Never blocks the app.
+function liveNotify(event, jobId) {
+  if (!LIVE.sb || !LIVE.sb.functions) return;
+  LIVE.sb.functions.invoke("notify", { body: { event, job_id: jobId } }).catch(() => {});
+}
+const b64key = k => { const p = "=".repeat((4 - k.length % 4) % 4), r = atob((k + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
+// on · off · denied · install (iPhone, not added to the Home Screen) · none (this browser can't)
+async function livePushState() {
+  let st = "none";
+  if (isIOS() && !standalone()) st = "install";
+  else if ("serviceWorker" in navigator && "PushManager" in window && "Notification" in window) {
+    if (Notification.permission === "denied") st = "denied";
+    else { try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription(); st = sub && Notification.permission === "granted" ? "on" : "off"; } catch (e) { st = "off"; } }
+  }
+  if (st !== LIVE.push) { LIVE.push = st; render(); }
+}
+function liveAlertsCard(full) {
+  const st = LIVE.push, me = LIVE.me, drv = me && me.trucks && me.trucks.length, what = drv && me.role !== "contractor" ? "new jobs, dispatch notes and trip changes" : "trucks taking or giving back spots, and days ready to approve";
+  if (!st || st === "none") return full ? '<div class="note">This browser can\'t get alerts. On a phone, open Trucks2U in Safari (iPhone) or Chrome (Android).</div>' : "";
+  if (st === "on") return full ? `<div class="card"><div class="row"><h2>Phone alerts</h2><span class="pill good">On</span></div><span class="muted" style="font-size:13.5px">This phone gets ${what}.</span>
+      <div class="grid2"><button class="btn small ghost" type="button" data-act="push-test">Send me a test</button><button class="btn small ghost" type="button" data-act="push-off">Turn off</button></div></div>` : "";
+  if (st === "install") return `<div class="card" style="border:2px solid var(--warn)"><strong>Get alerts on this iPhone</strong><span style="font-size:14px">iPhones only send alerts to apps on the Home Screen. Tap <strong>Share</strong> <span aria-hidden="true">⬆︎</span> at the bottom of Safari, then <strong>Add to Home Screen</strong>. Open Trucks2U from there and turn alerts on.</span></div>`;
+  if (st === "denied") return `<div class="card" style="border:2px solid var(--warn)"><strong>Alerts are blocked</strong><span style="font-size:14px">Turn them on for Trucks2U in your phone's Settings, under Notifications, then come back here.</span></div>`;
+  return `<div class="card" style="border:2px solid var(--warn)"><strong>Turn on phone alerts</strong><span style="font-size:14px">Get ${what}, even when the app is closed.</span>
+    <button class="btn" type="button" data-act="push-on" ${LIVE.busy ? "disabled" : ""}>${LIVE.busy ? "Turning on…" : "Turn on alerts"}</button></div>`;
+}
+Object.assign(ACTS, {
+  "push-on": async () => {
+    LIVE.busy = true; render();
+    try {
+      const perm = await Notification.requestPermission();
+      if (perm !== "granted") { LIVE.busy = false; await livePushState(); toast("Alerts weren't allowed."); render(); return false; }
+      const reg = await navigator.serviceWorker.ready;
+      const sub = (await reg.pushManager.getSubscription()) || await reg.pushManager.subscribe({ userVisibleOnly: true, applicationServerKey: b64key(PUSH.key) });
+      const j = sub.toJSON();
+      const { error } = await LIVE.sb.from("push_subscriptions").upsert({ endpoint: j.endpoint, user_id: LIVE.me.id, keys: j.keys }, { onConflict: "endpoint" });
+      if (error) throw error;
+      LIVE.push = "on"; toast("Alerts are on for this phone.");
+      liveNotify("test");
+    } catch (e) { toast("Couldn't turn on alerts: " + (e.message || e)); }
+    LIVE.busy = false; await livePushState(); render(); return false; },
+  "push-off": async () => {
+    try { const reg = await navigator.serviceWorker.ready, sub = await reg.pushManager.getSubscription();
+      if (sub) { await LIVE.sb.from("push_subscriptions").delete().eq("endpoint", sub.endpoint); await sub.unsubscribe(); } } catch (e) {}
+    LIVE.push = "off"; toast("Alerts are off for this phone."); render(); return false; },
+  "push-test": () => { liveNotify("test"); toast("Sent. It should show up in a few seconds, even with the phone locked."); return false; }
+});
+// The app opened from an alert while it was already open: go to that job
+addEventListener("hashchange", () => { if (!LIVE.on) return; const id = new URLSearchParams(location.hash.slice(1)).get("job"); if (id && LIVE.st === "home") { LIVE.view = "job:" + id; history.replaceState(null, "", location.pathname); render(); window.scrollTo(0, 0); } });
 const liveErr = e => { const m = (e && e.message) || String(e); return /no longer taking|No spots|already has a job|already started|own trucks|Not your|clocked in|clock in on the day|was cancelled|foreman|approved|truck\(s\)|break is longer|Clock out has to|Say why|locked|No trucks worked|invite|another company|not in your company|remove/.test(m) ? m.replace(/^.*?: /, "") + "." : "Couldn't save: " + m; };
 Object.assign(ACTS, {
   "ld-accept": async (jid, tid) => { if (LIVE.busy) return false; LIVE.busy = true;
     const { error } = await LIVE.sb.rpc("accept_job", { p_job: jid, p_truck: tid }); LIVE.busy = false;
+    if (!error) liveNotify("accepted", jid);
     await liveData(); if (error) toast(liveErr(error)); else { const r = (LIVE.jobs || []).find(x => x.id === jid); toast(`You're on it. Be at ${startPlace(r, myAsg(r)).what} ${dayName(dayOff(r.day)).toLowerCase()} at ${to12(r.start_time)}.`); LIVE.view = "job:" + jid; }
     render(); window.scrollTo(0, 0); return false; },
   "ld-confirm": async aid => { const { error } = await LIVE.sb.from("assignments").update({ confirmed: true }).eq("id", aid);
     if (error) { toast(liveErr(error)); return false; } await liveData(); toast("Thanks. The foreman sees you're coming."); render(); return false; },
   "ld-leave": async aid => {
     if (LIVE.confirm !== aid) { LIVE.confirm = aid; render(); return false; }
-    LIVE.confirm = null; const { error } = await LIVE.sb.rpc("leave_job", { p_asg: aid });
-    if (error) { toast(liveErr(error)); return false; } await liveData(); toast("Spot given back. It's open for other drivers again."); render(); return false; },
+    LIVE.confirm = null; const r0 = (LIVE.jobs || []).find(x => liveAsgs(x).some(a => a.id === aid)), mineA = r0 && liveAsgs(r0).find(a => a.id === aid && a.driver_id === LIVE.me.id);
+    const { error } = await LIVE.sb.rpc("leave_job", { p_asg: aid });
+    if (error) { toast(liveErr(error)); return false; } if (mineA) liveNotify("left", r0.id); await liveData(); toast("Spot given back. It's open for other drivers again."); render(); return false; },
   "asg-start": async (aid, where) => { const { error } = await LIVE.sb.from("assignments").update({ start_at: where }).eq("id", aid);
     if (error) { toast(liveErr(error)); return false; } await liveData(); render(); return false; }
 });
@@ -5950,6 +6004,7 @@ const liveAccount = () => { const me = LIVE.me;
       ${me.trucks.length ? `<div class="row"><span>Truck</span><span style="text-align:right">${me.trucks.map(t => `${esc(t.unit)} · ${esc((TYPES[t.type] || {}).name || t.type)}`).join("<br>")}</span></div>` : ""}
       <div class="row"><span>Sign-in name</span><span style="text-align:right">${esc(me.email)}</span></div></div>
     <div class="grid2" style="margin-top:10px"><button class="btn small ghost" type="button" data-act="live-pw">Change password</button><button class="btn small ghost" type="button" data-act="live-signout">Sign out</button></div>
+    ${liveAlertsCard(true)}
     <a class="linkbtn" href="../demo/" style="font-size:13.5px;justify-self:start">Open the demo ›</a></details>`; };
 // Places and jobs from the database, poured into the lists the request screens already use
 async function liveData() {
@@ -6000,6 +6055,7 @@ async function liveSendRequest() {
     if (error) throw error;
     const { error: e2 } = await sb.from("job_needs").insert(ON().filter(t => d.counts[t]).map(t => ({ job_id: j.id, truck_type: t, count: d.counts[t] })));
     if (e2) throw e2;
+    liveNotify("new", j.id);
     ui.req = null; LIVE.view = "job:" + j.id; LIVE.jobFrom = d.lproj && d.lproj !== "new" && d.lproj !== "none" ? d.lproj : null; await liveData();
     toast(`${j.ref} saved. Everyone at ${me.company} can see it.`);
   } catch (e) { toast("Couldn't save the request: " + (e.message || e)); }
@@ -6046,6 +6102,8 @@ async function liveSession(session) {
   if (session.user.id === LIVE.uid && LIVE.me) return;   // a token refresh: nothing to reload
   LIVE.st = "loading"; render();
   await liveLoad(session.user); LIVE.fromLink = false;
+  if (LIVE.openJob && LIVE.st === "home") { LIVE.view = "job:" + LIVE.openJob; LIVE.openJob = null; }
+  livePushState();
   if (LIVE.join && (LIVE.st === "noprofile" || (LIVE.me && !LIVE.me.companyId))) { if (LIVE.madeName !== undefined || LIVE.inv) { LIVE.st = "join"; await liveInviteInfo(); if (LIVE.inv && LIVE.inv.ok && LIVE.madeName !== undefined) { await ACTS["jn-go"](); return; } } else { LIVE.st = "join"; liveInviteInfo(); } }
   render();
 }
@@ -6057,6 +6115,7 @@ function liveStart() {
   // A sign-in link that has expired or was already used comes back with an error instead of a session
   if (h.get("error_description")) { LIVE.msg = /expired|invalid/i.test(h.get("error_description") + h.get("error_code")) ? "That sign-in link has expired or was already used. Ask Al for a new one." : h.get("error_description"); history.replaceState(null, "", location.pathname); }
   LIVE.fromLink = h.has("access_token");
+  if (h.get("job")) { LIVE.openJob = h.get("job"); history.replaceState(null, "", location.pathname); }
   if (h.get("join")) { LIVE.join = h.get("join").toUpperCase(); history.replaceState(null, "", location.pathname); }
   if (!window.supabase) { LIVE.st = "error"; LIVE.msg = "Couldn't load sign-in. Check your signal and try again."; render(); return; }
   LIVE.sb = window.supabase.createClient(LIVE.url, LIVE.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" } });

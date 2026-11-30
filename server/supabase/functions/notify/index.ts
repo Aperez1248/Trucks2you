@@ -1,0 +1,122 @@
+// Trucks2U alerts: a Supabase Edge Function that sends phone notifications to the right people.
+// The app says what happened ({ event, job_id }); this function checks who is asking, works out
+// who should hear about it from the database, and sends it to their phones. Nobody can pick the
+// recipients or write the message from the app.
+//
+//   new       a foreman requested trucks      → drivers in the company with a truck of a needed type, free that day
+//   note      a dispatch note was sent        → drivers on the job
+//   trip      the trip was changed            → drivers on the job
+//   accepted  a driver took a spot            → the company's foremen
+//   left      a driver can't make it          → the company's foremen
+//   ready     every truck has clocked out     → the company's foremen
+//   test      "Send me a test"                → the person asking
+//
+// Deploy in Supabase: Edge Functions → Deploy a new function → name it "notify", paste this file.
+// Keep "Verify JWT" ON. It uses the VAPID_* secrets already saved for the old push function.
+import webpush from "npm:web-push@3.6.7";
+import { createClient } from "npm:@supabase/supabase-js@2.45.4";
+
+const ALLOWED = ["https://aperez1248.github.io", "http://localhost:8080"];
+webpush.setVapidDetails(Deno.env.get("VAPID_SUBJECT")!, Deno.env.get("VAPID_PUBLIC_KEY")!, Deno.env.get("VAPID_PRIVATE_KEY")!);
+const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SERVICE_ROLE_KEY")!, { auth: { persistSession: false } });
+
+const cors = (origin: string | null) => ({
+  "Access-Control-Allow-Origin": origin && ALLOWED.includes(origin) ? origin : ALLOWED[0],
+  "Access-Control-Allow-Methods": "POST, OPTIONS",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Vary": "Origin",
+});
+const json = (body: unknown, status: number, h: Record<string, string>) => new Response(JSON.stringify(body), { status, headers: { ...h, "content-type": "application/json" } });
+const clip = (v: unknown, n: number) => { const t = String(v ?? ""); return t.length > n ? t.slice(0, n - 1) + "…" : t; };
+
+// "Tomorrow 6:00 AM", in California time
+function when(day: string, start: string) {
+  const today = new Intl.DateTimeFormat("en-CA", { timeZone: "America/Los_Angeles" }).format(new Date());
+  const [y, m, d] = day.split("-").map(Number), [ty, tm, td] = today.split("-").map(Number);
+  const diff = Math.round((Date.UTC(y, m - 1, d) - Date.UTC(ty, tm - 1, td)) / 86400000);
+  const label = diff === 0 ? "Today" : diff === 1 ? "Tomorrow" : new Date(Date.UTC(y, m - 1, d)).toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric", timeZone: "UTC" });
+  const [h, mi] = String(start || "06:00").split(":").map(Number);
+  return `${label} ${h % 12 || 12}:${String(mi).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`;
+}
+const KIND = ["Off haul", "Deliver asphalt", "Grindings out, asphalt in", "Deliver"];
+const TYPE = { w10: "dump truck", sd: "super dump" } as Record<string, string>;
+
+Deno.serve(async req => {
+  const origin = req.headers.get("origin"), h = cors(origin);
+  if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
+  if (req.method !== "POST") return json({ error: "Not allowed" }, 405, h);
+
+  // Who is asking (the signed-in person's token)
+  const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");
+  const { data: auth } = await db.auth.getUser(token);
+  const uid = auth?.user?.id;
+  if (!uid) return json({ error: "Sign in first" }, 401, h);
+  const { data: me } = await db.from("profiles").select("user_id, full_name, role, company_id, status").eq("user_id", uid).maybeSingle();
+  if (!me || me.status !== "approved") return json({ error: "Not approved" }, 403, h);
+
+  let body: { event?: string; job_id?: string };
+  try { body = await req.json(); } catch { return json({ error: "Bad request" }, 400, h); }
+  const ev = String(body.event || "");
+  let to: string[] = [], msg: { title: string; body: string; url: string; tag: string };
+
+  if (ev === "test") {
+    to = [uid];
+    msg = { title: "Trucks2U alerts are on", body: "You'll hear about new jobs, dispatch notes and trip changes here.", url: "./", tag: "test" };
+  } else {
+    const { data: job } = await db.from("jobs")
+      .select("id, ref, company_id, site_name, day, start_time, kind, kind_text, material, status, job_needs(truck_type, count), assignments(driver_id, status, truck_type, trucks(unit))")
+      .eq("id", String(body.job_id || "")).maybeSingle();
+    if (!job) return json({ error: "No such job" }, 404, h);
+    const sameCo = me.company_id === job.company_id;
+    const foreman = sameCo && me.role === "contractor";
+    const wasOn = (job.assignments || []).some((a: { driver_id: string }) => a.driver_id === uid);
+    const onNow = (job.assignments || []).filter((a: { status: string }) => a.status !== "cancelled");
+    const w = when(job.day, job.start_time), url = `./#job=${job.id}`, kind = job.kind_text || KIND[job.kind] || "Hauling";
+    const what = job.material && (job.kind === 0 || job.kind === 3) ? `${kind} ${String(job.material).toLowerCase()}` : kind;
+    const foremen = async () => ((await db.from("profiles").select("user_id").eq("company_id", job.company_id).eq("role", "contractor").eq("status", "approved")).data || []).map(p => p.user_id);
+    const lastUpdate = async (kind: string) => (await db.from("job_updates").select("text, created_by, created_at").eq("job_id", job.id).eq("kind", kind).order("created_at", { ascending: false }).limit(1).maybeSingle()).data;
+
+    if (ev === "new") {
+      if (!foreman) return json({ error: "Only the foreman" }, 403, h);
+      const needed = (job.job_needs || []).map((n: { truck_type: string }) => n.truck_type);
+      const { data: trucks } = await db.from("trucks").select("driver_id, type").eq("company_id", job.company_id).eq("active", true).not("driver_id", "is", null);
+      const { data: busy } = await db.from("assignments").select("driver_id, jobs!inner(day, status)").eq("jobs.day", job.day).neq("status", "cancelled");
+      const busyIds = new Set((busy || []).filter((b: { jobs: { status: string } }) => b.jobs.status !== "cancelled").map((b: { driver_id: string }) => b.driver_id));
+      const { data: ok } = await db.from("profiles").select("user_id").eq("company_id", job.company_id).eq("status", "approved");
+      const okIds = new Set((ok || []).map(p => p.user_id));
+      to = [...new Set((trucks || []).filter(t => needed.includes(t.type) && okIds.has(t.driver_id) && !busyIds.has(t.driver_id)).map(t => t.driver_id))];
+      const n = (job.job_needs || []).reduce((s: number, x: { count: number }) => s + x.count, 0);
+      const types = (job.job_needs || []).map((x: { truck_type: string; count: number }) => `${x.count} ${TYPE[x.truck_type] || x.truck_type}${x.count === 1 ? "" : "s"}`).join(", ");
+      msg = { title: `New job: ${w}`, body: `${job.site_name} · ${what} · ${types || n + " trucks"}. Open Trucks2U to accept.`, url, tag: `job-${job.id}` };
+    } else if (ev === "note" || ev === "trip") {
+      if (!foreman) return json({ error: "Only the foreman" }, 403, h);
+      const u = await lastUpdate(ev);
+      if (!u || u.created_by !== uid || Date.now() - new Date(u.created_at).getTime() > 10 * 60000) return json({ error: "Nothing new to send" }, 400, h);
+      to = onNow.map((a: { driver_id: string }) => a.driver_id).filter(Boolean);
+      msg = ev === "trip"
+        ? { title: `Trip changed · ${job.site_name}`, body: clip(String(u.text).replace(/^Trip changed:\s*/, ""), 220), url, tag: `trip-${job.id}` }
+        : { title: `Dispatch · ${job.site_name}`, body: clip(u.text, 220), url, tag: `note-${job.id}` };
+    } else if (ev === "accepted" || ev === "left" || ev === "ready") {
+      if (!(sameCo || wasOn)) return json({ error: "Not your job" }, 403, h);
+      to = await foremen();
+      const mine = (job.assignments || []).find((a: { driver_id: string }) => a.driver_id === uid);
+      const unit = mine?.trucks?.unit ? ` (${mine.trucks.unit})` : "";
+      if (ev === "accepted") msg = { title: `${me.full_name}${unit} took a spot`, body: `${job.site_name} · ${w}. ${onNow.length} of ${(job.job_needs || []).reduce((s: number, x: { count: number }) => s + x.count, 0)} trucks booked.`, url, tag: `fill-${job.id}` };
+      else if (ev === "left") msg = { title: `${me.full_name}${unit} can't make it`, body: `${job.site_name} · ${w}. The spot is open again.`, url, tag: `fill-${job.id}` };
+      else {
+        if (onNow.some((a: { status: string }) => a.status !== "done")) return json({ sent: 0, people: 0 }, 200, h);   // not every truck is out yet
+        msg = { title: `Ready to approve · ${job.site_name}`, body: `Every truck clocked out. Check hours and tickets, then approve.`, url, tag: `ready-${job.id}` };
+      }
+    } else return json({ error: "Unknown event" }, 400, h);
+  }
+
+  to = to.filter(id => id && (ev === "test" || id !== uid));
+  if (!to.length) return json({ sent: 0, people: 0 }, 200, h);
+  const { data: subs } = await db.from("push_subscriptions").select("endpoint, keys").in("user_id", to);
+  let sent = 0;
+  await Promise.all((subs || []).map(async s => {
+    try { await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys } as webpush.PushSubscription, JSON.stringify(msg), { TTL: 6 * 3600 }); sent++; }
+    catch (e) { const c = (e as { statusCode?: number }).statusCode; if (c === 404 || c === 410) await db.from("push_subscriptions").delete().eq("endpoint", s.endpoint); }
+  }));
+  return json({ sent, people: to.length }, 200, h);
+});
