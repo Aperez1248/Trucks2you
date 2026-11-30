@@ -173,6 +173,8 @@ check(await fails(() => as('driver2', `insert into storage.objects (bucket_id, n
 check(await fails(() => as('driver', `insert into storage.objects (bucket_id, name) values ('tickets', 'not-a-job/x.jpg')`)), 'photos only go in a real job folder');
 await db.exec(`update public.assignments set check_in = now() - interval '8 hours 10 minutes' where id = '${ta}'`);
 await as('driver', `insert into public.events (assignment_id, kind, note) values ('${ta}', 'status:0', 'Loaded')`);
+await as('driver', `insert into public.events (assignment_id, kind, lat, lng, source) values ('${ta}', 'gps', 37.8, -122.2, 'gps')`);
+check(await count('contractor', 'events', `kind = 'gps'`) === 1, 'the foreman sees where the truck was last seen');
 check(await fails(() => as('driver', `insert into public.events (assignment_id, kind) values ('${ta}', 'anything')`)), 'only the event kinds the app uses');
 await db.exec(`insert into public.events (assignment_id, kind, at) values ('${ta}', 'break_start', now() - interval '3 hours'), ('${ta}', 'break_end', now() - interval '2 hours 30 minutes'), ('${ta}', 'break_start', now() - interval '15 minutes')`);
 const hrs = (await as('driver', `select public.clock_out('${ta}') as h`)).rows[0].h;
@@ -180,6 +182,8 @@ check(Number(hrs) === 7.5, 'clocking out takes breaks off (30 min, plus one stil
 check((await db.query(`select count(*)::int c from public.events where assignment_id = $1 and kind = 'break_end'`, [ta])).rows[0].c === 2, 'an open break ends at clock-out');
 check(await fails(() => as('driver', `select public.clock_out('${ta}')`)), "can't clock out twice");
 check(await fails(() => as('driver', `select public.clock_in('${pa}')`)), "can't clock in before the job's day");
+
+check(await fails(() => as('driver2', `insert into public.events (assignment_id, kind, lat, lng, source) values ('${ta}', 'gps', 37.8, -122.2, 'gps')`)), "nobody sends locations for someone else's truck");
 
 // ── Approve the day ────────────────────────────────────────────────
 check((await db.query(`select break_min from public.assignments where id = $1`, [ta])).rows[0].break_min === 45, 'clock-out keeps the break minutes');
