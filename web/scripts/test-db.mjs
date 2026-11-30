@@ -137,8 +137,26 @@ check((await db.query(`select read_by from public.job_updates where id = $1`, [u
 check(await fails(() => as('driver2', `select public.mark_update_read(${upd})`)), "a driver who isn't on the job can't");
 check(await fails(() => as('driver', `update public.job_updates set text = 'x' where id = ${upd}`)) || (await db.query(`select text from public.job_updates where id = $1`, [upd])).rows[0].text !== 'x', "drivers can't change what dispatch wrote");
 
+// ── Drivers accept, leave, plant starts ────────────────────────────
+const C1T = '00000000-0000-0000-0000-0000000000a4';
+await db.exec(`insert into public.trucks (id, company_id, unit, type, driver_id) values ('${C1T}', '${C1}', 'DT01', 'w10', '${u.contractor}')`);
+const pj = (await as('contractor', `insert into public.jobs (company_id, name, site_name, site_lat, site_lng, day, kind, plant_start) values ('${C1}', 'Paving', 'x', 0, 0, public.t2u_today() + 3, 2, 1) returning id`)).rows[0];
+await as('contractor', `insert into public.job_needs (job_id, truck_type, count) values ('${pj.id}', 'w10', 1), ('${pj.id}', 'sd', 1)`);
+const pa = (await as('contractor', `select public.accept_job('${pj.id}', '${C1T}') as id`)).rows[0].id;
+check(!!pa, "a foreman who also drives accepts with their company's truck");
+check((await db.query(`select start_at from public.assignments where id = $1`, [pa])).rows[0].start_at === 'plant', 'the first truck in fills the plant start');
+const pb = (await as('driver', `select public.accept_job('${pj.id}', '${T2}') as id`)).rows[0].id;
+check((await db.query(`select start_at from public.assignments where id = $1`, [pb])).rows[0].start_at === 'site', 'the next one starts at the job site');
+check((await db.query(`select status from public.jobs where id = $1`, [pj.id])).rows[0].status === 'booked', 'both spots filled: booked');
+check(await fails(() => as('driver2', `select public.leave_job('${pb}')`)), "nobody else can give your spot away");
+await as('driver', `update public.assignments set confirmed = true where id = '${pb}'`);
+check((await db.query(`select confirmed from public.assignments where id = $1`, [pb])).rows[0].confirmed === true, 'a driver confirms the night before');
+await as('driver', `select public.leave_job('${pb}')`);
+check((await db.query(`select status from public.jobs where id = $1`, [pj.id])).rows[0].status === 'searching', "a driver who can't make it gives the spot back and the job opens again");
+check(await count('driver', 'jobs', `id = '${pj.id}'`) === 1, 'the open job shows for drivers again');
+
 // ── Admins ─────────────────────────────────────────────────────────
-check(await count('admin', 'jobs') === 3 && await count('admin', 'profiles') === 7, 'admins see everyone and every job');
+check(await count('admin', 'jobs') === 4 && await count('admin', 'profiles') === 7, 'admins see everyone and every job');
 await as('admin', `update public.profiles set status = 'approved' where user_id = '${u.newbie}'`);
 check((await db.query(`select status from public.profiles where user_id = $1`, [u.newbie])).rows[0].status === 'approved', 'admins approve people');
 
