@@ -4809,7 +4809,7 @@ applyLayout();
    Everyone signs in. Data comes from the Trucks2U database (Supabase); its access rules decide who sees what.
    The publishable key below is meant for browsers: it can only do what a signed-in person is allowed to do.
    The clickable demo with sample data lives at ../demo/ */
-const LIVE = { on: true, st: "loading", msg: "", busy: false, sb: null, uid: null, me: null, fromLink: false, jobs: null, view: null, confirm: null,
+const LIVE = { on: true, st: "loading", msg: "", busy: false, sb: null, uid: null, me: null, fromLink: false, jobs: null, view: null, confirm: null, photos: {},
   url: "https://dtjwyycplzlbhxqrefru.supabase.co", key: "sb_publishable_65-n09Cg3m_tf54h_E0D8g_aGTg68Lj" };
 const ROLE_NAME = { contractor: "Foreman", driver: "Driver", owner: "Fleet owner", broker: "Fleet owner", admin: "Admin" };
 const liveCard = (body) => `<div class="stack" style="gap:16px;max-width:440px;margin:0 auto;width:100%">${body}</div>`;
@@ -4891,6 +4891,7 @@ function liveJobsHome() {
     ${liveMsg()}
     <button class="btn" type="button" data-act="live-req">Request trucks</button>
     ${me.trucks.length ? liveDriverLists(true) : ""}
+    ${liveOnClock()}
     ${up.length ? `<p class="eyebrow">Coming up</p>${up.map(ljCard).join("")}` : `<div class="note">No jobs coming up. Tap <strong>Request trucks</strong> to add one.</div>`}
     ${past.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">Past and cancelled (${past.length})</summary><div class="stack" style="gap:10px;margin-top:10px">${past.map(ljCard).join("")}</div></details>` : ""}
     <button class="linkbtn" type="button" data-act="lj-refresh" style="font-size:14px;justify-self:start">Refresh</button>
@@ -4910,6 +4911,7 @@ function liveJobPage(r) {
       ${ljTrucks(r)}
       ${open && ljBooked(r) < ljNeed(r) ? `<p class="muted" style="font-size:13px">Open spots show on your drivers' phones under <strong>Open jobs</strong>. The first ones to accept get them.</p>` : ""}</div>
     ${liveMyTruckCard(r)}
+    ${ljTickets(r)}
     <div class="card"><h2>${esc(ljKind(r))}</h2>
       ${x ? `<div class="sum"><div class="row"><span>${r.kind === 3 ? "Load at" : r.kind === 0 ? "Dump at" : "Plant"}</span><span style="text-align:right">${esc(x.name)}<br><span class="muted" style="font-size:13px">${esc(x.addr)}</span></span></div></div>` : ""}
       ${r.kind < BUILTIN_KINDS ? tripOl(steps) : ""}
@@ -4932,7 +4934,7 @@ const startPlace = (r, a) => { const x = ljDest(r);
 const navLink = (pl, label = "Navigate") => `<a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${pl.lat},${pl.lng}" target="_blank" rel="noopener">${label} ›</a>`;
 function ldCard(r) {
   const a = myAsg(r), x = ljDest(r), n = dayOff(r.day), sp = startPlace(r, a), t = canTake(r);
-  const pill = r.status === "cancelled" ? '<span class="pill">Cancelled</span>' : a ? (a.confirmed ? '<span class="pill good">Confirmed</span>' : '<span class="pill info">Booked</span>') : '<span class="pill warn">Open</span>';
+  const pill = r.status === "cancelled" ? '<span class="pill">Cancelled</span>' : a ? (a.status === "onsite" ? '<span class="pill live"><i></i>On the clock</span>' : a.status === "done" ? '<span class="pill good">Done</span>' : a.confirmed ? '<span class="pill good">Confirmed</span>' : '<span class="pill info">Booked</span>') : '<span class="pill warn">Open</span>';
   return `<div class="card"><button type="button" class="tap" data-act="lj-open:${r.id}" style="all:unset;cursor:pointer;display:grid;gap:4px">
       <div class="row"><span class="eyebrow">${esc(dayName(n))} · ${esc(to12(r.start_time))}</span>${pill}</div>
       <strong style="font-size:16px">${a ? `Be at ${esc(sp.what)} at ${esc(to12(r.start_time))}` : esc(r.site_name)}</strong>
@@ -4983,6 +4985,7 @@ function liveDriverJob(r) {
   return `<button class="back" type="button" data-act="lj-back">‹ ${LIVE.me.role === "contractor" ? "Jobs" : "Your jobs"}</button>
     ${liveMsg()}
     ${head}
+    ${ldWorkCard(r, a)}
     ${ldAsk(r)}
     <div class="card"><h2>${esc(ljKind(r))}</h2><div class="sum">
       ${a ? `<div class="row"><span>Job site</span><span style="text-align:right">${esc(r.site_name)}</span></div>` : ""}
@@ -5001,7 +5004,8 @@ function ljTrucks(r) {
   return `<div class="list" style="gap:12px;border-top:1px solid var(--line);padding-top:10px">${as.map(a => {
     const nm = (a.profiles && a.profiles.full_name) || "Driver", ph = a.profiles && a.profiles.phone, unit = (a.trucks && a.trucks.unit) || "";
     return `<div class="stack" style="gap:6px"><div class="row"><div><strong>${esc(unit)} · ${esc(nm)}</strong><div class="muted" style="font-size:13px">${esc((TYPES[a.truck_type] || {}).name || a.truck_type)}${r.plant_start || a.start_at === "plant" ? ` · starts at ${a.start_at === "plant" ? "the plant" : "the job site"}` : ""}</div></div>
-        ${a.confirmed ? '<span class="pill good">Confirmed</span>' : '<span class="pill info">Booked</span>'}</div>
+        ${asgPillLive(a)}</div>
+      ${a.check_in ? `<div class="muted num" style="font-size:13px">${asgTimes(a)}</div>` : ""}
       ${ph ? talk(ph, `Hi ${firstName(nm)}, this is ${firstName(LIVE.me.name)} about ${r.site_name} (${dayName(dayOff(r.day))}): `, nm) : ""}
       <div class="row" style="justify-content:flex-start;gap:14px">${r.plant_start || a.start_at === "plant" ? `<button class="linkbtn" type="button" data-act="asg-start:${a.id}:${a.start_at === "plant" ? "site" : "plant"}" style="font-size:13.5px">Start at ${a.start_at === "plant" ? "the job site" : "the plant"} instead</button>` : ""}
         ${a.status === "assigned" && dayOff(r.day) >= 0 ? `<button class="linkbtn" type="button" data-act="ld-leave:${a.id}" style="font-size:13.5px;color:var(--bad)">${LIVE.confirm === a.id ? "Tap again to take it off" : "Take off this job"}</button>` : ""}</div></div>`; }).join("")}</div>`;
@@ -5011,9 +5015,94 @@ function liveMyTruckCard(r) {
   if (!LIVE.me.trucks.length) return "";
   const a = myAsg(r), t = canTake(r);
   if (t) return `<button class="btn" type="button" data-act="ld-accept:${r.id}:${t.id}">Accept with ${esc(t.unit)} (you drive)</button>`;
-  return a ? `<div class="note">You're on this job with ${esc((a.trucks && a.trucks.unit) || "your truck")}.</div>` : "";
+  return a ? ldWorkCard(r, a) || `<div class="note">You're on this job with ${esc((a.trucks && a.trucks.unit) || "your truck")}.</div>` : "";
 }
-const liveErr = e => { const m = (e && e.message) || String(e); return /no longer taking|No spots|already has a job|already started|own trucks|Not your/.test(m) ? m.replace(/^.*?: /, "") + "." : "Couldn't save: " + m; };
+/* ---------- Live: the work day. Clock in, a ticket for every load, clock out. ---------- */
+const tOf = iso => iso ? new Date(iso).toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" }) : "";
+const sinceTxt = iso => { const m = Math.max(0, Math.round((Date.now() - new Date(iso)) / 60000)); return m < 60 ? `${m} min` : `${Math.floor(m / 60)} hr ${m % 60} min`; };
+const tkTons = a => (a.tickets || []).reduce((s, t) => s + (+t.tons || 0), 0);
+const asgPillLive = a => a.status === "onsite" ? '<span class="pill live"><i></i>On the clock</span>' : a.status === "done" ? '<span class="pill good">Clocked out</span>' : a.confirmed ? '<span class="pill good">Confirmed</span>' : '<span class="pill info">Booked</span>';
+const asgTimes = a => { const n = (a.tickets || []).length;
+  return `In ${tOf(a.check_in)}${a.check_out ? ` · out ${tOf(a.check_out)} · ${a.hours} hrs` : ` · ${sinceTxt(a.check_in)} so far`} · ${n} load${n === 1 ? "" : "s"}${n ? ` · ${tkTons(a).toFixed(1)} t` : ""}`; };
+const tkThumb = t => t.photo_path && LIVE.photos[t.photo_path] ? `<a href="${esc(LIVE.photos[t.photo_path])}" target="_blank" rel="noopener"><img class="thumb" src="${esc(LIVE.photos[t.photo_path])}" alt="Ticket ${esc(t.no)}"></a>` : '<span class="thumb">no photo</span>';
+function ldWorkCard(r, a) {
+  if (!a || r.status === "cancelled") return "";
+  const n = dayOff(r.day), sp = startPlace(r, a), tk = (a.tickets || []).slice().sort((x, y) => String(x.at).localeCompare(String(y.at)));
+  if (a.status === "assigned") return n !== 0 ? "" : `<div class="card"><h2>Clock in</h2>
+      <span class="muted" style="font-size:13px">Tap when you get to ${esc(sp.what)}. If your phone asks to share your location, allow it: it's saved with your clock-in so the foreman knows you were there.</span>
+      <button class="btn" type="button" data-act="ld-in:${a.id}" ${LIVE.busy ? "disabled" : ""}>${LIVE.busy ? "Clocking in…" : "Clock in"}</button></div>`;
+  const list = tk.length ? `<div class="list">${tk.map((t, i) => `<div class="row"><div class="row" style="justify-content:flex-start">${tkThumb(t)}<div><strong class="num">Load ${i + 1} · #${esc(t.no)}</strong><div class="muted" style="font-size:13px">${tOf(t.at)}${t.site ? " · " + esc(t.site) : ""}</div></div></div>
+      <div class="row" style="gap:10px;flex:none"><span class="num">${t.tons != null ? (+t.tons).toFixed(1) + " t" : ""}</span>${a.status === "onsite" ? `<button class="linkbtn" type="button" data-act="ld-tdel:${t.id}" style="font-size:13px;color:var(--bad)">${LIVE.confirm === t.id ? "Delete?" : "✕"}</button>` : ""}</div></div>`).join("")}</div>` : "";
+  if (a.status === "done") return `<div class="card"><div class="row"><h2>Day done</h2><span class="pill good">Clocked out</span></div>
+      <div class="sum"><div class="row"><span>In</span><span class="num">${tOf(a.check_in)}</span></div><div class="row"><span>Out</span><span class="num">${tOf(a.check_out)}</span></div>
+        <div class="row"><span>Hours</span><span class="num">${a.hours}</span></div><div class="row"><span>Loads</span><span class="num">${tk.length}${tk.length ? ` · ${tkTons(a).toFixed(1)} t` : ""}</span></div></div>${list}</div>`;
+  return `<div class="card" style="border:2px solid var(--good)"><div class="row"><h2>On the clock</h2><span class="pill live"><i></i>Since ${tOf(a.check_in)}</span></div>
+      <span class="muted num" style="font-size:13px">${sinceTxt(a.check_in)} so far · ${tk.length} load${tk.length === 1 ? "" : "s"}${tk.length ? ` · ${tkTons(a).toFixed(1)} t` : ""}</span></div>
+    <div class="card"><h2>Add a load ticket</h2>
+      <div class="grid2"><label class="field">Ticket #<input id="tk-no" inputmode="numeric" autocomplete="off" placeholder="448801"></label><label class="field">Tons<input id="tk-tons" type="number" step="0.01" inputmode="decimal" placeholder="18.5"></label></div>
+      <label class="field">Photo of the ticket<input id="tk-photo" type="file" accept="image/*" capture="environment"></label>
+      <button class="btn" type="button" data-act="ld-ticket:${a.id}" ${LIVE.busy ? "disabled" : ""}>${LIVE.busy ? "Saving…" : "Save ticket"}</button>
+      ${list}</div>
+    <button class="btn ghost" type="button" data-act="ld-out:${a.id}">${LIVE.confirm === a.id + ":out" ? "Tap again to clock out" : "Clock out"}</button>`;
+}
+// Every load ticket on the job, for the foreman
+function ljTickets(r) {
+  const tk = liveAsgs(r).flatMap(a => (a.tickets || []).map(t => ({ ...t, unit: (a.trucks && a.trucks.unit) || "" }))).sort((x, y) => String(x.at).localeCompare(String(y.at)));
+  if (!tk.length) return "";
+  const tons = tk.reduce((s, t) => s + (+t.tons || 0), 0);
+  return `<div class="card"><div class="row"><h2>Load tickets</h2><span class="muted num">${tk.length} · ${tons.toFixed(1)} t</span></div>
+    <div class="list">${tk.map(t => `<div class="row"><div class="row" style="justify-content:flex-start">${tkThumb(t)}<div><strong class="num">#${esc(t.no)}</strong><div class="muted" style="font-size:13px">${esc(t.unit)} · ${tOf(t.at)}${t.site ? " · " + esc(t.site) : ""}</div></div></div><span class="num">${t.tons != null ? (+t.tons).toFixed(1) + " t" : ""}</span></div>`).join("")}</div></div>`;
+}
+// Today, on the foreman's jobs list: who's on the clock right now
+function liveOnClock() {
+  const on = (LIVE.jobs || []).filter(r => dayOff(r.day) === 0 && r.status !== "cancelled").flatMap(r => liveAsgs(r).filter(a => a.status === "onsite").map(a => ({ r, a })));
+  if (!on.length) return "";
+  return `<div class="card"><div class="row"><h2>On the clock now</h2><span class="pill live"><i></i>${on.length}</span></div>
+    <div class="list">${on.map(({ r, a }) => `<button type="button" class="rep-row" data-act="lj-open:${r.id}"><div><strong>${esc((a.trucks && a.trucks.unit) || "")} · ${esc((a.profiles && a.profiles.full_name) || "")}</strong>
+      <div class="muted" style="font-size:13px">${esc(r.site_name)} · ${asgTimes(a)}</div></div><span aria-hidden="true">›</span></button>`).join("")}</div></div>`;
+}
+// The phone's location, if the driver allows it (never waits more than a few seconds)
+const geoOnce = () => new Promise(res => { if (!navigator.geolocation) return res(null);
+  const t = setTimeout(() => res(null), 7000);
+  navigator.geolocation.getCurrentPosition(p => { clearTimeout(t); res({ lat: p.coords.latitude, lng: p.coords.longitude }); }, () => { clearTimeout(t); res(null); }, { enableHighAccuracy: true, timeout: 6500, maximumAge: 60000 }); });
+// Ticket photos are shrunk on the phone first (a 12 MP photo becomes about 300 KB), so they upload fast on one bar of signal
+async function shrinkPhoto(file) {
+  try { const img = await createImageBitmap(file), k = Math.min(1, 1600 / Math.max(img.width, img.height)), c = document.createElement("canvas");
+    c.width = Math.round(img.width * k); c.height = Math.round(img.height * k); c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+    return await new Promise(res => c.toBlob(b => res(b || file), "image/jpeg", 0.72)); } catch (e) { return file; }
+}
+Object.assign(ACTS, {
+  "ld-in": async aid => { if (LIVE.busy) return false; LIVE.busy = true; render();
+    const g = await geoOnce(), { error } = await LIVE.sb.rpc("clock_in", { p_asg: aid, p_lat: g ? g.lat : null, p_lng: g ? g.lng : null });
+    LIVE.busy = false; await liveData();
+    toast(error ? liveErr(error) : `Clocked in at ${tOf(new Date().toISOString())}.${g ? "" : " (No location: that's OK, it's marked as tapped.)"}`); render(); return false; },
+  "ld-out": async aid => {
+    if (LIVE.confirm !== aid + ":out") { LIVE.confirm = aid + ":out"; render(); return false; }
+    LIVE.confirm = null; LIVE.busy = true; render();
+    const g = await geoOnce(), { data: h, error } = await LIVE.sb.rpc("clock_out", { p_asg: aid, p_lat: g ? g.lat : null, p_lng: g ? g.lng : null });
+    LIVE.busy = false; await liveData(); toast(error ? liveErr(error) : `Clocked out. ${h} hours today.`); render(); return false; },
+  "ld-ticket": async aid => {
+    const no = ($("#tk-no").value || "").trim(), tonsTxt = ($("#tk-tons").value || "").trim(), file = $("#tk-photo").files[0];
+    if (!no) { toast("Enter the ticket number."); return false; }
+    const tons = tonsTxt ? parseFloat(tonsTxt) : null;
+    if (tonsTxt && (isNaN(tons) || tons <= 0 || tons > 60)) { toast("Check the tons."); return false; }
+    LIVE.busy = true; render(); $("#tk-no").value = no; $("#tk-tons").value = tonsTxt;
+    try {
+      let path = null;
+      if (file) { const blob = await shrinkPhoto(file); path = `${aid}/${Date.now().toString(36)}.jpg`;
+        const up = await LIVE.sb.storage.from("tickets").upload(path, blob, { contentType: "image/jpeg", upsert: false }); if (up.error) throw up.error; }
+      const r = (LIVE.jobs || []).find(x => liveAsgs(x).some(a => a.id === aid)), x = r && ljDest(r);
+      const { error } = await LIVE.sb.from("tickets").insert({ assignment_id: aid, no, tons, photo_path: path, site: x ? x.name : null });
+      if (error) throw error;
+      await liveData(); toast(`Ticket #${no} saved. The foreman can see it now.`);
+    } catch (e) { toast("Couldn't save the ticket: " + (e.message || e) + ". Check your signal and try again."); }
+    LIVE.busy = false; render(); return false; },
+  "ld-tdel": async tid => {
+    if (LIVE.confirm !== tid) { LIVE.confirm = tid; render(); return false; }
+    LIVE.confirm = null; const { error } = await LIVE.sb.from("tickets").delete().eq("id", tid);
+    if (error) { toast(liveErr(error)); return false; } await liveData(); toast("Ticket deleted."); render(); return false; }
+});
+const liveErr = e => { const m = (e && e.message) || String(e); return /no longer taking|No spots|already has a job|already started|own trucks|Not your|clocked in|clock in on the day|was cancelled/.test(m) ? m.replace(/^.*?: /, "") + "." : "Couldn't save: " + m; };
 Object.assign(ACTS, {
   "ld-accept": async (jid, tid) => { if (LIVE.busy) return false; LIVE.busy = true;
     const { error } = await LIVE.sb.rpc("accept_job", { p_job: jid, p_truck: tid }); LIVE.busy = false;
@@ -5040,12 +5129,14 @@ async function liveData() {
   const sb = LIVE.sb;
   const [pl, jb] = await Promise.all([
     sb.from("plants").select("id, name, addr, county, lat, lng, kinds, phone, recycle, site, use_for, mats, city"),
-    sb.from("jobs").select("*, job_needs(truck_type, count), assignments(id, status, truck_id, driver_id, truck_type, confirmed, start_at, check_in, trucks(unit, type), profiles(full_name, phone))").order("day", { ascending: false }).limit(300)]);
+    sb.from("jobs").select("*, job_needs(truck_type, count), assignments(id, status, truck_id, driver_id, truck_type, confirmed, start_at, check_in, check_out, hours, trucks(unit, type), profiles(full_name, phone), tickets(id, no, tons, at, photo_path, site))").order("day", { ascending: false }).limit(300)]);
   if (pl.error || jb.error) { LIVE.msg = "Couldn't load jobs: " + (pl.error || jb.error).message; return; }
   const rows = pl.data.map(r => ({ ...r, county: r.county || "", recycle: !!r.recycle, use: r.use_for || undefined, mats: r.mats || undefined }));
   PLANTS.length = 0; PLANTS.push(...rows.filter(r => !r.site));
   SITES.length = 0; SITES.push(...rows.filter(r => r.site));
   LIVE.jobs = jb.data;
+  const paths = jb.data.flatMap(r => (r.assignments || []).flatMap(a => (a.tickets || []).map(t => t.photo_path))).filter(x => x && !LIVE.photos[x]);
+  if (paths.length) { const { data: urls } = await sb.storage.from("tickets").createSignedUrls(paths, 3600 * 6); (urls || []).forEach(u => { if (u.signedUrl) LIVE.photos[u.path] = u.signedUrl; }); }
   // Recent job sites (for "Where's the job?") and dump/load sites used before, newest first
   const seen = new Set(); PLACES.length = 0;
   jb.data.forEach(r => { const k = r.site_name + "|" + (r.site_addr || ""); if (!seen.has(k) && PLACES.length < 8) { seen.add(k); PLACES.push({ name: r.site_name, sub: r.site_addr || "", lat: r.site_lat, lng: r.site_lng }); } });

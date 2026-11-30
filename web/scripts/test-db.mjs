@@ -155,8 +155,30 @@ await as('driver', `select public.leave_job('${pb}')`);
 check((await db.query(`select status from public.jobs where id = $1`, [pj.id])).rows[0].status === 'searching', "a driver who can't make it gives the spot back and the job opens again");
 check(await count('driver', 'jobs', `id = '${pj.id}'`) === 1, 'the open job shows for drivers again');
 
+// ── The work day: clock in, tickets with photos, clock out ─────────
+const tj = (await as('contractor', `insert into public.jobs (company_id, name, site_name, site_lat, site_lng, day, kind) values ('${C1}', 'Today', 'x', 0, 0, public.t2u_today(), 0) returning id`)).rows[0];
+await as('contractor', `insert into public.job_needs (job_id, truck_type, count) values ('${tj.id}', 'sd', 1)`);
+const ta = (await as('driver', `select public.accept_job('${tj.id}', '${T2}') as id`)).rows[0].id;
+check(await fails(() => as('driver2', `select public.clock_in('${ta}')`)), "nobody clocks in someone else's truck");
+check(await fails(() => as('driver', `select public.clock_in('${pb}')`)), 'no clocking in on a spot you gave back');
+await as('driver', `select public.clock_in('${ta}', 37.8, -122.2)`);
+const ci = (await db.query(`select status, check_in from public.assignments where id = $1`, [ta])).rows[0];
+check(ci.status === 'onsite' && !!ci.check_in, 'a driver clocks in on the day of the job');
+check((await db.query(`select source from public.events where assignment_id = $1 and kind = 'clock_in'`, [ta])).rows[0].source === 'gps', 'clocking in with the phone location is marked GPS');
+check(await fails(() => as('driver', `select public.clock_in('${ta}')`)), "can't clock in twice");
+await as('driver', `insert into storage.objects (bucket_id, name) values ('tickets', '${ta}/t1.jpg')`);
+check((await as('contractor', `select count(*)::int c from storage.objects where bucket_id = 'tickets'`)).rows[0].c === 1, 'the foreman sees the ticket photo');
+check((await as('contractor2', `select count(*)::int c from storage.objects where bucket_id = 'tickets'`)).rows[0].c === 0, "another contractor doesn't");
+check(await fails(() => as('driver2', `insert into storage.objects (bucket_id, name) values ('tickets', '${ta}/x.jpg')`)), "nobody adds photos to someone else's truck");
+check(await fails(() => as('driver', `insert into storage.objects (bucket_id, name) values ('tickets', 'not-a-job/x.jpg')`)), 'photos only go in a real job folder');
+await db.exec(`update public.assignments set check_in = now() - interval '8 hours 10 minutes' where id = '${ta}'`);
+const hrs = (await as('driver', `select public.clock_out('${ta}') as h`)).rows[0].h;
+check(Number(hrs) === 8.25, 'clocking out works out the hours to the quarter hour: ' + hrs);
+check(await fails(() => as('driver', `select public.clock_out('${ta}')`)), "can't clock out twice");
+check(await fails(() => as('driver', `select public.clock_in('${pa}')`)), "can't clock in before the job's day");
+
 // ── Admins ─────────────────────────────────────────────────────────
-check(await count('admin', 'jobs') === 4 && await count('admin', 'profiles') === 7, 'admins see everyone and every job');
+check(await count('admin', 'jobs') === 5 && await count('admin', 'profiles') === 7, 'admins see everyone and every job');
 await as('admin', `update public.profiles set status = 'approved' where user_id = '${u.newbie}'`);
 check((await db.query(`select status from public.profiles where user_id = $1`, [u.newbie])).rows[0].status === 'approved', 'admins approve people');
 
