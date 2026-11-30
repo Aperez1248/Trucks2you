@@ -588,6 +588,9 @@ button.psc { cursor: pointer; }
 .demo-row { display: grid; gap: 8px; justify-items: center; text-align: center; background: var(--tile); border-radius: 16px; padding: 14px 12px; }
 .demo-row .chips { justify-content: center; }
 .demo-row .pick { background: #fff; }
+.lmap { height: 190px; border-radius: 12px; overflow: hidden; border: 1px solid var(--line); background: var(--surface-2); z-index: 0; }
+.lmap-tip { background: #111; color: #fff; border: 0; border-radius: 999px; padding: 2px 8px; font: 700 12px/1.3 var(--body); box-shadow: none; }
+.lmap-tip::before { display: none; }
 .lclock { font-size: 44px; font-weight: 800; letter-spacing: -0.5px; line-height: 1.1; font-variant-numeric: tabular-nums; }
 .lclock-s { font-variant-numeric: tabular-nums; font-weight: 700; }
 .stepedit { display: grid; gap: 8px; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
@@ -4648,7 +4651,8 @@ function screen() {
   return { over: adminOverview, drivers: adminDrivers, set: adminSettings }[ui.tab]?.() ?? adminVetting();
 }
 function render() {
-  if (LIVE.on) { $("#screen").innerHTML = liveScreen(); $("#screen").classList.add("form"); $("#app").classList.add("notabs"); $("#tabs").hidden = true; renderOverlay(); return; }
+  if (LIVE.on) { $("#screen").innerHTML = liveScreen(); $("#screen").classList.add("form"); const tb = liveTabs();
+    $("#app").classList.toggle("notabs", !tb); $("#tabs").hidden = !tb; if (tb) $("#tabs").innerHTML = tb; liveMaps(); renderOverlay(); return; }
   document.querySelectorAll("[data-role]").forEach(b => b.setAttribute("aria-pressed", b.dataset.role === ui.role));
   const rb = document.querySelector(`[data-role="${ui.role}"]`); if (rb) $("#roleName").textContent = ui.welcome || ui.login || (ui.csu && !ui.csu.done) || (ui.bsu && !ui.bsu.done) ? "New user" : rb.textContent;
   const flow = !!(ui.signup || ui.req || ui.welcome || ui.login || ui.csu || ui.bsu || ui.dsu);
@@ -4811,7 +4815,7 @@ applyLayout();
    Everyone signs in. Data comes from the Trucks2U database (Supabase); its access rules decide who sees what.
    The publishable key below is meant for browsers: it can only do what a signed-in person is allowed to do.
    The clickable demo with sample data lives at ../demo/ */
-const LIVE = { on: true, st: "loading", msg: "", busy: false, sb: null, uid: null, me: null, fromLink: false, jobs: null, view: null, confirm: null, photos: {},
+const LIVE = { on: true, st: "loading", msg: "", busy: false, sb: null, uid: null, me: null, fromLink: false, jobs: null, view: null, confirm: null, photos: {}, tab: "today",
   url: "https://dtjwyycplzlbhxqrefru.supabase.co", key: "sb_publishable_65-n09Cg3m_tf54h_E0D8g_aGTg68Lj" };
 const ROLE_NAME = { contractor: "Foreman", driver: "Driver", owner: "Fleet owner", broker: "Fleet owner", admin: "Admin" };
 const liveCard = (body) => `<div class="stack" style="gap:16px;max-width:440px;margin:0 auto;width:100%">${body}</div>`;
@@ -4906,6 +4910,7 @@ function liveJobPage(r) {
   return `<button class="back" type="button" data-act="lj-back">‹ Jobs</button>
     <div class="stack" style="gap:4px"><span class="eyebrow">${esc(r.ref)} · ${esc(dayName(n))} · start ${esc(to12(r.start_time))}</span><h1>${esc(r.site_name)}</h1>${r.site_addr ? `<p class="muted">${esc(r.site_addr)}</p>` : ""}</div>
     ${liveMsg()}
+    ${liveMapBox(r, null)}
     <div class="card"><div class="row"><h2>Trucks</h2>${ljStatus(r)}</div><div class="sum">
       ${(r.job_needs || []).map(nd => `<div class="row"><span>${esc((TYPES[nd.truck_type] || {}).name || nd.truck_type)}</span><span class="num">${nd.count}</span></div>`).join("")}
       <div class="row"><span>About</span><span class="num">${r.hours} hours</span></div>
@@ -4913,6 +4918,7 @@ function liveJobPage(r) {
       ${ljTrucks(r)}
       ${open && ljBooked(r) < ljNeed(r) ? `<p class="muted" style="font-size:13px">Open spots show on your drivers' phones under <strong>Open jobs</strong>. The first ones to accept get them.</p>` : ""}</div>
     ${liveMyTruckCard(r)}
+    ${liveNotesForeman(r)}
     ${ljTickets(r)}
     <div class="card"><h2>${esc(ljKind(r))}</h2>
       ${x ? `<div class="sum"><div class="row"><span>${r.kind === 3 ? "Load at" : r.kind === 0 ? "Dump at" : "Plant"}</span><span style="text-align:right">${esc(x.name)}<br><span class="muted" style="font-size:13px">${esc(x.addr)}</span></span></div></div>` : ""}
@@ -4964,15 +4970,70 @@ function liveDriverLists(asForeman) {
     ${open.length ? open.map(ldCard).join("") : `<div class="note">No open jobs for ${esc(unit)} right now. New ones show here as soon as they're requested.</div>`}`}`;
 }
 function liveDriverHome() {
+  const me = LIVE.me, t = LIVE.tab;
+  const head = (h) => `<div class="stack" style="gap:4px"><span class="eyebrow">${esc(me.company)} · ${esc(me.trucks.map(x => x.unit).join(", "))}</span><h1>${h}</h1></div>${liveMsg()}`;
+  const refresh = `<button class="linkbtn" type="button" data-act="lj-refresh" style="font-size:14px;justify-self:start">Refresh</button>`;
+  if (t === "jobs") return head("My jobs") + liveDriverJobsTab() + refresh;
+  if (t === "hours") return head("Hours") + liveHoursTab();
+  if (t === "me") return head(esc(me.name)) + liveMeTab();
+  // Today: today's job right here (Dispatch, map, clock, status, tickets, notes); otherwise the next one
+  const all = LIVE.jobs || [], mine = all.filter(r => myAsg(r) && r.status !== "cancelled" && dayOff(r.day) >= 0).sort((a, b) => a.day.localeCompare(b.day) || String(a.start_time).localeCompare(String(b.start_time)));
+  const today = mine.filter(r => dayOff(r.day) === 0), next = mine.find(r => dayOff(r.day) > 0), open = all.filter(r => canTake(r)).length;
+  return head(`Hi, ${esc(firstName(me.name))}`)
+    + mine.filter(r => dayOff(r.day) === 1).map(ldAsk).join("")
+    + (today.length ? today.map(r => liveDriverJob(r, true)).join('<hr style="border:0;border-top:1px solid var(--line);margin:6px 0">') : `<div class="note"><strong>No job today.</strong>${open ? ` ${open} open job${open === 1 ? "" : "s"} you can take in <strong>My jobs</strong>.` : ""}</div>`)
+    + (next ? `<p class="eyebrow">Next job</p>${ldCard(next)}` : "")
+    + (!today.length && open ? `<button class="btn ghost" type="button" data-act="lt:jobs">See open jobs</button>` : "")
+    + refresh;
+}
+// Bottom tabs for drivers (a foreman who drives keeps the foreman screens)
+function liveTabs() {
   const me = LIVE.me;
-  return `<div class="stack" style="gap:4px"><span class="eyebrow">${esc(me.company)} · ${esc(me.trucks.map(t => t.unit).join(", "))}</span><h1>Hi, ${esc(firstName(me.name))}</h1></div>
-    ${liveMsg()}
-    ${liveDriverLists(false)}
-    <button class="linkbtn" type="button" data-act="lj-refresh" style="font-size:14px;justify-self:start">Refresh</button>
-    ${liveAccount()}`;
+  if (LIVE.st !== "home" || !me || !me.role || me.role === "contractor" || !me.trucks || !me.trucks.length || ui.req) return "";
+  const unread = (LIVE.jobs || []).filter(r => myAsg(r) && dayOff(r.day) >= 0).reduce((s, r) => s + liveUnread(r).length, 0);
+  const asks = (LIVE.jobs || []).filter(r => ldAsk(r)).length;
+  return [["today", "Today", "today", unread + asks], ["jobs", "My jobs", "cal", 0], ["hours", "Hours", "clock", 0], ["me", "Me", "me", 0]].map(([k, l, ic, n]) =>
+    `<button type="button" data-act="lt:${k}" ${LIVE.tab === k && !LIVE.view ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[ic]}</svg><span>${l}</span>${n ? `<span class="dot">${n}</span>` : ""}</button>`).join("");
+}
+function liveDriverJobsTab() {
+  const all = LIVE.jobs || [], me = LIVE.me, unit = me.trucks.map(t => t.unit).join(", ");
+  const sortUp = (a, b) => a.day.localeCompare(b.day) || String(a.start_time).localeCompare(String(b.start_time));
+  const mine = all.filter(r => myAsg(r) && dayOff(r.day) >= 0).sort(sortUp), open = all.filter(r => canTake(r)).sort(sortUp);
+  const past = all.filter(r => myAsg(r) && dayOff(r.day) < 0 && dayOff(r.day) >= -45);
+  return `<p class="eyebrow">Coming up</p>${mine.length ? mine.map(ldCard).join("") : '<div class="note">No jobs booked. Take one from the open jobs below.</div>'}
+    <p class="eyebrow">Open jobs${open.length ? ` (${open.length})` : ""}</p>${open.length ? open.map(ldCard).join("") : `<div class="note">No open jobs for ${esc(unit)} right now. New ones show here as soon as they're requested.</div>`}
+    ${past.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">Past jobs (${past.length})</summary><div class="list" style="margin-top:8px">${past.map(r => { const a = myAsg(r);
+      return `<button type="button" class="rep-row" data-act="lj-open:${r.id}"><div><strong>${esc(dayName(dayOff(r.day)))} · ${esc(r.site_name)}</strong><div class="muted" style="font-size:13px">${a.hours != null ? a.hours + " hrs" : r.status === "cancelled" ? "Cancelled" : "No hours"} · ${(a.tickets || []).length} load${(a.tickets || []).length === 1 ? "" : "s"}</div></div><span aria-hidden="true">›</span></button>`; }).join("")}</div></details>` : ""}`;
+}
+// Hours: each day worked, by week (Monday to Sunday), newest first. For payroll, not pay.
+function liveHoursTab() {
+  const days = (LIVE.jobs || []).flatMap(r => { const a = myAsg(r); return a && a.check_in ? [{ r, a }] : []; }).sort((x, y) => y.r.day.localeCompare(x.r.day));
+  if (!days.length) return '<div class="note">Hours show here after your first day on the clock.</div>';
+  const monday = iso => { const [y, m, d] = iso.split("-").map(Number), t = new Date(y, m - 1, d); t.setDate(t.getDate() - ((t.getDay() + 6) % 7)); return isoDate(t); };
+  const weeks = {}; days.forEach(x => { (weeks[monday(x.r.day)] ||= []).push(x); });
+  const wk = Object.keys(weeks).sort().reverse().slice(0, 6);
+  const thisMon = monday(isoDate(new Date()));
+  return wk.map(w => { const list = weeks[w], hrs = list.reduce((s, x) => s + (+x.a.hours || 0), 0), loads = list.reduce((s, x) => s + (x.a.tickets || []).length, 0);
+    const end = new Date(...w.split("-").map((v, i) => i === 1 ? v - 1 : +v)); end.setDate(end.getDate() + 6);
+    return `<div class="card"><div class="row"><h2>${w === thisMon ? "This week" : "Week of " + new Date(...w.split("-").map((v, i) => i === 1 ? v - 1 : +v)).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</h2><strong class="num">${hrs} hrs</strong></div>
+      <span class="muted" style="font-size:13px">${list.length} day${list.length === 1 ? "" : "s"} · ${loads} load${loads === 1 ? "" : "s"}${list.some(x => x.a.status === "onsite") ? " · still on the clock today" : ""}</span>
+      <div class="list">${list.map(({ r, a }) => `<button type="button" class="rep-row" data-act="lj-open:${r.id}"><div><strong>${esc(dayName(dayOff(r.day)))} · ${a.hours != null ? a.hours + " hrs" : '<span class="lclock-s" data-since="' + esc(a.check_in) + '">' + clockTxt(a.check_in) + "</span>"}</strong>
+        <div class="muted" style="font-size:13px">${esc(r.site_name)} · ${tOf(a.check_in)}–${a.check_out ? tOf(a.check_out) : "now"} · ${(a.tickets || []).length} load${(a.tickets || []).length === 1 ? "" : "s"}${brMin(a) ? ` · ${brMin(a)} min break` : ""}</div></div><span aria-hidden="true">›</span></button>`).join("")}</div></div>`; }).join("")
+    + '<p class="muted" style="font-size:12.5px">Hours are rounded to the quarter hour when you clock out, with breaks taken out. The foreman checks them before payroll.</p>';
+}
+function liveMeTab() {
+  const me = LIVE.me;
+  return `<div class="card"><div class="sum">
+      <div class="row"><span>Company</span><span style="text-align:right">${esc(me.company)}</span></div>
+      <div class="row"><span>Truck</span><span style="text-align:right">${me.trucks.map(t => `${esc(t.unit)} · ${esc((TYPES[t.type] || {}).name || t.type)}${t.plate ? " · " + esc(t.plate) : ""}`).join("<br>")}</span></div>
+      ${me.phone ? `<div class="row"><span>Phone</span><span class="num" style="text-align:right">${esc(me.phone)}</span></div>` : ""}
+      <div class="row"><span>Sign-in name</span><span style="text-align:right">${esc(me.email)}</span></div></div>
+      <span class="muted" style="font-size:12.5px">Something wrong here? Ask Al to fix it.</span></div>
+    <div class="grid2"><button class="btn ghost" type="button" data-act="live-pw">Change password</button><button class="btn ghost" type="button" data-act="live-signout">Sign out</button></div>
+    <a class="linkbtn" href="../demo/" style="font-size:14px;justify-self:start">Open the demo ›</a>`;
 }
 // One job, as a driver sees it: the Dispatch card if it's theirs, the details and Accept if it's open
-function liveDriverJob(r) {
+function liveDriverJob(r, inline) {
   if (!r) { LIVE.view = null; return liveDriverHome(); }
   const a = myAsg(r), x = ljDest(r), n = dayOff(r.day), sp = startPlace(r, a), t = canTake(r), d = r.dispatch || {};
   const steps = r.steps && r.steps.length ? r.steps.map(esc) : tripSteps(r.kind, x ? x.name : "the site", r.material);
@@ -4980,15 +5041,18 @@ function liveDriverJob(r) {
     ? `<div class="card" style="border:2px solid var(--fg)"><div class="row"><span class="eyebrow">Dispatch · ${esc(dayName(n))}</span>${a.confirmed ? '<span class="pill good">Confirmed</span>' : ""}</div>
         <h2 style="font-size:22px;line-height:1.2">Be at ${esc(sp.what)} at ${esc(to12(r.start_time))}</h2>
         <span style="font-size:15px">${esc(sp.name)}${sp.addr && sp.addr !== sp.name ? `<br><span class="muted">${esc(sp.addr)}</span>` : ""}</span>
+        ${liveMapBox(r, a)}
         ${navLink(sp)}
         <span class="muted" style="font-size:13px">Your truck: ${esc((a.trucks && a.trucks.unit) || "")}${a.start_at === "plant" ? " · load at the plant first, then come to the job" : ""}</span></div>`
     : `<div class="stack" style="gap:4px"><span class="eyebrow">${esc(r.ref)} · ${esc(dayName(n))} · start ${esc(to12(r.start_time))}</span><h1>${esc(r.site_name)}</h1>${r.site_addr ? `<p class="muted">${esc(r.site_addr)}</p>` : ""}
         ${r.status === "cancelled" ? '<span class="pill" style="justify-self:start">Cancelled by the foreman</span>' : ""}</div>`;
-  return `<button class="back" type="button" data-act="lj-back">‹ ${LIVE.me.role === "contractor" ? "Jobs" : "Your jobs"}</button>
-    ${liveMsg()}
-    ${head}
+  return `${inline ? "" : `<button class="back" type="button" data-act="lj-back">‹ ${LIVE.me.role === "contractor" ? "Jobs" : "Back"}</button>
+    ${liveMsg()}`}
+    ${a && a.status === "onsite" ? "" : head}
+    ${a ? liveNotesDriver(r) : ""}
     ${ldWorkCard(r, a)}
-    ${ldAsk(r)}
+    ${a && a.status === "onsite" ? head : ""}
+    ${inline ? "" : ldAsk(r)}
     <div class="card"><h2>${esc(ljKind(r))}</h2><div class="sum">
       ${a ? `<div class="row"><span>Job site</span><span style="text-align:right">${esc(r.site_name)}</span></div>` : ""}
       ${x ? `<div class="row"><span>${r.kind === 3 ? "Load at" : r.kind === 0 ? "Dump at" : "Plant"}</span><span style="text-align:right">${esc(x.name)}<br><span class="muted" style="font-size:13px">${esc(x.addr)}</span></span></div>` : ""}
@@ -5008,6 +5072,7 @@ function ljTrucks(r) {
     return `<div class="stack" style="gap:6px"><div class="row"><div><strong>${esc(unit)} · ${esc(nm)}</strong><div class="muted" style="font-size:13px">${esc((TYPES[a.truck_type] || {}).name || a.truck_type)}${r.plant_start || a.start_at === "plant" ? ` · starts at ${a.start_at === "plant" ? "the plant" : "the job site"}` : ""}</div></div>
         ${asgPillLive(a)}</div>
       ${a.check_in ? `<div class="muted num" style="font-size:13px">${asgTimes(a)}</div>` : ""}
+      ${a.status === "onsite" ? `<div style="font-size:13.5px">${lastStatusTxt(r, a)}</div>` : ""}
       ${ph ? talk(ph, `Hi ${firstName(nm)}, this is ${firstName(LIVE.me.name)} about ${r.site_name} (${dayName(dayOff(r.day))}): `, nm) : ""}
       <div class="row" style="justify-content:flex-start;gap:14px">${r.plant_start || a.start_at === "plant" ? `<button class="linkbtn" type="button" data-act="asg-start:${a.id}:${a.start_at === "plant" ? "site" : "plant"}" style="font-size:13.5px">Start at ${a.start_at === "plant" ? "the job site" : "the plant"} instead</button>` : ""}
         ${a.status === "assigned" && dayOff(r.day) >= 0 ? `<button class="linkbtn" type="button" data-act="ld-leave:${a.id}" style="font-size:13.5px;color:var(--bad)">${LIVE.confirm === a.id ? "Tap again to take it off" : "Take off this job"}</button>` : ""}</div></div>`; }).join("")}</div>`;
@@ -5041,9 +5106,13 @@ function ldWorkCard(r, a) {
   if (a.status === "done") return `<div class="card"><div class="row"><h2>Day done</h2><span class="pill good">Clocked out</span></div>
       <div class="sum"><div class="row"><span>In</span><span class="num">${tOf(a.check_in)}</span></div><div class="row"><span>Out</span><span class="num">${tOf(a.check_out)}</span></div>
         <div class="row"><span>Hours</span><span class="num">${a.hours}</span></div><div class="row"><span>Loads</span><span class="num">${tk.length}${tk.length ? ` · ${tkTons(a).toFixed(1)} t` : ""}</span></div></div>${list}</div>`;
-  return `<div class="card" style="border:2px solid var(--good)"><div class="row"><h2>On the clock</h2><span class="pill live"><i></i>Since ${tOf(a.check_in)}</span></div>
+  const onBr = liveOnBreak(a);
+  return `<div class="card" style="border:2px solid ${onBr ? "var(--warn)" : "var(--good)"}"><div class="row"><h2>${onBr ? "On break" : "On the clock"}</h2><span class="pill live"><i></i>Since ${tOf(a.check_in)}</span></div>
       <div class="lclock num" data-since="${esc(a.check_in)}" aria-label="Time on the clock">${clockTxt(a.check_in)}</div>
-      <span class="muted num" style="font-size:13px">${tk.length} load${tk.length === 1 ? "" : "s"}${tk.length ? ` · ${tkTons(a).toFixed(1)} t` : ""}</span></div>
+      <span class="muted num" style="font-size:13px">${tk.length} load${tk.length === 1 ? "" : "s"}${tk.length ? ` · ${tkTons(a).toFixed(1)} t` : ""}${brMin(a) || onBr ? ` · breaks ${brMin(a)} min, not paid` : ""}</span>
+      ${onBr ? `<div class="row" style="background:var(--act-bg);border-radius:10px;padding:10px 12px"><span>Break</span><strong class="lclock-s" data-since="${esc(onBr.at)}">${clockTxt(onBr.at)}</strong></div>
+        <button class="btn" type="button" data-act="ld-break:${a.id}:end">End break</button>` : `<button class="btn small ghost" type="button" data-act="ld-break:${a.id}:start" style="justify-self:start">Start break</button>`}</div>
+    ${onBr ? "" : ldStatusCard(r, a)}
     <div class="card"><h2>Add a load ticket</h2>
       <div class="grid2"><label class="field">Ticket #<input id="tk-no" inputmode="numeric" autocomplete="off" placeholder="448801"></label><label class="field">Tons<input id="tk-tons" type="number" step="0.01" inputmode="decimal" placeholder="18.5"></label></div>
       <label class="field">Photo of the ticket<input id="tk-photo" type="file" accept="image/*" capture="environment"></label>
@@ -5108,6 +5177,90 @@ Object.assign(ACTS, {
     LIVE.confirm = null; const { error } = await LIVE.sb.from("tickets").delete().eq("id", tid);
     if (error) { toast(liveErr(error)); return false; } await liveData(); toast("Ticket deleted."); render(); return false; }
 });
+/* ---------- Live: the map, status taps, breaks, dispatch notes ---------- */
+// A small map: the job site and the plant or dump site, with a line between. Drawn after each screen.
+function liveMapBox(r, a) {
+  const x = ljDest(r), pts = [[r.site_lat, r.site_lng, "Job site"]];
+  if (x) pts.push([x.lat, x.lng, x.site ? (r.kind === 3 ? "Load" : "Dump") : "Plant"]);
+  const start = a && a.start_at === "plant" && x ? 1 : 0;
+  return `<div class="lmap" data-pts="${esc(JSON.stringify(pts))}" data-start="${start}" role="img" aria-label="Map of the job site${x ? " and " + esc(x.name) : ""}"></div>`;
+}
+function liveMaps() {
+  if (!window.L) return;
+  document.querySelectorAll(".lmap:not([data-done])").forEach(el => {
+    el.dataset.done = "1";
+    try { const pts = JSON.parse(el.dataset.pts), st = +el.dataset.start || 0;
+      const m = L.map(el, { zoomControl: false, scrollWheelZoom: false, dragging: false, touchZoom: false, doubleClickZoom: false, boxZoom: false, keyboard: false, attributionControl: true });
+      L.tileLayer("https://server.arcgisonline.com/ArcGIS/rest/services/World_Street_Map/MapServer/tile/{z}/{y}/{x}", { maxZoom: 19, attribution: "Esri" }).addTo(m);
+      if (pts.length > 1) L.polyline(pts.map(p => [p[0], p[1]]), { color: "#111", weight: 3, dashArray: "6 6" }).addTo(m);
+      pts.forEach((p, i) => L.circleMarker([p[0], p[1]], { radius: 8, color: "#fff", weight: 3, fillColor: i === st ? "#22a454" : "#111", fillOpacity: 1 }).addTo(m)
+        .bindTooltip(p[2] + (i === st && pts.length > 1 ? " · start" : ""), { permanent: true, direction: "top", offset: [0, -8], className: "lmap-tip" }));
+      if (pts.length > 1) m.fitBounds(pts.map(p => [p[0], p[1]]), { paddingTopLeft: [70, 46], paddingBottomRight: [70, 22], maxZoom: 15 }); else m.setView([pts[0][0], pts[0][1]], 14);
+    } catch (e) { el.remove(); }
+  });
+}
+// Status taps: each job type has its own four steps of a round trip
+function statusLabels(r) {
+  const x = ljDest(r), short = x ? x.name.split(/[,(]/)[0].trim() : "";
+  if (r.kind === 0) return ["Loaded", `At ${short || "the dump"}`, "Dumped", "Back at the job"];
+  if (r.kind === 1 || r.kind === 3) return [`Loaded${short ? " at " + short : ""}`, "At the job", "Unloaded", `Back at ${short || "the plant"}`];
+  if (r.kind === 2) return ["Loaded grindings", `At ${short || "the plant"}`, "Loaded asphalt", "Back at the job"];
+  return ["Loaded", "Unloaded"];
+}
+const lastStatus = a => (a.events || []).filter(e => e.kind.startsWith("status:")).sort((x, y) => String(y.at).localeCompare(String(x.at)))[0];
+const lastStatusTxt = (r, a) => { const br = liveOnBreak(a); if (br) return `On break · since ${tOf(br.at)}`; const e = lastStatus(a); return e ? `<strong>${esc(e.note || "")}</strong> <span class="muted">· ${tOf(e.at)}</span>` : '<span class="muted">No status yet</span>'; };
+function ldStatusCard(r, a) {
+  const L = statusLabels(r), e = lastStatus(a), i = e ? +e.kind.split(":")[1] : -1, nx = (i + 1) % L.length;
+  return `<div class="card"><div class="row"><h2>Where are you?</h2>${e ? `<span class="muted" style="font-size:13px">${esc(e.note)} · ${tOf(e.at)}</span>` : ""}</div>
+    <div class="grid2">${L.map((l, k) => `<button class="btn ${k === nx ? "" : "ghost"} small" type="button" data-act="ld-status:${a.id}:${k}">${esc(l)}</button>`).join("")}</div>
+    <span class="muted" style="font-size:12.5px">One tap at each stop. The foreman sees where every truck is, and the day report shows round trips and wait times.</span></div>`;
+}
+// Breaks: the open one (break_start with no break_end after it), and minutes taken so far
+const brEvents = a => (a.events || []).filter(e => e.kind === "break_start" || e.kind === "break_end").sort((x, y) => String(x.at).localeCompare(String(y.at)) || x.id - y.id);
+const liveOnBreak = a => { const l = brEvents(a); const last = l[l.length - 1]; return last && last.kind === "break_start" ? last : null; };
+const brMin = a => { let t = 0, st = null; brEvents(a).forEach(e => { if (e.kind === "break_start") st = new Date(e.at); else if (st) { t += new Date(e.at) - st; st = null; } }); if (st) t += Date.now() - st; return Math.round(t / 60000); };
+// Dispatch notes
+const liveNotes = r => (r.job_updates || []).slice().sort((x, y) => String(y.created_at).localeCompare(String(x.created_at)));
+const liveUnread = r => (r.job_updates || []).filter(u => !(u.read_by || []).includes(LIVE.me.id));
+function liveNotesDriver(r) {
+  const ns = liveNotes(r); if (!ns.length) return "";
+  const un = liveUnread(r);
+  return `<div class="card" style="${un.length ? "border:2px solid var(--warn)" : ""}"><div class="row"><h2>From dispatch</h2>${un.length ? `<span class="pill warn">${un.length} new</span>` : ""}</div>
+    <div class="list">${ns.map(u => { const isNew = !(u.read_by || []).includes(LIVE.me.id); return `<div class="stack" style="gap:2px"><span class="eyebrow">${esc(tOf(u.created_at))}${dayOff(isoDate(new Date(u.created_at))) ? " · " + esc(dayName(dayOff(isoDate(new Date(u.created_at))))) : ""}${isNew ? ' · <span class="act-ink">New</span>' : ""}</span><p style="font-size:15px${isNew ? ";font-weight:700" : ""}">${esc(u.text)}</p></div>`; }).join("")}</div>
+    ${un.length ? `<button class="btn small" type="button" data-act="ju-ack:${r.id}" style="justify-self:start">Got it</button>` : ""}</div>`;
+}
+function liveNotesForeman(r) {
+  const ns = liveNotes(r), drivers = liveAsgs(r).map(a => a.driver_id).filter(Boolean);
+  if (r.status === "cancelled") return "";
+  return `<div class="card"><h2>Notes to drivers</h2>
+    ${ns.length ? `<div class="list">${ns.map(u => { const rd = drivers.filter(d => (u.read_by || []).includes(d)).length;
+      return `<div class="stack" style="gap:2px"><span class="eyebrow">${esc(tOf(u.created_at))}${dayOff(isoDate(new Date(u.created_at))) ? " · " + esc(dayName(dayOff(isoDate(new Date(u.created_at))))) : ""}</span><p style="font-size:15px">${esc(u.text)}</p>
+        ${drivers.length ? `<span class="muted" style="font-size:12.5px">${rd === drivers.length ? '<span class="good-ink">Read by everyone</span>' : `Read by ${rd} of ${drivers.length}`}</span>` : ""}</div>`; }).join("")}</div>` : ""}
+    <label class="field">New note<textarea id="ju-text" rows="2" placeholder="Staging moved to Oak Ave. Tarp every load."></textarea></label>
+    <button class="btn small" type="button" data-act="ju-send:${r.id}" style="justify-self:start">${LIVE.busy ? "Sending…" : "Send to drivers"}</button>
+    <span class="muted" style="font-size:12.5px">Everyone on this job sees it highlighted on their phone and taps Got it. Phone alerts come in a later update.</span></div>`;
+}
+Object.assign(ACTS, {
+  "lt": k => { LIVE.tab = k; LIVE.view = null; LIVE.confirm = null; LIVE.msg = ""; window.scrollTo(0, 0); },
+  "ld-status": async (aid, k) => {
+    const r = (LIVE.jobs || []).find(x => liveAsgs(x).some(a => a.id === aid)); if (!r) return false;
+    const lab = statusLabels(r)[+k], { error } = await LIVE.sb.from("events").insert({ assignment_id: aid, kind: "status:" + k, note: lab, source: "tap" });
+    if (error) { toast(liveErr(error)); return false; } await liveData(); toast(`${lab} · ${tOf(new Date().toISOString())}`); render(); return false; },
+  "ld-break": async (aid, which) => {
+    const { error } = await LIVE.sb.from("events").insert({ assignment_id: aid, kind: which === "end" ? "break_end" : "break_start", source: "tap" });
+    if (error) { toast(liveErr(error)); return false; } await liveData(); toast(which === "end" ? "Break over. Back on the clock." : "Break started. Break time isn't paid."); render(); return false; },
+  "ju-send": async jid => {
+    const text = ($("#ju-text").value || "").trim(); if (!text) { toast("Write the note first."); return false; }
+    if (LIVE.busy) return false; LIVE.busy = true;
+    const { error } = await LIVE.sb.from("job_updates").insert({ job_id: jid, text, created_by: LIVE.me.id, kind: "note" }); LIVE.busy = false;
+    if (error) { toast(liveErr(error)); return false; } await liveData(); toast("Sent. Drivers see it the next time they open the app."); render(); return false; },
+  "ju-ack": async jid => {
+    const r = (LIVE.jobs || []).find(x => x.id === jid); if (!r) return false;
+    for (const u of liveUnread(r)) { const { error } = await LIVE.sb.rpc("mark_update_read", { p_update: u.id }); if (error) { toast(liveErr(error)); break; } }
+    await liveData(); toast("Dispatch can see you've read it."); render(); return false; }
+});
+// Foremen watching the day: refresh every minute while the app is open (not while someone is typing)
+setInterval(() => { if (LIVE.on && LIVE.me && LIVE.me.role && !document.hidden && !LIVE.busy && !ui.req && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "")) liveData().then(render); }, 60000);
 const liveErr = e => { const m = (e && e.message) || String(e); return /no longer taking|No spots|already has a job|already started|own trucks|Not your|clocked in|clock in on the day|was cancelled/.test(m) ? m.replace(/^.*?: /, "") + "." : "Couldn't save: " + m; };
 Object.assign(ACTS, {
   "ld-accept": async (jid, tid) => { if (LIVE.busy) return false; LIVE.busy = true;
@@ -5135,7 +5288,7 @@ async function liveData() {
   const sb = LIVE.sb;
   const [pl, jb] = await Promise.all([
     sb.from("plants").select("id, name, addr, county, lat, lng, kinds, phone, recycle, site, use_for, mats, city"),
-    sb.from("jobs").select("*, job_needs(truck_type, count), assignments(id, status, truck_id, driver_id, truck_type, confirmed, start_at, check_in, check_out, hours, trucks(unit, type), profiles(full_name, phone), tickets(id, no, tons, at, photo_path, site))").order("day", { ascending: false }).limit(300)]);
+    sb.from("jobs").select("*, job_needs(truck_type, count), assignments(id, status, truck_id, driver_id, truck_type, confirmed, start_at, check_in, check_out, hours, trucks(unit, type), profiles(full_name, phone), tickets(id, no, tons, at, photo_path, site), events(id, kind, at, note)), job_updates(id, text, created_at, kind, read_by)").order("day", { ascending: false }).limit(300)]);
   if (pl.error || jb.error) { LIVE.msg = "Couldn't load jobs: " + (pl.error || jb.error).message; return; }
   const rows = pl.data.map(r => ({ ...r, county: r.county || "", recycle: !!r.recycle, use: r.use_for || undefined, mats: r.mats || undefined }));
   PLANTS.length = 0; PLANTS.push(...rows.filter(r => !r.site));
@@ -5176,7 +5329,7 @@ async function liveSendRequest() {
 Object.assign(ACTS, {
   "live-req": () => { ui.req = newReq(); ui.req.time = "6:00 AM"; LIVE.view = null; LIVE.msg = ""; loadGoogle(); window.scrollTo(0, 0); },
   "lj-open": id => { LIVE.view = "job:" + id; LIVE.confirm = null; LIVE.msg = ""; window.scrollTo(0, 0); },
-  "lj-back": () => { LIVE.view = null; LIVE.confirm = null; window.scrollTo(0, 0); },
+  "lj-back": () => { LIVE.view = null; LIVE.confirm = null; window.scrollTo(0, 0); },   // back to the tab (drivers) or the jobs list (foremen)
   "lj-refresh": async () => { await liveData(); render(); toast("Up to date."); return false; },
   "lj-again": id => { const r = (LIVE.jobs || []).find(x => x.id === id); if (!r) return false;
     const d = newReq(); Object.assign(d, { step: "opt", place: { name: r.site_name, sub: r.site_addr || "", lat: r.site_lat, lng: r.site_lng }, kind: r.kind, plant: r.plant_id || bestPlant({ lat: r.site_lat, lng: r.site_lng }, r.kind, r.material),
