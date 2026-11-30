@@ -604,8 +604,10 @@ button.psc { cursor: pointer; }
 .rqsteps { display: flex; gap: 5px; margin: 4px 0 2px; } .rqsteps i { flex: 1; height: 5px; border-radius: 5px; background: var(--line); } .rqsteps i.on { background: var(--fg); }
 .jobstart{font-size:20px;font-weight:800;line-height:1.2}
 .split2 { display: grid; grid-template-columns: minmax(300px, 390px) minmax(0, 1fr); gap: 26px; align-items: start; }
-.split2 > .sl { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; display: grid; gap: 12px; align-content: start; padding: 2px 6px 12px 2px; }
-.split2 > .sr { display: grid; gap: 14px; min-width: 0; max-width: 780px; align-content: start; }
+.split2 { height: calc(100vh - var(--splitTop, 150px)); min-height: 420px; }
+.split2 > .sl, .split2 > .sr { height: 100%; overflow-y: auto; overscroll-behavior: contain; display: grid; gap: 12px; align-content: start; }
+.split2 > .sl { padding: 2px 8px 16px 2px; }
+.split2 > .sr { gap: 14px; min-width: 0; max-width: 780px; padding: 2px 8px 16px 2px; }
 .split2 .sr .back[data-act="lj-back"] { display: none; }
 main.office .lnreq { grid-template-columns: 1.2fr 1.2fr 1fr; align-items: end; } main.office .lnreq > .grid2 { display: contents; }
 .split2 .sl .sel { outline: 2px solid var(--fg); outline-offset: -2px; }
@@ -613,8 +615,26 @@ main.office .lnreq { grid-template-columns: 1.2fr 1.2fr 1fr; align-items: end; }
 :root[data-layout="wide"] main.office { grid-template-columns: minmax(0, 1fr); }
 :root[data-layout="wide"] .wrap:has(main.office) { max-width: 1440px; }
 :root[data-layout="wide"] main.office > * { grid-column: 1 / -1; }
-:root[data-layout="wide"] main.office:not(:has(.split2)) > * { max-width: 980px; }
+:root[data-layout="wide"] main.office:not(:has(.split2)):not(:has(.wkgrid)) > * { max-width: 980px; }
 :root[data-layout="wide"] .tabs .side-req { display: flex !important; justify-content: center; margin-top: 12px; background: var(--good); color: #fff; font-weight: 800; }
+.wkgrid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; align-items: start; }
+.wkday { background: var(--surface-2, #f3f3f3); border-radius: 14px; padding: 8px; display: grid; gap: 8px; min-height: 260px; align-content: start; }
+.wkday.today { outline: 2px solid var(--fg); }
+.wkday.past { opacity: .75; }
+.wkh { display: flex; justify-content: space-between; align-items: baseline; padding: 2px 4px; font-size: 12px; font-weight: 700; color: var(--muted); text-transform: uppercase; letter-spacing: .6px; }
+.wkh b { font-size: 20px; color: var(--fg); letter-spacing: 0; }
+.wkjob { all: unset; box-sizing: border-box; cursor: pointer; display: grid; gap: 3px; background: var(--surface, #fff); border: 1.5px solid var(--line); border-radius: 11px; padding: 8px; font-size: 13px; }
+.wkjob:hover { border-color: var(--fg); }
+.wkjob.done { opacity: .7; }
+.wkjob .pill { font-size: 10px; padding: 3px 6px; }
+.wks { font-size: 13.5px; line-height: 1.2; }
+.wkts { display: grid; gap: 2px; margin-top: 4px; border-top: 1px solid var(--line); padding-top: 5px; }
+.wkt { font-size: 11.5px; line-height: 1.3; display: flex; flex-wrap: wrap; gap: 0 4px; align-items: baseline; }
+.wkt span { color: var(--muted); }
+.wkt.open b { color: var(--warn-ink, #a85500); }
+.wkt.ok b::after { content: " ✓"; color: var(--good); }
+.wkadd { all: unset; cursor: pointer; text-align: center; font-size: 12.5px; font-weight: 700; color: var(--muted); border: 1.5px dashed var(--line); border-radius: 10px; padding: 7px; }
+.wkadd:hover { color: var(--fg); border-color: var(--fg); }
 .lnrow { border: 1.5px solid var(--line); border-radius: 12px; padding: 10px; display: grid; gap: 8px; background: var(--card, transparent); }
 .nextstop { min-height: 64px; font-size: 19px; border-radius: 16px; }
 .stopchips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
@@ -4708,7 +4728,11 @@ function render() {
     const office = liveOffice(), split = office && liveSplitOK();
     $("#screen").innerHTML = (LIVE.st === "home" ? liveNetBanner() : "") + (split ? liveSplit() : liveScreen());
     $("#screen").classList.toggle("form", !office); $("#screen").classList.toggle("office", office); const tb = liveTabs();
-    if (split) { const v = LIVE.view && LIVE.view.startsWith("job:") ? LIVE.view.slice(4) : LIVE.splitJob; if (v) document.querySelectorAll(`.sl [data-act^="lj-open:${v}"]`).forEach(b => b.classList.add("sel")); }
+    if (split) { const sp = $(".split2"), sl = $(".sl");
+      if (sp) { document.documentElement.style.setProperty("--splitTop", Math.max(80, sp.getBoundingClientRect().top + scrollY + 80) + "px"); if (LIVE.slTop != null && sl) sl.scrollTop = LIVE.slTop;
+        const key = (LIVE.view || "") + "|" + (ui.req ? "req:" + ui.req.step : "") + "|" + (LIVE.splitJob || ""), sr = $(".sr");   // same screen: keep the right side where it was
+        if (sr) { if (key === LIVE.srKey && LIVE.srTop) sr.scrollTop = LIVE.srTop; else LIVE.srTop = 0; LIVE.srKey = key; } }
+      const v = LIVE.view && LIVE.view.startsWith("job:") ? LIVE.view.slice(4) : LIVE.splitJob; if (v) document.querySelectorAll(`.sl [data-act^="lj-open:${v}"]`).forEach(b => b.classList.add("sel")); }
     $("#app").classList.toggle("notabs", !tb); $("#tabs").hidden = !tb; if (tb) $("#tabs").innerHTML = tb; liveMaps(); renderOverlay(); return; }
   document.querySelectorAll("[data-role]").forEach(b => b.setAttribute("aria-pressed", b.dataset.role === ui.role));
   const rb = document.querySelector(`[data-role="${ui.role}"]`); if (rb) $("#roleName").textContent = ui.welcome || ui.login || (ui.csu && !ui.csu.done) || (ui.bsu && !ui.bsu.done) ? "New user" : rb.textContent;
@@ -4924,6 +4948,7 @@ function liveScreen() {
     <button class="btn ghost" type="button" data-act="live-signout">Sign out</button>`);
   if (me.role === "contractor") {
     if (ui.req) return ui.req.step === "where" ? reqWhere() : ui.req.step === "site" ? reqSite() : reqOptions();
+    if (!LIVE.view && LIVE.ctab === "cal") return liveOffice() ? liveWeekCal() : liveJobsHome();
     if (!LIVE.view && LIVE.ctab === "live") return liveMapTab();
     if (!LIVE.view && LIVE.ctab === "reps") return liveReportsTab();
     if (!LIVE.view && LIVE.ctab === "plants") return livePlantsTab();
@@ -5102,6 +5127,7 @@ function liveDriverHome() {
    Jobs list on the left, the open job (or Request trucks, a project, a list) on the right. */
 const liveOffice = () => isWide() && innerWidth >= 900 && LIVE.st === "home" && LIVE.me && LIVE.me.role === "contractor";
 const liveSplitOK = () => LIVE.view !== "acct" && (!!ui.req || ((!LIVE.ctab || LIVE.ctab === "jobs") && (!LIVE.view || /^(job:|proj:|projects|sum:)/.test(LIVE.view))));
+document.addEventListener("scroll", e => { const t = e.target; if (!t.classList) return; if (t.classList.contains("sl")) LIVE.slTop = t.scrollTop; else if (t.classList.contains("sr")) LIVE.srTop = t.scrollTop; }, true);
 function liveSplit() {
   let right;
   if (LIVE.view || ui.req) { LIVE.splitJob = null; right = liveScreen(); }
@@ -5112,11 +5138,44 @@ function liveSplit() {
   }
   return `<div class="split2"><section class="sl" aria-label="Jobs">${liveJobsHome()}</section><section class="sr" aria-label="${ui.req ? "Request trucks" : "Job"}">${right}</section></div>`;
 }
+// ---------- Calendar (computer): a week at a time, every job by day with its trucks ----------
+function liveWeekCal() {
+  const t0 = new Date(); t0.setHours(0, 0, 0, 0);
+  const mon = new Date(t0); mon.setDate(t0.getDate() - ((t0.getDay() + 6) % 7) + 7 * (LIVE.wk || 0));
+  const days = Array.from({ length: 7 }, (_, i) => { const d = new Date(mon); d.setDate(mon.getDate() + i); return d; });
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, "0")}-${String(d.getDate()).padStart(2, "0")}`;
+  const jobsOn = day => (LIVE.jobs || []).filter(r => r.day === day && r.status !== "cancelled").sort((a, b) => String(a.start_time).localeCompare(String(b.start_time)));
+  const all = days.flatMap(d => jobsOn(iso(d))), trucks = all.reduce((t, r) => t + ljNeed(r), 0), open = all.filter(r => r.status !== "approved" && dayOff(r.day) >= 0).reduce((t, r) => t + Math.max(0, ljNeed(r) - ljBooked(r)), 0);
+  const label = `${days[0].toLocaleDateString("en-US", { month: "short", day: "numeric" })} – ${days[6].toLocaleDateString("en-US", { month: days[6].getMonth() === days[0].getMonth() ? undefined : "short", day: "numeric", year: "numeric" })}`;
+  const truckLine = (r, a, l) => { const unit = a ? (a.trucks && a.trucks.unit) || "" : l && l.truck_id ? (((LIVE.trucks || []).find(x => x.id === l.truck_id) || {}).unit || "Truck") : "Open";
+    const who = a ? firstName((a.profiles && a.profiles.full_name) || "") : "";
+    const where = a ? (a.start_at === "place" ? a.start_name || "" : a.start_at === "plant" ? "plant" : "site") : l ? (l.start_at === "site" ? "site" : l.start_at === "plant" ? "plant" : l.start_name || "") : "";
+    const tm = a ? asgTime(r, a) : l ? l.start_time || r.start_time : r.start_time;
+    return `<div class="wkt ${a ? (a.confirmed || a.status !== "assigned" ? "ok" : "") : "open"}"><b>${esc(unit)}</b>${who ? " " + esc(who) : ""}<span>${esc(to12(tm).replace(":00 ", " "))}${where ? " · " + esc(where.split(/[,(]/)[0].trim()) : ""}</span></div>`; };
+  const card = r => { const as = liveAsgs(r), ls = jobLines(r), need = ljNeed(r), got = ljBooked(r);
+    const rows = as.map(a => truckLine(r, a, null)).concat(ls.filter(l => !lineAsg(r, l)).map(l => truckLine(r, null, l)));
+    for (let k = rows.length; k < need; k++) rows.push(truckLine(r, null, null));
+    return `<button type="button" class="wkjob${r.status === "approved" ? " done" : ""}" data-act="cal-open:${r.id}">
+      <div class="row"><strong class="num">${esc(to12(r.start_time))}</strong><span class="pill ${r.status === "approved" ? "good" : got >= need ? "good" : "warn"}">${r.status === "approved" ? "Approved" : `${got}/${need}`}</span></div>
+      <strong class="wks">${esc(r.site_name)}</strong><span class="muted" style="font-size:12px">${esc(ljKind(r))}${r.project_id && lproj(r.project_id) ? " · " + esc(lproj(r.project_id).name) : ""}</span>
+      <div class="wkts">${rows.join("")}</div></button>`; };
+  return `<div class="row" style="align-items:flex-end"><div class="stack" style="gap:4px"><span class="eyebrow">${esc(LIVE.me.company)}</span><h1>Calendar</h1></div>
+      <div class="row" style="gap:8px"><button class="btn small ghost" type="button" data-act="wk:-1" aria-label="Previous week">‹</button><button class="btn small ghost" type="button" data-act="wk:0">This week</button><button class="btn small ghost" type="button" data-act="wk:1" aria-label="Next week">›</button></div></div>
+    <div class="row"><strong style="font-size:17px">${esc(label)}</strong><span class="muted" style="font-size:13.5px">${all.length} job${all.length === 1 ? "" : "s"} · ${trucks} truck${trucks === 1 ? "" : "s"}${open ? ` · <strong style="color:var(--warn-ink, #a85500)">${open} open spot${open === 1 ? "" : "s"}</strong>` : ""}</span></div>
+    <div class="wkgrid">${days.map(d => { const day = iso(d), n = dayOff(day), js = jobsOn(day);
+      return `<div class="wkday${n === 0 ? " today" : ""}${n < 0 ? " past" : ""}"><div class="wkh"><span>${d.toLocaleDateString("en-US", { weekday: "short" })}</span><b>${d.getDate()}</b></div>
+        ${js.map(card).join("")}
+        ${n >= 0 ? `<button type="button" class="wkadd" data-act="cal-req:${n}" aria-label="Request trucks for ${esc(d.toLocaleDateString("en-US", { weekday: "long", month: "short", day: "numeric" }))}">+ Request</button>` : js.length ? "" : '<span class="muted" style="font-size:12px;padding:4px">No jobs</span>'}</div>`; }).join("")}</div>`;
+}
+Object.assign(ACTS, {
+  "wk": n => { LIVE.wk = +n === 0 ? 0 : (LIVE.wk || 0) + +n; },
+  "cal-open": id => { LIVE.ctab = "jobs"; return ACTS["lj-open"](id); }
+});
 function liveTabs() {
   const me = LIVE.me;
   if (LIVE.st === "home" && me && me.role === "contractor" && (!ui.req || liveOffice())) {
     const wait = (LIVE.jobs || []).filter(r => ljReady(r) || ljNeedsTimes(r)).length, on = liveWorking().length;
-    return [["jobs", "Jobs", "jobs", wait], ["live", "Live map", "live", on], ["reps", "Reports", "reps", 0], ["plants", "Plants", "plants", 0], ["team", "Team", "fleet", 0]].map(([k, l, ic, n]) =>
+    return [["jobs", "Jobs", "jobs", wait]].concat(liveOffice() ? [["cal", "Calendar", "cal", 0]] : []).concat([["live", "Live map", "live", on], ["reps", "Reports", "reps", 0], ["plants", "Plants", "plants", 0], ["team", "Team", "fleet", 0]]).map(([k, l, ic, n]) =>
       `<button type="button" data-act="lct:${k}" ${(LIVE.ctab || "jobs") === k && (!LIVE.view || (k === "jobs" && liveOffice() && liveSplitOK())) && !ui.req ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[ic]}</svg><span>${l}</span>${n ? `<span class="dot${k === "live" ? " live" : ""}">${n}</span>` : ""}</button>`).join("")
       + `<button type="button" class="side-req" data-act="live-req">+ Request trucks</button>`;
   }
