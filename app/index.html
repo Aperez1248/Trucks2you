@@ -17,7 +17,7 @@
 <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
 <title>Trucks2U</title>
 <!-- Pick Phone or Computer layout before the page draws, so it doesn't jump -->
-<script>try { var l = localStorage.getItem("t2u-layout"); document.documentElement.dataset.layout = (l === "wide" && innerWidth > 600) ? "wide" : "phone"; } catch (e) { document.documentElement.dataset.layout = "phone"; }</script>
+<script>try { var l = localStorage.getItem("t2u-layout"); document.documentElement.dataset.layout = ((l || (/\/app\/?$/.test(location.pathname) && innerWidth >= 1000 ? "wide" : "phone")) === "wide" && innerWidth > 600) ? "wide" : "phone"; } catch (e) { document.documentElement.dataset.layout = "phone"; }</script>
 <meta name="claude:viewport-fit-sides" content="cover">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap">
@@ -603,6 +603,18 @@ button.psc { cursor: pointer; }
 .sumtile.act { background: var(--act-bg); } .sumtile.act b { color: var(--act-ink); }
 .rqsteps { display: flex; gap: 5px; margin: 4px 0 2px; } .rqsteps i { flex: 1; height: 5px; border-radius: 5px; background: var(--line); } .rqsteps i.on { background: var(--fg); }
 .jobstart{font-size:20px;font-weight:800;line-height:1.2}
+.split2 { display: grid; grid-template-columns: minmax(300px, 390px) minmax(0, 1fr); gap: 26px; align-items: start; }
+.split2 > .sl { position: sticky; top: 12px; max-height: calc(100vh - 24px); overflow: auto; display: grid; gap: 12px; align-content: start; padding: 2px 6px 12px 2px; }
+.split2 > .sr { display: grid; gap: 14px; min-width: 0; max-width: 780px; align-content: start; }
+.split2 .sr .back[data-act="lj-back"] { display: none; }
+main.office .lnreq { grid-template-columns: 1.2fr 1.2fr 1fr; align-items: end; } main.office .lnreq > .grid2 { display: contents; }
+.split2 .sl .sel { outline: 2px solid var(--fg); outline-offset: -2px; }
+.tabs .side-req { display: none !important; }
+:root[data-layout="wide"] main.office { grid-template-columns: minmax(0, 1fr); }
+:root[data-layout="wide"] .wrap:has(main.office) { max-width: 1440px; }
+:root[data-layout="wide"] main.office > * { grid-column: 1 / -1; }
+:root[data-layout="wide"] main.office:not(:has(.split2)) > * { max-width: 980px; }
+:root[data-layout="wide"] .tabs .side-req { display: flex !important; justify-content: center; margin-top: 12px; background: var(--good); color: #fff; font-weight: 800; }
 .lnrow { border: 1.5px solid var(--line); border-radius: 12px; padding: 10px; display: grid; gap: 8px; background: var(--card, transparent); }
 .nextstop { min-height: 64px; font-size: 19px; border-radius: 16px; }
 .stopchips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
@@ -4693,7 +4705,10 @@ function render() {
     if (ab) { const on = LIVE.st === "home" && me && me.name; ab.hidden = !on;
       if (on) { ab.textContent = me.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("");
         ab.setAttribute("aria-label", "Your account, " + me.name); ab.setAttribute("aria-current", LIVE.view === "acct" || (LIVE.tab === "me" && me.role !== "contractor") ? "page" : "false"); } }
-    $("#screen").innerHTML = (LIVE.st === "home" ? liveNetBanner() : "") + liveScreen(); $("#screen").classList.add("form"); const tb = liveTabs();
+    const office = liveOffice(), split = office && liveSplitOK();
+    $("#screen").innerHTML = (LIVE.st === "home" ? liveNetBanner() : "") + (split ? liveSplit() : liveScreen());
+    $("#screen").classList.toggle("form", !office); $("#screen").classList.toggle("office", office); const tb = liveTabs();
+    if (split) { const v = LIVE.view && LIVE.view.startsWith("job:") ? LIVE.view.slice(4) : LIVE.splitJob; if (v) document.querySelectorAll(`.sl [data-act^="lj-open:${v}"]`).forEach(b => b.classList.add("sel")); }
     $("#app").classList.toggle("notabs", !tb); $("#tabs").hidden = !tb; if (tb) $("#tabs").innerHTML = tb; liveMaps(); renderOverlay(); return; }
   document.querySelectorAll("[data-role]").forEach(b => b.setAttribute("aria-pressed", b.dataset.role === ui.role));
   const rb = document.querySelector(`[data-role="${ui.role}"]`); if (rb) $("#roleName").textContent = ui.welcome || ui.login || (ui.csu && !ui.csu.done) || (ui.bsu && !ui.bsu.done) ? "New user" : rb.textContent;
@@ -4852,7 +4867,8 @@ $("#reset").addEventListener("click", () => {
 
 /* ---------- Phone or Computer layout; remembered in this browser. On a real phone it's always Phone. ---------- */
 const small = matchMedia("(max-width: 600px)");
-function savedLayout() { try { return localStorage.getItem("t2u-layout") || "phone"; } catch (e) { return "phone"; } }
+const bigDefault = () => /\/app\/?$/.test(location.pathname) && innerWidth >= 1000 ? "wide" : "phone";   // the real app opens in Computer layout on a big screen
+function savedLayout() { try { return localStorage.getItem("t2u-layout") || bigDefault(); } catch (e) { return bigDefault(); } }
 function applyLayout() {
   const l = small.matches ? "phone" : savedLayout();
   document.documentElement.dataset.layout = l;
@@ -5082,12 +5098,27 @@ function liveDriverHome() {
     + refresh + liveAlertsCard(false) + installCard();
 }
 // Bottom tabs for drivers (a foreman who drives keeps the foreman screens)
+/* ---------- On a computer: the foreman's Jobs screen splits in two ----------
+   Jobs list on the left, the open job (or Request trucks, a project, a list) on the right. */
+const liveOffice = () => isWide() && innerWidth >= 900 && LIVE.st === "home" && LIVE.me && LIVE.me.role === "contractor";
+const liveSplitOK = () => LIVE.view !== "acct" && (!!ui.req || ((!LIVE.ctab || LIVE.ctab === "jobs") && (!LIVE.view || /^(job:|proj:|projects|sum:)/.test(LIVE.view))));
+function liveSplit() {
+  let right;
+  if (LIVE.view || ui.req) { LIVE.splitJob = null; right = liveScreen(); }
+  else {   // nothing picked yet: today's first job, else the next one coming up
+    const up = (LIVE.jobs || []).filter(r => r.status !== "cancelled" && r.status !== "approved" && dayOff(r.day) >= 0).sort((a, b) => a.day.localeCompare(b.day) || String(a.start_time).localeCompare(String(b.start_time)));
+    const r = up[0]; LIVE.splitJob = r ? r.id : null;
+    right = r ? liveJobPage(r) : `<div class="note">No jobs coming up. Click <strong>+ Request trucks</strong> to add one.</div>`;
+  }
+  return `<div class="split2"><section class="sl" aria-label="Jobs">${liveJobsHome()}</section><section class="sr" aria-label="${ui.req ? "Request trucks" : "Job"}">${right}</section></div>`;
+}
 function liveTabs() {
   const me = LIVE.me;
-  if (LIVE.st === "home" && me && me.role === "contractor" && !ui.req) {
+  if (LIVE.st === "home" && me && me.role === "contractor" && (!ui.req || liveOffice())) {
     const wait = (LIVE.jobs || []).filter(r => ljReady(r) || ljNeedsTimes(r)).length, on = liveWorking().length;
     return [["jobs", "Jobs", "jobs", wait], ["live", "Live map", "live", on], ["reps", "Reports", "reps", 0], ["plants", "Plants", "plants", 0], ["team", "Team", "fleet", 0]].map(([k, l, ic, n]) =>
-      `<button type="button" data-act="lct:${k}" ${LIVE.ctab === k && !LIVE.view ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[ic]}</svg><span>${l}</span>${n ? `<span class="dot${k === "live" ? " live" : ""}">${n}</span>` : ""}</button>`).join("");
+      `<button type="button" data-act="lct:${k}" ${(LIVE.ctab || "jobs") === k && (!LIVE.view || (k === "jobs" && liveOffice() && liveSplitOK())) && !ui.req ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[ic]}</svg><span>${l}</span>${n ? `<span class="dot${k === "live" ? " live" : ""}">${n}</span>` : ""}</button>`).join("")
+      + `<button type="button" class="side-req" data-act="live-req">+ Request trucks</button>`;
   }
   if (LIVE.st !== "home" || !me || !me.role || me.role === "contractor" || !me.trucks || !me.trucks.length || ui.req) return "";
   const unread = (LIVE.jobs || []).filter(r => myAsg(r) && dayOff(r.day) >= 0).reduce((s, r) => s + liveUnread(r).length, 0);
@@ -6116,8 +6147,8 @@ function truckOpts(type, sel, day, taken, skipJob) {
 function liveLinesCard(d) {
   const ls = syncLines(d), pl = plant(d.plant), day = isoDate(dateOf(d.day)), taken = ls.map(l => l.truck).filter(Boolean);
   return `<div class="card"><div class="row"><h2>Who starts where</h2><span class="muted num">${ls.length} truck${ls.length === 1 ? "" : "s"}</span></div>
-    ${ls.map((l, i) => `<div class="lnrow">
-      <label class="field">Truck<select data-ln="${i}:truck"><option value="">Any ${esc(TYPES[l.type].name.toLowerCase())} (first to accept)</option>${truckOpts(l.type, l.truck, day, taken)}</select></label>
+    ${ls.map((l, i) => `<div class="lnrow lnreq">
+      <label class="field">Truck<select data-ln="${i}:truck"><option value="">Any ${esc(TYPES[l.type].name.toLowerCase())}</option>${truckOpts(l.type, l.truck, day, taken)}</select></label>
       <div class="grid2"><label class="field">Starts at<select data-ln="${i}:where">${placeOpts(pl, d.place, l.where)}</select></label>
         <label class="field">Time<select data-ln="${i}:time"><option value="">${esc(d.day ? d.time : "Now")} (job start)</option>${LN_TIMES.map(t => `<option ${t === l.time ? "selected" : ""}>${t}</option>`).join("")}</select></label></div></div>`).join("")}
     <p class="muted" style="font-size:12.5px">Name a truck to book it now; its driver gets an alert and confirms. "Any" spots go out to drivers, first to accept. Stagger plant times so trucks don't stack up at the scale.</p></div>`;
@@ -6509,6 +6540,8 @@ Object.assign(ACTS, {
     await liveData(); LIVE.view = null; toast("Job cancelled."); render(); return false; }
 });
 { const send = ACTS["rq-send"]; ACTS["rq-send"] = (...a) => LIVE.on ? (liveSendRequest(), false) : send(...a); }
+// On a computer the side menu and the jobs list stay on screen during Request trucks: using them leaves the request
+for (const k of ["lj-open", "lct"]) { const f = ACTS[k]; ACTS[k] = (...a) => { if (ui.req && liveOffice()) ui.req = null; return f(...a); }; }
 // Back on the app after a while (phone unlocked, tab switched): pick up changes others made
 document.addEventListener("visibilitychange", () => { if (LIVE.on && !document.hidden && LIVE.me && LIVE.me.role && !ui.req && !LIVE.busy) liveData().then(render); });
 
