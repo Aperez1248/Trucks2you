@@ -1224,6 +1224,7 @@ svg.leaflet-image-layer.leaflet-interactive path {
 <div class="toast" id="toast" role="status" hidden></div>
 
 <script src="https://cdnjs.cloudflare.com/ajax/libs/leaflet/1.9.4/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.45.4/dist/umd/supabase.min.js"></script>
 <script>
 /* ================= Business settings (Admin › Settings) =================
    The app has no server yet, so settings are saved in this browser only. Every screen reads them live. */
@@ -4645,6 +4646,7 @@ function screen() {
   return { over: adminOverview, drivers: adminDrivers, set: adminSettings }[ui.tab]?.() ?? adminVetting();
 }
 function render() {
+  if (LIVE.on) { $("#screen").innerHTML = liveScreen(); $("#screen").classList.add("form"); $("#app").classList.add("notabs"); $("#tabs").hidden = true; renderOverlay(); return; }
   document.querySelectorAll("[data-role]").forEach(b => b.setAttribute("aria-pressed", b.dataset.role === ui.role));
   const rb = document.querySelector(`[data-role="${ui.role}"]`); if (rb) $("#roleName").textContent = ui.welcome || ui.login || (ui.csu && !ui.csu.done) || (ui.bsu && !ui.bsu.done) ? "New user" : rb.textContent;
   const flow = !!(ui.signup || ui.req || ui.welcome || ui.login || ui.csu || ui.bsu || ui.dsu);
@@ -4803,6 +4805,116 @@ const relayout = () => { if (document.documentElement.dataset.layout !== (small.
 small.addEventListener("change", relayout); addEventListener("resize", relayout);   // resize too: some browsers skip the media "change" event
 applyLayout();
 
+/* ================= Live Trucks2U (the real app) =================
+   Everyone signs in. Data comes from the Trucks2U database (Supabase); its access rules decide who sees what.
+   The publishable key below is meant for browsers: it can only do what a signed-in person is allowed to do.
+   The clickable demo with sample data lives at ../demo/ */
+const LIVE = { on: true, st: "loading", msg: "", busy: false, sb: null, uid: null, me: null, fromLink: false,
+  url: "https://dtjwyycplzlbhxqrefru.supabase.co", key: "sb_publishable_65-n09Cg3m_tf54h_E0D8g_aGTg68Lj" };
+const ROLE_NAME = { contractor: "Foreman", driver: "Driver", owner: "Fleet owner", broker: "Fleet owner", admin: "Admin" };
+const liveCard = (body) => `<div class="stack" style="gap:16px;max-width:440px;margin:0 auto;width:100%">${body}</div>`;
+const liveMsg = () => LIVE.msg ? `<div class="msg" role="alert" style="background:var(--act-bg);color:var(--act-deep)">${esc(LIVE.msg)}</div>` : "";
+function liveScreen() {
+  const st = LIVE.st, me = LIVE.me;
+  if (st === "loading") return liveCard(`<div class="card" style="text-align:center"><p class="muted">Opening Trucks2U…</p></div>`);
+  if (st === "error") return liveCard(`<h1>Something went wrong</h1>${liveMsg()}<button class="btn" type="button" data-act="live-retry">Try again</button>`);
+  if (st === "signin") return liveCard(`<div class="stack" style="gap:4px"><h1>Sign in</h1><p class="muted">Trucks2U for Lucas Paving</p></div>
+    ${liveMsg()}
+    <form class="card" id="li-form" novalidate>
+      <label class="field">Email<input id="li-email" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="you@lucaspaving.com"></label>
+      <label class="field">Password<input id="li-pw" type="password" autocomplete="current-password"></label>
+      <button class="btn" type="submit" ${LIVE.busy ? "disabled" : ""}>${LIVE.busy ? "Signing in…" : "Sign in"}</button>
+    </form>
+    <div class="note"><strong>First time?</strong> Open the sign-in link Al texted you. It signs you in and lets you set a password.<br><strong>Forgot your password?</strong> Ask Al for a new link.</div>
+    <a class="linkbtn" href="../demo/" style="font-size:14px;justify-self:start">Looking for the demo? Open the demo ›</a>`);
+  if (st === "setpw") return liveCard(`<div class="stack" style="gap:4px"><h1>${me ? `Welcome, ${esc(firstName(me.name))}` : "Set a password"}</h1>
+      <p class="muted">Set a password so you can sign in again on any phone or computer.${me && me.email ? ` Your sign-in name is <strong>${esc(me.email)}</strong>.` : ""}</p></div>
+    ${liveMsg()}
+    <form class="card" id="pw-form" novalidate>
+      <input type="email" autocomplete="username" value="${esc(me ? me.email : "")}" hidden>
+      <label class="field">New password<input id="pw-1" type="password" autocomplete="new-password" minlength="8"></label>
+      <label class="field">Type it again<input id="pw-2" type="password" autocomplete="new-password" minlength="8"></label>
+      <span class="muted" style="font-size:12.5px">At least 8 characters.</span>
+      <button class="btn" type="submit" ${LIVE.busy ? "disabled" : ""}>${LIVE.busy ? "Saving…" : "Save password"}</button>
+    </form>
+    <button class="linkbtn" type="button" data-act="live-skip" style="font-size:14px;justify-self:start">Skip for now</button>`);
+  if (st === "noprofile") return liveCard(`<h1>Almost there</h1><div class="card"><p>You're signed in${me && me.email ? ` as <strong>${esc(me.email)}</strong>` : ""}, but your account isn't set up in Trucks2U yet. Ask Al to add you.</p></div>
+    <button class="btn ghost" type="button" data-act="live-signout">Sign out</button>`);
+  // Signed in and set up. Jobs, Dispatch and tickets come in the next updates.
+  const tr = me.trucks.map(t => `${esc(t.unit)} · ${esc((TYPES[t.type] || {}).name || t.type)}${t.plate ? " · " + esc(t.plate) : ""}`).join("<br>");
+  return liveCard(`<div class="stack" style="gap:4px"><span class="eyebrow">${esc(me.company || "Trucks2U")}</span><h1>Hi, ${esc(firstName(me.name))}</h1></div>
+    ${liveMsg()}
+    <div class="card"><h2>You're set up</h2><div class="sum">
+      <div class="row"><span>Name</span><span style="text-align:right">${esc(me.name)}</span></div>
+      <div class="row"><span>Company</span><span style="text-align:right">${esc(me.company || "—")}</span></div>
+      <div class="row"><span>Role</span><span style="text-align:right">${esc(ROLE_NAME[me.role] || me.role)}${me.role === "contractor" && me.trucks.length ? " and driver" : ""}</span></div>
+      ${tr ? `<div class="row"><span>Truck</span><span style="text-align:right">${tr}</span></div>` : ""}
+      ${me.phone ? `<div class="row"><span>Phone</span><span style="text-align:right" class="num">${esc(me.phone)}</span></div>` : ""}
+      <div class="row"><span>Sign-in name</span><span style="text-align:right">${esc(me.email)}</span></div></div></div>
+    <div class="card"><h2>Coming next</h2><p class="muted" style="font-size:14px">${me.role === "contractor" ? "Requesting trucks, your jobs, Dispatch, load tickets and the day report" : "Your jobs, the Dispatch card, clocking in and out, and load tickets"} show up here in the next updates. Until then, keep dispatching the usual way.</p></div>
+    <div class="grid2"><button class="btn ghost" type="button" data-act="live-pw">Change password</button><button class="btn ghost" type="button" data-act="live-signout">Sign out</button></div>
+    <a class="linkbtn" href="../demo/" style="font-size:14px;justify-self:start">Open the demo ›</a>`);
+}
+// Who is signed in: their profile, company and truck
+async function liveLoad(user) {
+  LIVE.uid = user.id;
+  const { data: p, error } = await LIVE.sb.from("profiles").select("full_name, phone, email, role, status, company_id, companies(name, kind)").eq("user_id", user.id).maybeSingle();
+  if (error) { LIVE.st = "error"; LIVE.msg = "Couldn't load your account: " + error.message; return; }
+  if (!p) { LIVE.me = { email: user.email }; LIVE.st = "noprofile"; return; }
+  const { data: trucks } = await LIVE.sb.from("trucks").select("id, unit, type, plate").eq("driver_id", user.id).eq("active", true);
+  LIVE.me = { id: user.id, email: user.email, name: p.full_name || user.email, phone: p.phone, role: p.role, status: p.status,
+    companyId: p.company_id, company: p.companies ? p.companies.name : "", trucks: trucks || [], pwSet: !!(user.user_metadata && user.user_metadata.pw_set) };
+  LIVE.st = LIVE.fromLink && !LIVE.me.pwSet ? "setpw" : "home";
+}
+async function liveSession(session) {
+  if (!session) { LIVE.uid = null; LIVE.me = null; LIVE.st = "signin"; render(); return; }
+  if (session.user.id === LIVE.uid && LIVE.me) return;   // a token refresh: nothing to reload
+  LIVE.st = "loading"; render();
+  await liveLoad(session.user); LIVE.fromLink = false; render();
+}
+function liveStart() {
+  $("#demo").style.display = "none";   // the demo's "Viewing as" switcher
+  $(".foot").textContent = "Trucks2U · live";
+  const h = new URLSearchParams(location.hash.slice(1));
+  // A sign-in link that has expired or was already used comes back with an error instead of a session
+  if (h.get("error_description")) { LIVE.msg = /expired|invalid/i.test(h.get("error_description") + h.get("error_code")) ? "That sign-in link has expired or was already used. Ask Al for a new one." : h.get("error_description"); history.replaceState(null, "", location.pathname); }
+  LIVE.fromLink = h.has("access_token");
+  if (!window.supabase) { LIVE.st = "error"; LIVE.msg = "Couldn't load sign-in. Check your signal and try again."; render(); return; }
+  LIVE.sb = window.supabase.createClient(LIVE.url, LIVE.key, { auth: { persistSession: true, autoRefreshToken: true, detectSessionInUrl: true, flowType: "implicit" } });
+  // Supabase calls back on start, after a link, after sign-in and sign-out. Work is done outside the callback (its own advice).
+  LIVE.sb.auth.onAuthStateChange((ev, session) => { if (ev === "SIGNED_OUT") LIVE.uid = null; setTimeout(() => liveSession(session), 0); });
+}
+Object.assign(ACTS, {
+  "live-retry": () => { location.reload(); return false; },
+  "live-signin": async () => {
+    const email = ($("#li-email").value || "").trim(), password = $("#li-pw").value || "";
+    if (!email || !password) { LIVE.msg = "Enter your email and password."; render(); return false; }
+    LIVE.busy = true; LIVE.msg = ""; render(); $("#li-email").value = email;
+    const { error } = await LIVE.sb.auth.signInWithPassword({ email, password });
+    LIVE.busy = false;
+    if (error) { LIVE.msg = /invalid/i.test(error.message) ? "That email and password don't match. First time? Use the link Al texted you." : error.message; render(); $("#li-email").value = email; }
+    return false;   // a good sign-in re-draws through onAuthStateChange
+  },
+  "live-setpw": async () => {
+    const a = $("#pw-1").value || "", b = $("#pw-2").value || "";
+    if (a.length < 8) { LIVE.msg = "Use at least 8 characters."; render(); return false; }
+    if (a !== b) { LIVE.msg = "The two passwords don't match."; render(); return false; }
+    LIVE.busy = true; LIVE.msg = ""; render();
+    const { error } = await LIVE.sb.auth.updateUser({ password: a, data: { pw_set: true } });
+    LIVE.busy = false;
+    if (error) { LIVE.msg = /different from the old/i.test(error.message) ? "That's your current password. Pick a new one." : error.message; render(); return false; }
+    LIVE.me.pwSet = true; LIVE.st = "home"; LIVE.msg = ""; toast("Password saved. Use it with " + LIVE.me.email + " to sign in."); render(); return false;
+  },
+  "live-skip": () => { LIVE.st = LIVE.me && LIVE.me.role ? "home" : "noprofile"; LIVE.msg = ""; },
+  "live-pw": () => { LIVE.st = "setpw"; LIVE.msg = ""; window.scrollTo(0, 0); },
+  "live-signout": async () => { await LIVE.sb.auth.signOut(); LIVE.msg = ""; return false; }
+});
+// The sign-in and password forms submit with the button or the Return key
+document.addEventListener("submit", e => {
+  if (e.target.id === "li-form") { e.preventDefault(); act("live-signin"); }
+  if (e.target.id === "pw-form") { e.preventDefault(); act("live-setpw"); }
+});
+
 // Direct links open a side of the app: #contractor #owner #driver #broker (or #fleet) #admin, and #signup
 function openFromHash() {
   const h = location.hash.slice(1).toLowerCase(), roles = { contractor: "contractor", owner: "owner", driver: "driver", trucker: "driver", broker: "owner", fleet: "owner", hired: "hired", admin: "admin" };
@@ -4819,8 +4931,8 @@ function openFromHash() {
   }
   render();
 }
-addEventListener("hashchange", () => { openFromHash(); window.scrollTo(0, 0); });
-openFromHash();
+if (LIVE.on) liveStart();
+else { addEventListener("hashchange", () => { openFromHash(); window.scrollTo(0, 0); }); openFromHash(); }
 setInterval(tickMap, 250);
 
 // Offline support and installing (only works on https or localhost)

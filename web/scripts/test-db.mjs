@@ -31,8 +31,7 @@ await db.exec(`
     ('${u.driver2}', 'Sam', 'driver', null, 'approved'),
     ('${u.admin}', 'Admin', 'admin', null, 'approved');
   insert into public.trucks (id, company_id, unit, type, driver_id) values
-    ('${T1}', '${OW}', 'T-14', 'w12', '${u.owner}'), ('${T2}', '${OW}', 'T-22', 'sd', '${u.driver}'), ('${T3}', '${OW}', 'T-30', 'sd', null);
-  insert into public.plants (id, name, addr, lat, lng) values ('P03', 'Gallagher & Burk', '344 High St, Oakland', 37.763, -122.213);
+    ('${T1}', '${OW}', 'T-14', 'w10', '${u.owner}'), ('${T2}', '${OW}', 'T-22', 'sd', '${u.driver}'), ('${T3}', '${OW}', 'T-30', 'sd', null);
 `);
 
 async function as(who, sql, params) {
@@ -66,7 +65,7 @@ check(await fails(() => as('newbie', `update public.companies set status = 'appr
 const job = (await as('contractor', `insert into public.jobs (company_id, name, site_name, site_lat, site_lng, plant_id, day)
   values ('${C1}', 'Main St', 'Main St & Oak', 37.79, -122.25, 'P03', current_date + 1) returning id, ref`)).rows[0];
 check(/^J-\d+$/.test(job.ref), 'a new job gets a J- number: ' + job.ref);
-await as('contractor', `insert into public.job_needs (job_id, truck_type, count) values ('${job.id}', 'w12', 1), ('${job.id}', 'sd', 1)`);
+await as('contractor', `insert into public.job_needs (job_id, truck_type, count) values ('${job.id}', 'w10', 1), ('${job.id}', 'sd', 1)`);
 check(await fails(() => as('contractor', `insert into public.jobs (company_id, name, site_name, site_lat, site_lng, day) values ('${C2}', 'x', 'x', 0, 0, current_date)`)), 'contractors cannot post jobs for another company');
 check(await fails(() => as('driver', `insert into public.jobs (company_id, name, site_name, site_lat, site_lng, day) values ('${OW}', 'x', 'x', 0, 0, current_date)`)), 'drivers cannot post jobs');
 check(await count('contractor2', 'jobs') === 0, 'another contractor does not see our jobs');
@@ -117,8 +116,29 @@ check(await count('driver', 'push_subscriptions') === 1, 'you save your own phon
 check(await count('contractor', 'push_subscriptions') === 0, "nobody sees anyone else's phones");
 check(await fails(() => as('driver2', `insert into public.push_subscriptions (endpoint, user_id, keys) values ('https://push.example/2', '${u.driver}', '{}')`)), "cannot add a phone to someone else's account");
 
+// ── Pilot: places, job details, tickets, trip changes ──────────────
+check(await count('driver', 'plants') === 28, 'everyone sees the shared list of plants and dump sites');
+check(await fails(() => as('contractor', `insert into public.job_needs (job_id, truck_type, count) values ('${job.id}', 'transfer', 1)`)), 'only dump trucks and super dumps for now');
+const mine = (await as('contractor', `insert into public.plants (name, addr, lat, lng, site, use_for, company_id) values ('Our yard', '1 Yard Rd, Hayward', 37.6, -122.1, 'custom', 'dump', '${C1}') returning id`)).rows[0].id;
+check(/^X/.test(mine), 'a contractor saves their own dump site');
+check(await count('contractor2', 'plants', `id = '${mine}'`) === 0, "other contractors don't see it");
+check(await fails(() => as('contractor', `insert into public.plants (name, addr, lat, lng, site, company_id) values ('x', 'x', 0, 0, 'custom', '${C2}')`)), "nobody saves a site for another company");
+check(await fails(() => as('driver', `insert into public.plants (name, addr, lat, lng) values ('x', 'x', 0, 0)`)), 'nobody adds to the shared list');
+const off = (await as('contractor', `insert into public.jobs (company_id, name, site_name, site_lat, site_lng, plant_id, day, kind, material, site_note, steps, boost)
+  values ('${C1}', 'Off haul', 'Main St', 37.79, -122.25, '${mine}', current_date + 2, 0, 'Dirt', 'Dump ticket required', array['Load dirt at the job site', 'Weigh in first', 'Dump at Our yard'], 10) returning id`)).rows[0];
+await as('contractor', `insert into public.job_needs (job_id, truck_type, count) values ('${off.id}', 'sd', 1)`);
+check(await count('driver', 'plants', `id = '${mine}'`) === 0, "drivers don't see a company's saved site before they're on the job");
+check(await fails(() => as('contractor', `insert into public.jobs (company_id, name, site_name, site_lat, site_lng, day, kind) values ('${C1}', 'x', 'x', 0, 0, current_date, 7)`)), 'job type must be one of the four');
+await as('driver', `insert into public.tickets (assignment_id, no, tons, site) values ('${a1}', '448713', 18.1, 'Gallagher & Burk')`);
+check((await db.query(`select site from public.tickets where no = '448713'`)).rows[0].site === 'Gallagher & Burk', 'a load ticket keeps its dump site');
+const upd = (await as('contractor', `insert into public.job_updates (job_id, text, kind) values ('${job.id}', 'Trip changed: dump at Davis Street', 'trip') returning id`)).rows[0].id;
+await as('driver', `select public.mark_update_read(${upd})`);
+check((await db.query(`select read_by from public.job_updates where id = $1`, [upd])).rows[0].read_by.includes(u.driver), 'a driver taps Got it on a trip change');
+check(await fails(() => as('driver2', `select public.mark_update_read(${upd})`)), "a driver who isn't on the job can't");
+check(await fails(() => as('driver', `update public.job_updates set text = 'x' where id = ${upd}`)) || (await db.query(`select text from public.job_updates where id = $1`, [upd])).rows[0].text !== 'x', "drivers can't change what dispatch wrote");
+
 // ── Admins ─────────────────────────────────────────────────────────
-check(await count('admin', 'jobs') === 2 && await count('admin', 'profiles') === 7, 'admins see everyone and every job');
+check(await count('admin', 'jobs') === 3 && await count('admin', 'profiles') === 7, 'admins see everyone and every job');
 await as('admin', `update public.profiles set status = 'approved' where user_id = '${u.newbie}'`);
 check((await db.query(`select status from public.profiles where user_id = $1`, [u.newbie])).rows[0].status === 'approved', 'admins approve people');
 
