@@ -4883,6 +4883,13 @@ function liveScreen() {
     </form>
     <div class="note"><strong>First time?</strong> Open the sign-in link Al texted you. It signs you in and lets you set a password.<br><strong>Forgot your password?</strong> Ask Al for a new link.</div>
     <a class="linkbtn" href="../demo/" style="font-size:14px;justify-self:start">Looking for the demo? Open the demo ›</a>`);
+  if (st === "linkin") return liveCard(`<div class="stack" style="gap:4px"><h1>Welcome to Trucks2U</h1><p class="muted">Lucas Paving</p></div>
+    ${liveMsg()}
+    <div class="card stack">
+      <p style="margin:0">Tap below to sign in. Next you'll choose a password.</p>
+      <button class="btn" type="button" data-act="live-link" ${LIVE.busy ? "disabled" : ""}>${LIVE.busy ? "Signing in…" : "Sign in"}</button>
+    </div>
+    <div class="note">Open this link in <strong>Safari</strong> (or Chrome) so you stay signed in.</div>`);
   if (st === "setpw") return liveCard(`<div class="stack" style="gap:4px"><h1>${me ? `Welcome, ${esc(firstName(me.name))}` : "Set a password"}</h1>
       <p class="muted">Set a password so you can sign in again on any phone or computer.${me && me.email ? ` Your sign-in name is <strong>${esc(me.email)}</strong>.` : ""}</p></div>
     ${liveMsg()}
@@ -6380,6 +6387,7 @@ async function liveLoad(user) {
   LIVE.st = LIVE.fromLink && !LIVE.me.pwSet ? "setpw" : "home";
 }
 async function liveSession(session) {
+  if (LIVE.loginTok) { LIVE.st = "linkin"; render(); return; }
   if (!session && LIVE.join) { LIVE.uid = null; LIVE.me = null; LIVE.st = "join"; render(); liveInviteInfo(); return; }
   if (!session) { LIVE.uid = null; LIVE.me = null; LIVE.st = "signin"; render(); return; }
   if (session.user.id === LIVE.uid && LIVE.me) return;   // a token refresh: nothing to reload
@@ -6400,6 +6408,8 @@ function liveStart() {
   // A sign-in link that has expired or was already used comes back with an error instead of a session
   if (h.get("error_description")) { LIVE.msg = /expired|invalid/i.test(h.get("error_description") + h.get("error_code")) ? "That sign-in link has expired or was already used. Ask Al for a new one." : h.get("error_description"); history.replaceState(null, "", location.pathname); }
   LIVE.fromLink = h.has("access_token");
+  // A sign-in link (#login=…) only signs in when the person taps Sign in, so a text-message preview can't use it up
+  if (h.get("login")) { LIVE.loginTok = h.get("login"); history.replaceState(null, "", location.pathname); }
   if (h.get("job")) { LIVE.openJob = h.get("job"); history.replaceState(null, "", location.pathname); }
   if (h.get("join")) { LIVE.join = h.get("join").toUpperCase(); history.replaceState(null, "", location.pathname); }
   if (!window.supabase) { LIVE.st = "error"; LIVE.msg = "Couldn't load sign-in. Check your signal and try again."; render(); return; }
@@ -6409,6 +6419,14 @@ function liveStart() {
 }
 Object.assign(ACTS, {
   "live-retry": () => { location.reload(); return false; },
+  "live-link": async () => {
+    LIVE.busy = true; LIVE.msg = ""; render();
+    const { error } = await LIVE.sb.auth.verifyOtp({ token_hash: LIVE.loginTok, type: "magiclink" });
+    LIVE.busy = false; LIVE.loginTok = null;
+    if (error) { LIVE.msg = /expired|invalid/i.test(error.message + error.code) ? "That sign-in link has expired or was already used. Ask Al for a new one." : error.message; LIVE.st = "signin"; render(); return false; }
+    LIVE.fromLink = true;   // so the password screen comes next
+    return false;           // signing in re-draws through onAuthStateChange
+  },
   "live-signin": async () => {
     const email = ($("#li-email").value || "").trim(), password = $("#li-pw").value || "";
     if (!email || !password) { LIVE.msg = "Enter your email and password."; render(); return false; }

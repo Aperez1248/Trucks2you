@@ -59,4 +59,4 @@ if (args.link === 'no') { console.log(`\n${name} is in: ${role} at ${company}${u
 // 5. A one-time sign-in link to text them
 const link = must(await sb.auth.admin.generateLink({ type: 'magiclink', email, options: { redirectTo: SITE } }), 'Making the sign-in link');
 console.log(`\n${name} is in: ${role} at ${company}${unit ? `, driving ${unit}` : ''}.`);
-console.log(`Text them this link to sign in (it works once, within 24 hours):\n\n${link.properties.action_link}\n`);
+console.log(`Text them this link to sign in (it works once, within 24 hours):\n\n${SITE}#login=${link.properties.hashed_token}\n`);

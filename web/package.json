@@ -14,7 +14,9 @@
     "add-person": "node scripts/add-person.mjs",
     "set-secret-key": "node scripts/set-secret-key.mjs",
     "push-test": "node scripts/push-test.mjs",
-    "setup-reminders": "node scripts/setup-reminders.mjs"
+    "setup-reminders": "node scripts/setup-reminders.mjs",
+    "set-password": "node scripts/set-password.mjs",
+    "link": "node scripts/link.mjs"
   },
   "dependencies": {
     "@supabase/ssr": "^0.12.7",
