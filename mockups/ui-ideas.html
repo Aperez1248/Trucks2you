@@ -1,0 +1,283 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Trucks2U UI ideas</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+@page { size: 11in 8.5in; margin: 0.45in 0.5in; }
+* { box-sizing: border-box; margin: 0; }
+body { font-family: Figtree, "Helvetica Neue", Arial, sans-serif; color: #000; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page { page-break-after: always; height: 7.55in; display: flex; flex-direction: column; gap: 14px; }
+.page:last-child { page-break-after: auto; }
+.kicker { font: 700 11px/1 Figtree; letter-spacing: 1.2px; color: #5e5e5e; text-transform: uppercase; }
+h1 { font: 800 30px/1.1 Figtree; }
+h2 { font: 800 22px/1.15 Figtree; }
+.lead { font-size: 14px; color: #333; max-width: 9.6in; line-height: 1.45; }
+.row { display: flex; gap: 22px; align-items: flex-start; }
+.screens { display: flex; gap: 22px; align-items: flex-start; justify-content: flex-start; }
+.cap { width: 240px; font-size: 11.5px; color: #333; line-height: 1.4; margin-top: 8px; }
+.cap b { color: #000; }
+.notes { font-size: 12.5px; line-height: 1.5; color: #222; }
+.notes li { margin: 0 0 5px 16px; }
+
+/* phone */
+.phone { width: 240px; height: 500px; border: 7px solid #111; border-radius: 30px; overflow: hidden; background: #fff; display: flex; flex-direction: column; position: relative; flex: none; }
+.bar { height: 44px; border-bottom: 1px solid #e8e8e8; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; flex: none; }
+.logo { font: 800 14px/1 Figtree; letter-spacing: .2px; }
+.logo span { color: #06a35a; }
+.av { width: 26px; height: 26px; border-radius: 50%; background: #000; color: #fff; font: 800 10px/26px Figtree; text-align: center; }
+.sc { flex: 1; padding: 10px 10px 0; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.tabs { height: 46px; border-top: 1px solid #e8e8e8; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex: none; }
+.tabs span { font: 600 8.5px/1 Figtree; color: #5e5e5e; display: grid; place-items: center; padding-top: 22px; position: relative; }
+.tabs span::before { content: ""; position: absolute; top: 9px; width: 14px; height: 12px; border: 1.8px solid currentColor; border-radius: 3px; }
+.tabs span.on { color: #000; }
+.card { background: #f3f3f3; border-radius: 14px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.card.line { background: #fff; border: 1.5px solid #e8e8e8; }
+.card.good { border: 2px solid #06a35a; background: #fff; }
+.card.warn { border: 2px solid #e8890c; background: #fff; }
+.t { font: 800 12.5px/1.2 Figtree; }
+.s { font-size: 9.5px; color: #5e5e5e; line-height: 1.35; }
+.eb { font: 700 8px/1 Figtree; letter-spacing: .8px; color: #5e5e5e; }
+.big { font: 800 34px/1 Figtree; letter-spacing: -.5px; font-variant-numeric: tabular-nums; }
+.btn { border-radius: 11px; background: #000; color: #fff; font: 800 11px/1 Figtree; text-align: center; padding: 11px 8px; }
+.btn.xl { font-size: 14px; padding: 16px 8px; border-radius: 14px; }
+.btn.green { background: #06a35a; }
+.btn.ghost { background: #fff; color: #000; border: 1.5px solid #e1e1e1; }
+.btn.sm { font-size: 9.5px; padding: 7px 6px; border-radius: 9px; }
+.g2 { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.g3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 6px; }
+.chip { border-radius: 999px; background: #f3f3f3; font: 700 9px/1 Figtree; padding: 6px 8px; text-align: center; }
+.chip.on { background: #000; color: #fff; }
+.chip.done { background: #e3f6ec; color: #06a35a; }
+.pill { font: 800 8px/1 Figtree; letter-spacing: .6px; border-radius: 999px; padding: 4px 7px; display: inline-block; }
+.pill.g { background: #e3f6ec; color: #06a35a; } .pill.o { background: #fff1de; color: #a85500; } .pill.k { background: #06a35a; color: #fff; }
+.toast { position: absolute; left: 12px; right: 12px; bottom: 56px; background: #111; color: #fff; border-radius: 12px; padding: 10px 12px; font: 700 10.5px/1.3 Figtree; display: flex; justify-content: space-between; align-items: center; }
+.toast u { color: #7be495; text-decoration: none; font-weight: 800; }
+.field { display: flex; flex-direction: column; gap: 3px; font: 700 9px/1 Figtree; color: #444; }
+.inp { border: 1.5px solid #e1e1e1; border-radius: 9px; padding: 8px; font: 600 11px/1 Figtree; color: #000; background: #fff; }
+.inp.ph { color: #9a9a9a; }
+.inp.huge { font: 800 24px/1 Figtree; padding: 10px; text-align: center; }
+.tile { background: #f3f3f3; border-radius: 12px; padding: 8px 6px; text-align: center; }
+.tile b { display: block; font: 800 24px/1 Figtree; }
+.tile span { font: 700 8.5px/1.2 Figtree; color: #5e5e5e; }
+.tile.o { background: #fff1de; } .tile.o b { color: #a85500; }
+.tile.g { background: #e3f6ec; } .tile.g b { color: #06a35a; }
+.steps { display: flex; gap: 4px; } .steps i { flex: 1; height: 4px; border-radius: 4px; background: #e8e8e8; } .steps i.on { background: #000; }
+.cam { flex: 1; background: #2a2a2a; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; color: #fff; position: relative; }
+.ticket { width: 150px; height: 190px; background: #f6f1e6; border-radius: 4px; transform: rotate(-3deg); padding: 12px; display: flex; flex-direction: column; gap: 6px; box-shadow: 0 0 0 2px #7be495, 0 0 0 999px rgba(0,0,0,.35); }
+.ticket i { display: block; height: 5px; background: #cfc6b3; border-radius: 3px; }
+.ticket b { font: 800 13px/1 "Courier New", monospace; color: #333; }
+.shutter { width: 54px; height: 54px; border-radius: 50%; border: 4px solid #fff; background: #fff; box-shadow: inset 0 0 0 3px #2a2a2a; }
+.list { display: flex; flex-direction: column; } .list > div { display: flex; justify-content: space-between; align-items: center; padding: 6px 0; border-top: 1px solid #e8e8e8; font-size: 10px; } .list > div:first-child { border-top: 0; }
+.thumb { width: 26px; height: 26px; border-radius: 5px; background: #f6f1e6; border: 1px solid #e1d9c6; flex: none; }
+.mute { color: #5e5e5e; }
+.ba { display: flex; gap: 18px; }
+.now { border: 1.5px dashed #c9c9c9; border-radius: 12px; padding: 10px 12px; font-size: 11.5px; color: #555; line-height: 1.45; max-width: 3.4in; }
+.now b { color: #000; }
+</style></head><body>
+
+<!-- ═══════════ Cover ═══════════ -->
+<section class="page">
+  <span class="kicker">Trucks2U · UI ideas · mockup, not built yet</span>
+  <h1>Making Trucks2U easier to use</h1>
+  <p class="lead">The features are in place. These four changes are about the screens: fewer words, bigger buttons, one obvious next step. They're mocked up with the same fonts and colors as the app, using sample data. Nothing here changes what the app does, only how it feels to use.</p>
+  <div class="row" style="gap:28px;margin-top:6px">
+    <div class="notes" style="flex:1"><h2 style="margin-bottom:8px">For drivers</h2><ol>
+      <li><b>One big "next stop" button.</b> One tap at each stop, no reading five buttons. Page 2.</li>
+      <li><b>Camera first for load tickets.</b> Snap the ticket, then type the number and tons. Page 3.</li></ol></div>
+    <div class="notes" style="flex:1"><h2 style="margin-bottom:8px">For foremen</h2><ol start="3">
+      <li><b>Three numbers on top of Jobs.</b> Trucks working, spots still open, days to approve. Page 4.</li>
+      <li><b>Request trucks in three short steps,</b> with a summary before sending, and Repeat a recent job at the top. Page 5.</li></ol></div>
+  </div>
+  <div class="notes" style="margin-top:4px"><h2 style="margin-bottom:8px">Also planned right after</h2>
+    <ul><li><b>Español:</b> an English / Español switch under the account button.</li>
+    <li><b>Works with no signal:</b> tickets, status taps and clock-outs wait on the phone and send themselves when signal comes back.</li>
+    <li><b>Undo instead of "Tap again"</b> where it's safe, and the same colors everywhere: green done, orange needs attention, gray past.</li>
+    <li><b>Office layout</b> on a computer: the job list on the left, the job on the right.</li></ul></div>
+</section>
+
+<!-- ═══════════ 1. Driver: one big next button ═══════════ -->
+<section class="page">
+  <span class="kicker">1 · Driver · on the clock</span>
+  <h2>One big button for the next stop</h2>
+  <p class="lead">Today the driver sees five equal buttons and has to find the right one. The new screen shows the next stop as one big button. A tap logs it with the time and location, and the button moves on to the stop after. The other stops stay small underneath for the odd day someone skips one. Undo replaces "Tap again".</p>
+  <div class="screens">
+    <div><div class="phone">
+      <div class="bar"><span class="logo">TRUCKS<span>2</span>U</span><span class="av">LC</span></div>
+      <div class="sc">
+        <div class="card good"><div style="display:flex;justify-content:space-between;align-items:center"><span class="t">On the clock</span><span class="pill k">SINCE 6:02 AM</span></div>
+          <div class="big">2:41:07</div><span class="s">3 loads · 56.4 t</span>
+          <div class="g2"><span class="btn ghost sm">Break</span><span class="btn ghost sm">Clock out</span></div></div>
+        <span class="eb">NEXT STOP</span>
+        <div class="btn xl green">Leaving County Asphalt ›</div>
+        <span class="s" style="text-align:center">Last: Loaded asphalt · 8:51 AM</span>
+        <div class="g2"><span class="chip">Loaded grindings</span><span class="chip">At County Asphalt</span><span class="chip done">✓ Loaded asphalt</span><span class="chip">Back at the job</span></div>
+        <div class="btn">📷  Add a load ticket</div>
+      </div>
+      <div class="tabs"><span class="on">Today</span><span>My jobs</span><span>Hours</span><span>Me</span></div>
+    </div><p class="cap"><b>Working.</b> The clock, then one green button: the next stop in the round trip. The ticket button is one tap away.</p></div>
+
+    <div><div class="phone">
+      <div class="bar"><span class="logo">TRUCKS<span>2</span>U</span><span class="av">LC</span></div>
+      <div class="sc">
+        <div class="card good"><div style="display:flex;justify-content:space-between;align-items:center"><span class="t">On the clock</span><span class="pill k">SINCE 6:02 AM</span></div>
+          <div class="big">2:41:12</div><span class="s">3 loads · 56.4 t</span>
+          <div class="g2"><span class="btn ghost sm">Break</span><span class="btn ghost sm">Clock out</span></div></div>
+        <span class="eb">NEXT STOP</span>
+        <div class="btn xl green">Back at the job ›</div>
+        <span class="s" style="text-align:center">Last: Leaving County Asphalt · 9:42 AM</span>
+        <div class="g2"><span class="chip">Loaded grindings</span><span class="chip">At County Asphalt</span><span class="chip">Loaded asphalt</span><span class="chip done">✓ Leaving</span></div>
+        <div class="btn">📷  Add a load ticket</div>
+      </div>
+      <div class="toast"><span>Leaving County Asphalt · 9:42 AM</span><u>UNDO</u></div>
+      <div class="tabs"><span class="on">Today</span><span>My jobs</span><span>Hours</span><span>Me</span></div>
+    </div><p class="cap"><b>Right after a tap.</b> The big button has moved on to the next stop. Tapped by mistake? Undo for a few seconds.</p></div>
+
+    <div style="display:flex;flex-direction:column;gap:12px;max-width:3.6in">
+      <div class="now"><b>Today:</b> five same-size buttons under "Where are you?", the tapped one turns green. Drivers have to read all five each time.</div>
+      <div class="notes"><b>Why it helps</b><ul>
+        <li>One tap per stop, big enough with gloves on.</li>
+        <li>The foreman's Working now and the day report get better round-trip and wait times when every stop is tapped.</li>
+        <li>Undo removes the "Tap again" step without risking mistakes.</li>
+        <li>Job details (map, Navigate, contact) stay folded below, like today.</li></ul></div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════ 2. Driver: camera-first tickets ═══════════ -->
+<section class="page">
+  <span class="kicker">2 · Driver · load tickets</span>
+  <h2>Camera first for load tickets</h2>
+  <p class="lead">Today the driver types the number and tons, then remembers to add a photo. The new flow opens the camera right away. The photo is the record; the number and tons come next on a screen with a big number pad. Later, the app can read the ticket number off the photo.</p>
+  <div class="screens">
+    <div><div class="phone">
+      <div class="cam"><span style="font:700 11px Figtree">Fit the ticket in the green box</span>
+        <div class="ticket"><b>COUNTY ASPHALT</b><i></i><i style="width:70%"></i><b>No. 448812</b><i></i><i style="width:60%"></i><b>NET 18.92 T</b><i style="width:80%"></i><i></i></div>
+        <div style="display:flex;align-items:center;gap:40px;margin-top:6px"><span style="font:700 10px Figtree">Cancel</span><span class="shutter"></span><span style="font:700 10px Figtree;opacity:.0">x</span></div></div>
+    </div><p class="cap"><b>Tap "Add a load ticket".</b> The camera opens. One tap takes the photo.</p></div>
+
+    <div><div class="phone">
+      <div class="bar"><span class="logo">TRUCKS<span>2</span>U</span><span class="av">LC</span></div>
+      <div class="sc">
+        <span class="t">Load 4</span>
+        <div style="display:flex;gap:8px;align-items:center"><div style="width:58px;height:72px;background:#f6f1e6;border:1px solid #e1d9c6;border-radius:6px"></div><span class="s">Photo saved ✓<br><span style="text-decoration:underline">Retake</span></span></div>
+        <label class="field">Ticket #<span class="inp huge">448812</span></label>
+        <label class="field">Tons<span class="inp huge">18.92</span></label>
+        <div class="btn xl">Save ticket</div>
+        <span class="s" style="text-align:center">Dump site: County Asphalt</span>
+      </div>
+      <div class="tabs"><span class="on">Today</span><span>My jobs</span><span>Hours</span><span>Me</span></div>
+    </div><p class="cap"><b>Then the numbers.</b> Big boxes with the number pad already up. Later: the ticket number filled in from the photo.</p></div>
+
+    <div><div class="phone">
+      <div class="bar"><span class="logo">TRUCKS<span>2</span>U</span><span class="av">LC</span></div>
+      <div class="sc">
+        <div class="card line"><div style="display:flex;justify-content:space-between"><span class="t">Load tickets</span><span class="s">4 · 75.3 t</span></div>
+          <div class="list"><div><span style="display:flex;gap:6px;align-items:center"><span class="thumb"></span><b>#448812</b></span><span>18.9 t · 9:44</span></div>
+          <div><span style="display:flex;gap:6px;align-items:center"><span class="thumb"></span><b>#448806</b></span><span>19.1 t · 8:38</span></div>
+          <div><span style="display:flex;gap:6px;align-items:center"><span class="thumb"></span><b>#448799</b></span><span>18.6 t · 7:31</span></div></div></div>
+        <div class="btn">📷  Add a load ticket</div>
+      </div>
+      <div class="toast"><span>Ticket #448812 saved</span><u>UNDO</u></div>
+      <div class="tabs"><span class="on">Today</span><span>My jobs</span><span>Hours</span><span>Me</span></div>
+    </div><p class="cap"><b>Saved.</b> The newest ticket on top, with its photo. Undo instead of "Delete?".</p></div>
+
+    <div class="notes" style="max-width:2.2in"><b>Why it helps</b><ul>
+      <li>Every ticket has a photo, which settles disputes.</li>
+      <li>Two quick screens instead of one form with a tiny file button.</li>
+      <li>No signal? The ticket waits on the phone and sends itself later (planned right after).</li></ul></div>
+  </div>
+</section>
+
+<!-- ═══════════ 3. Foreman: three numbers ═══════════ -->
+<section class="page">
+  <span class="kicker">3 · Foreman · Jobs</span>
+  <h2>Three numbers at the top of Jobs</h2>
+  <p class="lead">Today the Jobs page stacks Working now, Waiting on you, Projects, the list or calendar, and Coming up. The new top shows three numbers. Tap one to go straight to that list; everything else sits below in the same order every time.</p>
+  <div class="screens">
+    <div><div class="phone">
+      <div class="bar"><span class="logo">TRUCKS<span>2</span>U</span><span class="av">AP</span></div>
+      <div class="sc">
+        <div style="display:flex;justify-content:space-between;align-items:end"><span class="t" style="font-size:16px">Jobs</span><span class="s">Mon, Nov 30</span></div>
+        <div class="g3"><div class="tile g"><b>3</b><span>Trucks working</span></div><div class="tile o"><b>2</b><span>Spots still open</span></div><div class="tile o"><b>1</b><span>Day to approve</span></div></div>
+        <div class="btn">+ Request trucks</div>
+        <span class="eb">TODAY</span>
+        <div class="card"><div style="display:flex;justify-content:space-between"><span class="t">Santa Lucia overlay</span><span class="pill g">3 OF 3</span></div><span class="s">DT01 Leaving County Asphalt · 4 min<br>DT02 On break · 0:12<br>TEST Back at the job · 1 min</span></div>
+        <span class="eb">COMING UP</span>
+        <div class="card"><div style="display:flex;justify-content:space-between"><span class="t">Tomorrow · Elm St</span><span class="pill o">1 OF 3</span></div><span class="s">Off haul dirt · 6:00 AM</span></div>
+      </div>
+      <div class="tabs"><span class="on">Jobs</span><span>Live map</span><span>Reports</span><span>Plants</span><span>Team</span></div>
+    </div><p class="cap"><b>Open the app, read three numbers.</b> Green is fine. Orange needs you.</p></div>
+
+    <div><div class="phone">
+      <div class="bar"><span class="logo">TRUCKS<span>2</span>U</span><span class="av">AP</span></div>
+      <div class="sc">
+        <span class="s">‹ Jobs</span>
+        <span class="t" style="font-size:16px">2 spots still open</span>
+        <div class="card warn"><div style="display:flex;justify-content:space-between"><span class="t">Tomorrow · Elm St</span><span class="pill o">1 OF 3</span></div><span class="s">2 dump trucks still needed · 6:00 AM</span><div class="g2"><span class="btn sm">Text drivers</span><span class="btn ghost sm">Open job</span></div></div>
+        <div class="card"><div style="display:flex;justify-content:space-between"><span class="t">Wed · Oak Ave</span><span class="pill g">2 OF 2</span></div><span class="s">All booked</span></div>
+      </div>
+      <div class="tabs"><span class="on">Jobs</span><span>Live map</span><span>Reports</span><span>Plants</span><span>Team</span></div>
+    </div><p class="cap"><b>Tap "Spots still open".</b> Only the jobs that are short, with one-tap Text drivers.</p></div>
+
+    <div style="display:flex;flex-direction:column;gap:12px;max-width:3.4in">
+      <div class="now"><b>Today:</b> five sections stacked on one long page; you scroll to find what needs you.</div>
+      <div class="notes"><b>What the numbers mean</b><ul>
+        <li><b>Trucks working:</b> on the clock right now. Tap for the live list or map.</li>
+        <li><b>Spots still open:</b> upcoming jobs that aren't full yet.</li>
+        <li><b>Days to approve:</b> finished days waiting for your OK, plus days with missing times.</li></ul>
+        <b>Projects and the calendar</b> move just below, so they're still one scroll away.</div>
+    </div>
+  </div>
+</section>
+
+<!-- ═══════════ 4. Foreman: request trucks in three steps ═══════════ -->
+<section class="page">
+  <span class="kicker">4 · Foreman · Request trucks</span>
+  <h2>Request trucks in three short steps</h2>
+  <p class="lead">Today it's one long screen after picking the site. The new flow splits it into three short steps with a summary before sending. Most requests repeat a recent job, so that's the first thing on the screen: one tap fills everything in, then you just pick the day.</p>
+  <div class="screens" style="gap:16px">
+    <div><div class="phone" style="width:220px">
+      <div class="bar"><span class="s">Cancel</span><span class="t">Request trucks</span><span style="width:30px"></span></div>
+      <div class="sc"><div class="steps"><i class="on"></i><i></i><i></i></div>
+        <span class="t" style="font-size:15px">Where's the job?</span>
+        <span class="eb">REPEAT A RECENT JOB</span>
+        <div class="card line"><span class="t">Santa Lucia overlay</span><span class="s">Grindings out, asphalt in · 3 trucks · County Asphalt</span></div>
+        <div class="card line"><span class="t">Elm St</span><span class="s">Off haul dirt · 2 trucks · Keller Canyon</span></div>
+        <span class="eb">OR A NEW SITE</span>
+        <span class="inp ph">Enter the job site address</span>
+      </div></div><p class="cap" style="width:220px"><b>Step 1.</b> Pick a recent job, or type a new address.</p></div>
+
+    <div><div class="phone" style="width:220px">
+      <div class="bar"><span class="s">‹ Back</span><span class="t">Request trucks</span><span style="width:30px"></span></div>
+      <div class="sc"><div class="steps"><i class="on"></i><i class="on"></i><i></i></div>
+        <span class="t" style="font-size:15px">Trucks and trip</span>
+        <div style="display:flex;flex-wrap:wrap;gap:4px"><span class="chip">Off haul</span><span class="chip">Deliver</span><span class="chip on">Asphalt</span></div>
+        <div class="card line" style="gap:4px"><span class="s">Plant</span><span class="t">County Asphalt, Martinez</span></div>
+        <div class="card line"><div style="display:flex;justify-content:space-between;align-items:center"><span class="t">Dump trucks</span><span class="t">−  2  +</span></div><div style="display:flex;justify-content:space-between;align-items:center"><span class="t">Super dumps</span><span class="t">−  1  +</span></div></div>
+        <div class="btn" style="margin-top:auto;margin-bottom:10px">Next</div>
+      </div></div><p class="cap" style="width:220px"><b>Step 2.</b> What they're hauling, where, and how many trucks.</p></div>
+
+    <div><div class="phone" style="width:220px">
+      <div class="bar"><span class="s">‹ Back</span><span class="t">Request trucks</span><span style="width:30px"></span></div>
+      <div class="sc"><div class="steps"><i class="on"></i><i class="on"></i><i class="on"></i></div>
+        <span class="t" style="font-size:15px">When and on site</span>
+        <div style="display:flex;flex-wrap:wrap;gap:4px"><span class="chip on">Tomorrow</span><span class="chip">Wed 2</span><span class="chip">Thu 3</span><span class="chip">Now</span></div>
+        <div class="g2"><label class="field">Start<span class="inp">6:00 AM</span></label><label class="field">Hours<span class="inp">8</span></label></div>
+        <div class="g2"><label class="field">Contact<span class="inp">Jose Lopez</span></label><label class="field">Phone<span class="inp">(510) 555-0144</span></label></div>
+        <label class="field">Gate<span class="inp">Code 4512</span></label>
+        <div class="btn" style="margin-top:auto;margin-bottom:10px">Review</div>
+      </div></div><p class="cap" style="width:220px"><b>Step 3.</b> Day, time, and on-site details, filled in from the last job.</p></div>
+
+    <div><div class="phone" style="width:220px">
+      <div class="bar"><span class="s">‹ Back</span><span class="t">Check and send</span><span style="width:30px"></span></div>
+      <div class="sc">
+        <div class="card"><span class="t" style="font-size:14px">3 trucks · Tomorrow 6:00 AM</span>
+          <span class="s">2 dump trucks, 1 super dump<br>Santa Lucia overlay, Pleasant Hill<br>Grindings out, asphalt in · County Asphalt<br>Contact Jose Lopez · Gate code 4512</span>
+          <span class="s" style="text-decoration:underline">Change something</span></div>
+        <span class="s">Your 3 drivers with free trucks get an alert right away.</span>
+        <div class="btn xl" style="margin-top:auto;margin-bottom:10px">Send request</div>
+      </div></div><p class="cap" style="width:220px"><b>Review.</b> Everything in one sentence before it goes out. Then drivers get alerts.</p></div>
+  </div>
+</section>
+
+</body></html>

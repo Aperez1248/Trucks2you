@@ -185,6 +185,15 @@ check(await fails(() => as('driver', `select public.clock_in('${pa}')`)), "can't
 
 check(await fails(() => as('driver2', `insert into public.events (assignment_id, kind, lat, lng, source) values ('${ta}', 'gps', 37.8, -122.2, 'gps')`)), "nobody sends locations for someone else's truck");
 
+// ── Undo a status tap ──────────────────────────────────────────────
+const tapId = (await db.query(`select id from public.events where assignment_id = $1 and kind = 'status:0' limit 1`, [ta])).rows[0].id;
+await as('driver2', `delete from public.events where id = ${tapId}`);
+check(await count('contractor', 'events', `id = ${tapId}`) === 1, "nobody else can undo a driver's tap");
+await as('driver', `delete from public.events where kind = 'clock_in' and assignment_id = '${ta}'`);
+check(await count('contractor', 'events', `kind = 'clock_in' and assignment_id = '${ta}'`) === 1, "undo is only for status taps, not clock-in");
+await as('driver', `delete from public.events where id = ${tapId}`);
+check(await count('contractor', 'events', `id = ${tapId}`) === 0, 'a driver undoes their own recent tap');
+
 // ── Approve the day ────────────────────────────────────────────────
 check((await db.query(`select break_min from public.assignments where id = $1`, [ta])).rows[0].break_min === 45, 'clock-out keeps the break minutes');
 check(await fails(() => as('driver', `select public.fix_hours('${ta}', now() - interval '9 hours', now(), 30, 'x')`)), "drivers can't fix their own hours");
