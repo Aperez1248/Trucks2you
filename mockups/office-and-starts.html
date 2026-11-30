@@ -1,0 +1,226 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8">
+<title>Trucks2U office layout and who starts where</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<style>
+@page { size: 11in 8.5in; margin: 0.4in 0.45in; }
+* { box-sizing: border-box; margin: 0; }
+body { font-family: Figtree, "Helvetica Neue", Arial, sans-serif; color: #000; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page { page-break-after: always; min-height: 7.6in; display: flex; flex-direction: column; gap: 12px; padding: 4px 0 24px; }
+.page:last-child { page-break-after: auto; }
+.kicker { font: 700 11px/1 Figtree; letter-spacing: 1.2px; color: #5e5e5e; text-transform: uppercase; }
+h1 { font: 800 28px/1.1 Figtree; }
+.lead { font-size: 13.5px; color: #333; max-width: 9.8in; line-height: 1.45; }
+.notes { font-size: 12px; line-height: 1.5; color: #222; }
+.notes li { margin: 0 0 4px 16px; }
+.row { display: flex; gap: 22px; align-items: flex-start; }
+.cap { width: 240px; font-size: 11.5px; color: #333; line-height: 1.4; margin-top: 8px; }
+.cap b { color: #000; }
+
+/* shared bits */
+.card { background: #f3f3f3; border-radius: 12px; padding: 10px; display: flex; flex-direction: column; gap: 6px; }
+.card.line { background: #fff; border: 1.5px solid #e8e8e8; }
+.card.dark { background: #fff; border: 2px solid #000; }
+.t { font: 800 12.5px/1.2 Figtree; }
+.s { font-size: 9.5px; color: #5e5e5e; line-height: 1.35; }
+.eb { font: 700 8px/1 Figtree; letter-spacing: .8px; color: #5e5e5e; text-transform: uppercase; }
+.btn { border-radius: 10px; background: #000; color: #fff; font: 800 11px/1 Figtree; text-align: center; padding: 10px 8px; }
+.btn.green { background: #06a35a; }
+.btn.ghost { background: #fff; color: #000; border: 1.5px solid #e1e1e1; }
+.btn.sm { font-size: 9.5px; padding: 7px 8px; border-radius: 8px; }
+.pill { font: 800 8px/1 Figtree; letter-spacing: .6px; border-radius: 999px; padding: 4px 7px; display: inline-block; white-space: nowrap; }
+.pill.g { background: #e3f6ec; color: #06a35a; } .pill.o { background: #fff1de; color: #a85500; } .pill.k { background: #000; color: #fff; }
+.inp { border: 1.5px solid #e1e1e1; border-radius: 8px; padding: 6px 7px; font: 600 10.5px/1.1 Figtree; color: #000; background: #fff; white-space: nowrap; overflow: hidden; }
+.inp.sel::after { content: " ▾"; color: #888; }
+.inp.ph { color: #9a9a9a; }
+.start { font: 800 16px/1.1 Figtree; }
+.map { background: linear-gradient(135deg, #e9efe6 0%, #dfe8f0 100%); border-radius: 12px; position: relative; overflow: hidden; }
+.map i { position: absolute; width: 12px; height: 12px; border-radius: 50%; background: #06a35a; border: 2px solid #fff; box-shadow: 0 1px 3px rgba(0,0,0,.3); }
+.map i.k { background: #000; } .map i.o { background: #e8890c; }
+.map b { position: absolute; font: 800 8px/1 Figtree; background: #fff; border-radius: 6px; padding: 3px 5px; box-shadow: 0 1px 2px rgba(0,0,0,.2); }
+
+/* computer */
+.mac { width: 9.9in; border: 8px solid #1b1b1b; border-radius: 14px; background: #fff; overflow: hidden; flex: none; }
+.mbar { height: 40px; border-bottom: 1px solid #e8e8e8; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; }
+.logo { font: 800 15px/1 Figtree; } .logo span { color: #06a35a; }
+.av { width: 26px; height: 26px; border-radius: 50%; background: #000; color: #fff; font: 800 10px/26px Figtree; text-align: center; }
+.desk { display: grid; grid-template-columns: 150px 260px 1fr; height: 5.15in; }
+.side { border-right: 1px solid #ececec; padding: 12px 8px; display: flex; flex-direction: column; gap: 3px; }
+.side span { font: 700 11.5px/1 Figtree; color: #444; padding: 9px 10px; border-radius: 8px; }
+.side span.on { background: #000; color: #fff; }
+.side .btn { margin-top: 10px; }
+.list { border-right: 1px solid #ececec; padding: 10px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.day { font: 800 9px/1 Figtree; letter-spacing: .8px; color: #5e5e5e; margin: 6px 2px 0; text-transform: uppercase; }
+.job { border: 1.5px solid #ececec; border-radius: 10px; padding: 8px 9px; display: flex; flex-direction: column; gap: 3px; }
+.job.on { border: 2px solid #000; }
+.job .r { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.detail { padding: 12px 16px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; align-content: start; overflow: hidden; }
+.detail .full { grid-column: 1 / -1; }
+table.who { width: 100%; border-collapse: collapse; font-size: 10.5px; }
+table.who th { text-align: left; font: 700 8.5px/1 Figtree; letter-spacing: .6px; color: #5e5e5e; text-transform: uppercase; padding: 0 6px 6px; }
+table.who td { padding: 7px 6px; border-top: 1px solid #ececec; vertical-align: middle; }
+table.who td b { font-weight: 800; }
+.tm { font: 800 11px/1 Figtree; font-variant-numeric: tabular-nums; }
+
+/* phone */
+.phone { width: 236px; height: 500px; border: 7px solid #111; border-radius: 30px; overflow: hidden; background: #fff; display: flex; flex-direction: column; flex: none; }
+.pbar { height: 42px; border-bottom: 1px solid #e8e8e8; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; flex: none; }
+.sc { flex: 1; padding: 10px; display: flex; flex-direction: column; gap: 8px; overflow: hidden; }
+.tabs { height: 44px; border-top: 1px solid #e8e8e8; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex: none; }
+.tabs span { font: 600 8.5px/1 Figtree; color: #5e5e5e; display: grid; place-items: center; padding-top: 20px; position: relative; }
+.tabs span::before { content: ""; position: absolute; top: 9px; width: 14px; height: 11px; border: 1.8px solid currentColor; border-radius: 3px; }
+.tabs span.on { color: #000; }
+.steps { display: flex; gap: 4px; } .steps i { flex: 1; height: 4px; border-radius: 4px; background: #e1e1e1; } .steps i.on { background: #000; }
+.line3 { display: grid; grid-template-columns: 1fr; gap: 4px; border: 1.5px solid #ececec; border-radius: 10px; padding: 7px; }
+.line3 .g2 { display: grid; grid-template-columns: 1.5fr 1fr; gap: 4px; }
+.h2 { font: 800 15px/1.15 Figtree; }
+</style></head>
+<body>
+
+<!-- 1. Office layout -->
+<section class="page">
+  <div class="kicker">Mockup 1 of 3 · On a computer</div>
+  <h1>The office layout</h1>
+  <p class="lead">Same web address, same sign-in. On a wide screen, the foreman and office screens spread out: a menu on the left, your jobs in the middle, and the open job on the right. Click any job and it opens beside the list, with no going back and forth. Drivers' screens stay phone-style.</p>
+  <div class="mac">
+    <div class="mbar"><span class="logo">TRUCKS<span>2</span>U</span><span class="s" style="font-size:11px">Lucas Paving</span><span class="av">AP</span></div>
+    <div class="desk">
+      <div class="side">
+        <span class="on">Jobs</span><span>Calendar</span><span>Projects</span><span>Live map</span><span>Team</span><span>Reports</span>
+        <div class="btn green">+ Request trucks</div>
+      </div>
+      <div class="list">
+        <div class="day">Today · Mon Nov 30</div>
+        <div class="job"><div class="r"><span class="t">Walnut Creek · Ygnacio Valley</span><span class="pill g">2 OF 2</span></div><span class="s">Start 7:00 AM · Asphalt from County Asphalt</span></div>
+        <div class="day">Tomorrow · Tue Dec 1</div>
+        <div class="job on"><div class="r"><span class="t">Lafayette · Mt Diablo Blvd</span><span class="pill o">2 OF 3</span></div><span class="s">Start 6:00 AM · Asphalt from County Asphalt</span></div>
+        <div class="job"><div class="r"><span class="t">Orinda · Moraga Way</span><span class="pill g">1 OF 1</span></div><span class="s">Start 7:30 AM · Haul off dirt</span></div>
+        <div class="day">Wed Dec 2</div>
+        <div class="job"><div class="r"><span class="t">Lafayette · Mt Diablo Blvd</span><span class="pill o">0 OF 3</span></div><span class="s">Start 6:00 AM · Day 2 of 3</span></div>
+      </div>
+      <div class="detail">
+        <div class="full" style="display:flex;justify-content:space-between;align-items:flex-start">
+          <div style="display:flex;flex-direction:column;gap:3px"><span class="eb">T-1042 · Tomorrow</span><span class="start">Start 6:00 AM</span><span style="font:800 22px/1.1 Figtree">Lafayette · Mt Diablo Blvd</span><span class="s" style="font-size:11px">3500 Mt Diablo Blvd, Lafayette, CA · Project: Lafayette overlay</span></div>
+          <div style="display:flex;gap:6px"><span class="btn ghost sm">Change the trip</span><span class="btn ghost sm">Message drivers</span></div>
+        </div>
+        <div class="card line full">
+          <div style="display:flex;justify-content:space-between;align-items:center"><span class="t">Who starts where</span><span class="pill o">1 OPEN</span></div>
+          <table class="who">
+            <tr><th>Truck</th><th>Driver</th><th>Starts at</th><th>Time</th><th>Status</th></tr>
+            <tr><td><b>DT01</b> · 10-wheeler</td><td>Anthony Perez</td><td>County Asphalt, Pittsburg</td><td class="tm">6:00 AM</td><td><span class="pill g">CONFIRMED</span></td></tr>
+            <tr><td><b>DT02</b> · 10-wheeler</td><td>Leo Costa</td><td>County Asphalt, Pittsburg</td><td class="tm">6:15 AM</td><td><span class="pill o">NOT CONFIRMED</span></td></tr>
+            <tr><td><b>Any truck</b> · 10-wheeler</td><td class="s">Open to drivers</td><td>Job site</td><td class="tm">7:00 AM</td><td><span class="pill">OPEN</span></td></tr>
+          </table>
+        </div>
+        <div class="map" style="height:150px"><i style="left:30%;top:40%"></i><b style="left:22%;top:22%">County Asphalt</b><i class="k" style="left:72%;top:60%"></i><b style="left:64%;top:44%">Job site</b></div>
+        <div class="card"><span class="t">The trip</span><span class="s" style="font-size:10.5px">1. Load asphalt at County Asphalt<br>2. Drive to Mt Diablo Blvd<br>3. Dump into the paver<br>4. Back to the plant, repeat</span><span class="s" style="font-size:10.5px">About 9 hours · Note: enter from Moraga Rd, flaggers on site</span></div>
+      </div>
+    </div>
+  </div>
+</section>
+
+<!-- 2. Request trucks: who starts where -->
+<section class="page">
+  <div class="kicker">Mockup 2 of 3 · Request trucks</div>
+  <h1>Who starts where, truck by truck</h1>
+  <p class="lead">A new part of Request trucks. Each line is one truck: pick the truck (or leave it as "Any truck" for whoever accepts first), where it starts, and when. Named trucks are booked right away; their drivers get an alert and just tap Confirm. Lines left as "Any truck" go out to drivers like today.</p>
+  <div class="row">
+    <div class="mac" style="width:6.6in">
+      <div class="mbar"><span class="logo">TRUCKS<span>2</span>U</span><span class="s" style="font-size:11px">Request trucks · step 2 of 3</span><span class="av">AP</span></div>
+      <div style="padding:14px 18px;display:flex;flex-direction:column;gap:10px;height:4.6in">
+        <div class="steps"><i class="on"></i><i class="on"></i><i></i></div>
+        <span style="font:800 18px/1 Figtree">Trucks: who starts where</span>
+        <span class="s" style="font-size:11px">Tue Dec 1 · Lafayette · Mt Diablo Blvd · Asphalt from County Asphalt</span>
+        <table class="who">
+          <tr><th style="width:34%">Truck</th><th style="width:36%">Starts at</th><th>Time</th><th></th></tr>
+          <tr><td><div class="inp sel"><b>DT01</b> · Anthony Perez</div></td><td><div class="inp sel">County Asphalt (plant)</div></td><td><div class="inp">6:00 AM</div></td><td class="s">✕</td></tr>
+          <tr><td><div class="inp sel"><b>DT02</b> · Leo Costa</div></td><td><div class="inp sel">County Asphalt (plant)</div></td><td><div class="inp">6:15 AM</div></td><td class="s">✕</td></tr>
+          <tr><td><div class="inp sel">Any truck · 10-wheeler</div></td><td><div class="inp sel">Job site</div></td><td><div class="inp">7:00 AM</div></td><td class="s">✕</td></tr>
+        </table>
+        <div style="display:flex;gap:8px"><span class="btn ghost sm">+ Add a truck</span><span class="btn ghost sm">+ Add 3 more like the last one</span></div>
+        <div class="card" style="gap:4px"><span class="t">Start places to pick from</span><span class="s" style="font-size:10.5px">Job site · the plant on this job · the Lucas Paving yard · any of your 28 saved places · or type an address</span></div>
+        <div class="card" style="gap:4px"><span class="t">Good to know</span><span class="s" style="font-size:10.5px">A truck already booked on another job that day shows "busy". The earliest time on the list becomes the job's bold <b>Start</b> time. You can change any line after you send it; the driver is told right away.</span></div>
+        <div style="display:flex;justify-content:flex-end;gap:8px;margin-top:auto"><span class="btn ghost" style="width:90px">Back</span><span class="btn" style="width:140px">Next: review</span></div>
+      </div>
+    </div>
+    <div>
+      <div class="phone">
+        <div class="pbar"><span class="logo">TRUCKS<span>2</span>U</span><span class="av">AP</span></div>
+        <div class="sc">
+          <div class="steps"><i class="on"></i><i class="on"></i><i></i></div>
+          <span class="h2">Who starts where</span>
+          <div class="line3"><div class="inp sel"><b>DT01</b> · Anthony Perez</div><div class="g2"><div class="inp sel">County Asphalt</div><div class="inp">6:00 AM</div></div></div>
+          <div class="line3"><div class="inp sel"><b>DT02</b> · Leo Costa</div><div class="g2"><div class="inp sel">County Asphalt</div><div class="inp">6:15 AM</div></div></div>
+          <div class="line3"><div class="inp sel">Any truck · 10-wheeler</div><div class="g2"><div class="inp sel">Job site</div><div class="inp">7:00 AM</div></div></div>
+          <div class="btn ghost sm">+ Add a truck</div>
+          <div style="margin-top:auto" class="btn">Next: review</div>
+        </div>
+      </div>
+      <p class="cap"><b>Same step on a phone.</b> Each truck is a small card instead of a table row.</p>
+    </div>
+  </div>
+</section>
+
+<!-- 3. What drivers see -->
+<section class="page">
+  <div class="kicker">Mockup 3 of 3 · Drivers' phones</div>
+  <h1>What each driver sees</h1>
+  <p class="lead">Each driver only sees their own line. A named driver gets an alert and the job is already on their Today screen, waiting for Confirm. The night-before reminder goes out at 6 PM if they haven't confirmed. Open lines show up under Open jobs with the start place and time.</p>
+  <div class="row">
+    <div>
+      <div class="phone">
+        <div class="pbar"><span class="logo">TRUCKS<span>2</span>U</span><span class="av">AP</span></div>
+        <div class="sc">
+          <div class="card" style="background:#111;color:#fff;gap:4px"><span class="t" style="color:#fff">New job for you</span><span class="s" style="color:#ccc">Al booked DT01 for tomorrow. Tap to confirm.</span></div>
+          <div class="card dark">
+            <div style="display:flex;justify-content:space-between"><span class="eb">Dispatch · Tomorrow</span><span class="pill o">CONFIRM</span></div>
+            <span class="h2">Be at County Asphalt at 6:00 AM</span>
+            <span class="s">County Asphalt, Pittsburg<br>Then: Lafayette · Mt Diablo Blvd</span>
+            <div class="map" style="height:80px"><i style="left:40%;top:40%"></i></div>
+            <span class="s">Your truck: DT01 · load at the plant first, then come to the job</span>
+            <div class="btn green">Confirm, I'll be there</div>
+            <div class="btn ghost sm">I can't make it</div>
+          </div>
+        </div>
+        <div class="tabs"><span class="on">Today</span><span>My jobs</span><span>Hours</span><span>Me</span></div>
+      </div>
+      <p class="cap"><b>Anthony (named, DT01).</b> Booked by you; he only confirms. "I can't make it" tells you right away and turns his line back into an open spot.</p>
+    </div>
+    <div>
+      <div class="phone">
+        <div class="pbar"><span class="logo">TRUCKS<span>2</span>U</span><span class="av">LC</span></div>
+        <div class="sc">
+          <div class="card dark">
+            <div style="display:flex;justify-content:space-between"><span class="eb">Dispatch · Tomorrow</span><span class="pill o">CONFIRM</span></div>
+            <span class="h2">Be at County Asphalt at 6:15 AM</span>
+            <span class="s">County Asphalt, Pittsburg<br>Then: Lafayette · Mt Diablo Blvd</span>
+            <div class="map" style="height:80px"><i style="left:40%;top:40%"></i></div>
+            <div class="btn green">Confirm, I'll be there</div>
+          </div>
+          <div class="card line"><span class="eb">Also on this job</span><span class="s">DT01 · Anthony · County Asphalt 6:00 AM<br>1 truck · Job site 7:00 AM</span></div>
+        </div>
+        <div class="tabs"><span class="on">Today</span><span>My jobs</span><span>Hours</span><span>Me</span></div>
+      </div>
+      <p class="cap"><b>Leo (named, DT02).</b> Each driver gets their own time, so the plant line can be staggered (6:00, 6:15) to keep trucks from stacking up at the scale.</p>
+    </div>
+    <div>
+      <div class="phone">
+        <div class="pbar"><span class="logo">TRUCKS<span>2</span>U</span><span class="av">TD</span></div>
+        <div class="sc">
+          <span class="h2">Open jobs</span>
+          <div class="card line">
+            <div style="display:flex;justify-content:space-between"><span class="eb">Tomorrow · T-1042</span><span class="pill">1 SPOT</span></div>
+            <span class="t">Lafayette · Mt Diablo Blvd</span>
+            <span class="start" style="font-size:14px">Start 7:00 AM at the job site</span>
+            <span class="s">10-wheeler · about 9 hours · asphalt</span>
+            <div class="btn">Accept with DT03</div>
+          </div>
+        </div>
+        <div class="tabs"><span>Today</span><span class="on">Open jobs</span><span>Hours</span><span>Me</span></div>
+      </div>
+      <p class="cap"><b>Any other driver.</b> The "Any truck" line shows as an open spot with its own place and time. First to accept gets it, same as today.</p>
+    </div>
+  </div>
+</section>
+
+</body></html>

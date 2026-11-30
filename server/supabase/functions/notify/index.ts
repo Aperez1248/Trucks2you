@@ -99,7 +99,7 @@ Deno.serve(async req => {
     msg = { title: "Trucks2U alerts are on", body: "You'll hear about new jobs, dispatch notes and trip changes here.", url: "./", tag: "test" };
   } else {
     const { data: job } = await db.from("jobs")
-      .select("id, ref, company_id, site_name, day, start_time, kind, kind_text, material, status, job_needs(truck_type, count), assignments(driver_id, status, truck_type, trucks(unit))")
+      .select("id, ref, company_id, site_name, day, start_time, kind, kind_text, material, status, job_needs(truck_type, count), assignments(driver_id, status, truck_type, confirmed, created_at, start_at, start_time, start_name, trucks(unit))")
       .eq("id", String(body.job_id || "")).maybeSingle();
     if (!job) return json({ error: "No such job" }, 404, h);
     const sameCo = me.company_id === job.company_id;
@@ -123,6 +123,22 @@ Deno.serve(async req => {
       const n = (job.job_needs || []).reduce((s: number, x: { count: number }) => s + x.count, 0);
       const types = (job.job_needs || []).map((x: { truck_type: string; count: number }) => `${x.count} ${TYPE[x.truck_type] || x.truck_type}${x.count === 1 ? "" : "s"}`).join(", ");
       msg = { title: `New job: ${w}`, body: `${job.site_name} · ${what} · ${types || n + " trucks"}. Open Trucks2U to accept.`, url, tag: `job-${job.id}` };
+    } else if (ev === "booked") {
+      // Named trucks the foreman just booked: each driver hears where and when to start, and confirms
+      if (!foreman) return json({ error: "Only the foreman" }, 403, h);
+      const fresh = onNow.filter((a: { status: string; confirmed: boolean; created_at: string; driver_id: string }) =>
+        a.status === "assigned" && !a.confirmed && a.driver_id && Date.now() - new Date(a.created_at).getTime() < 10 * 60000);
+      let sent = 0;
+      const { data: subs } = await db.from("push_subscriptions").select("user_id, endpoint, keys").in("user_id", fresh.map((a: { driver_id: string }) => a.driver_id).filter((id: string) => id !== uid));
+      await Promise.all(fresh.map(async (a: { driver_id: string; start_at: string; start_time: string | null; start_name: string | null; trucks?: { unit?: string } }) => {
+        const where = a.start_at === "site" ? job.site_name : a.start_name || "the plant";
+        const m = { title: `You're booked: ${when(job.day, a.start_time || job.start_time)}`, body: `Be at ${where}${a.trucks?.unit ? " with " + a.trucks.unit : ""}. ${job.site_name} · ${what}. Open Trucks2U to confirm.`, url, tag: `job-${job.id}` };
+        for (const s of (subs || []).filter(x => x.user_id === a.driver_id)) {
+          try { await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys } as webpush.PushSubscription, JSON.stringify(m), { TTL: 12 * 3600 }); sent++; }
+          catch (e) { const c = (e as { statusCode?: number }).statusCode; if (c === 404 || c === 410) await db.from("push_subscriptions").delete().eq("endpoint", s.endpoint); }
+        }
+      }));
+      return json({ sent, people: fresh.length }, 200, h);
     } else if (ev === "note" || ev === "trip") {
       if (!foreman) return json({ error: "Only the foreman" }, 403, h);
       const u = await lastUpdate(ev);

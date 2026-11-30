@@ -602,6 +602,8 @@ button.psc { cursor: pointer; }
 .sumtile.good { background: var(--good-soft); } .sumtile.good b { color: var(--good); }
 .sumtile.act { background: var(--act-bg); } .sumtile.act b { color: var(--act-ink); }
 .rqsteps { display: flex; gap: 5px; margin: 4px 0 2px; } .rqsteps i { flex: 1; height: 5px; border-radius: 5px; background: var(--line); } .rqsteps i.on { background: var(--fg); }
+.jobstart{font-size:20px;font-weight:800;line-height:1.2}
+.lnrow { border: 1.5px solid var(--line); border-radius: 12px; padding: 10px; display: grid; gap: 8px; background: var(--card, transparent); }
 .nextstop { min-height: 64px; font-size: 19px; border-radius: 16px; }
 .stopchips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .chip-s { border: 0; border-radius: 999px; background: var(--surface-2); font: 700 13px/1 var(--body); color: var(--fg); padding: 9px 12px; cursor: pointer; }
@@ -4987,15 +4989,16 @@ function liveJobPage(r) {
   const x = ljDest(r), n = dayOff(r.day), open = r.status !== "cancelled" && n >= 0;
   const steps = r.steps && r.steps.length ? r.steps.map(esc) : tripSteps(r.kind, x ? x.name : "the site", r.material);
   return `<button class="back" type="button" data-act="${LIVE.jobFrom && lproj(LIVE.jobFrom) ? "pj-open:" + LIVE.jobFrom : "lj-back"}">‹ ${LIVE.jobFrom && lproj(LIVE.jobFrom) ? esc(lproj(LIVE.jobFrom).name) : "Jobs"}</button>
-    <div class="stack" style="gap:4px"><span class="eyebrow">${esc(r.ref)} · ${esc(dayName(n))} · start ${esc(to12(r.start_time))}</span><h1>${esc(r.site_name)}</h1>${r.site_addr ? `<p class="muted">${esc(r.site_addr)}</p>` : ""}</div>
+    <div class="stack" style="gap:4px"><span class="eyebrow">${esc(r.ref)} · ${esc(dayName(n))}</span><span class="jobstart">Start ${esc(to12(r.start_time))}</span><h1>${esc(r.site_name)}</h1>${r.site_addr ? `<p class="muted">${esc(r.site_addr)}</p>` : ""}</div>
     ${liveMsg()}
     <label class="field" style="max-width:420px">Project<select id="lj-proj" data-job="${r.id}"><option value="">No project</option>${LIVE.projects.filter(x => x.status === "active" || x.id === r.project_id).map(x => `<option value="${x.id}" ${x.id === r.project_id ? "selected" : ""}>${esc(x.name)}${x.customer ? " · " + esc(x.customer) : ""}</option>`).join("")}</select></label>
     ${liveMapBox(r, null)}
     <div class="card"><div class="row"><h2>Trucks</h2>${ljStatus(r)}</div><div class="sum">
       ${(r.job_needs || []).map(nd => `<div class="row"><span>${esc((TYPES[nd.truck_type] || {}).name || nd.truck_type)}</span><span class="num">${nd.count}</span></div>`).join("")}
       <div class="row"><span>About</span><span class="num">${r.hours} hours</span></div>
-      ${r.plant_start ? `<div class="row"><span>Start at the plant</span><span class="num">${r.plant_start}</span></div>` : ""}</div>
+      ${r.plant_start && !jobLines(r).length ? `<div class="row"><span>Start at the plant</span><span class="num">${r.plant_start}</span></div>` : ""}</div>
       ${ljTrucks(r)}
+      ${ljLines(r)}
       ${open && ljBooked(r) < ljNeed(r) ? `<p class="muted" style="font-size:13px">Open spots show on your drivers' phones under <strong>Open jobs</strong>. The first ones to accept get them.</p>` : ""}</div>
     ${liveMyTruckCard(r)}
     ${LIVE.lt && LIVE.lt.id === r.id ? ltCard(r) : ltButton(r)}
@@ -5015,19 +5018,28 @@ function liveJobPage(r) {
 const myTruckIds = () => (LIVE.me ? LIVE.me.trucks.map(t => t.id) : []);
 const liveAsgs = r => (r.assignments || []).filter(a => a.status !== "cancelled");
 const myAsg = r => liveAsgs(r).find(a => myTruckIds().includes(a.truck_id));
-const openSpots = (r, type) => ((r.job_needs || []).find(n => n.truck_type === type) || { count: 0 }).count - liveAsgs(r).filter(a => a.truck_type === type).length;
+const openSpots = (r, type) => ((r.job_needs || []).find(n => n.truck_type === type) || { count: 0 }).count - liveAsgs(r).filter(a => a.truck_type === type).length
+  - jobLines(r).filter(l => l.truck_type === type && l.truck_id && !lineAsg(r, l) && !myTruckIds().includes(l.truck_id)).length;   // spots held for a named truck
+// Who starts where: each line of a job (job_starts) is one truck with its own start place and time
+const asgTime = (r, a) => (a && a.start_time) || r.start_time;
+const jobLines = r => (r.job_starts || []).slice().sort((x, y) => String(x.start_time || r.start_time).localeCompare(String(y.start_time || r.start_time)) || x.seq - y.seq);
+const lineAsg = (r, l) => l.assignment_id ? liveAsgs(r).find(a => a.id === l.assignment_id) || null : null;
+const openLines = r => jobLines(r).filter(l => !l.truck_id && !lineAsg(r, l));
+const lineWhere = (r, l) => l.start_at === "place" ? (l.start_name || "Another place") : l.start_at === "plant" ? ((ljDest(r) || {}).name || "The plant") : "Job site";
+const openStart = r => { const l = openLines(r)[0]; return l ? `${to12(l.start_time || r.start_time)} at ${l.start_at === "site" ? "the job site" : lineWhere(r, l)}` : to12(r.start_time); };
 const busyOn = day => (LIVE.jobs || []).some(r => r.day === day && r.status !== "cancelled" && myAsg(r));
 // The truck of mine that can take a spot on this job (null if none, or already busy that day)
 const canTake = r => r.status === "searching" && dayOff(r.day) >= 0 && !myAsg(r) && !busyOn(r.day) ? LIVE.me.trucks.find(t => openSpots(r, t.type) > 0) || null : null;
 const startPlace = (r, a) => { const x = ljDest(r);
+  if (a && a.start_at === "place" && a.start_name && a.start_lat != null) return { what: a.start_name, name: a.start_name, addr: a.start_addr || "", lat: a.start_lat, lng: a.start_lng };
   return a && a.start_at === "plant" && x ? { what: r.kind === 3 ? x.name : "the plant", name: x.name, addr: x.addr, lat: x.lat, lng: x.lng } : { what: "the job site", name: r.site_name, addr: r.site_addr || "", lat: r.site_lat, lng: r.site_lng }; };
 const navLink = (pl, label = "Navigate") => `<a class="btn" href="https://www.google.com/maps/dir/?api=1&destination=${pl.lat},${pl.lng}" target="_blank" rel="noopener">${label} ›</a>`;
 function ldCard(r) {
   const a = myAsg(r), x = ljDest(r), n = dayOff(r.day), sp = startPlace(r, a), t = canTake(r);
   const pill = r.status === "cancelled" ? '<span class="pill">Cancelled</span>' : a ? (a.status === "onsite" ? '<span class="pill live"><i></i>On the clock</span>' : a.status === "done" ? '<span class="pill good">Done</span>' : a.confirmed ? '<span class="pill good">Confirmed</span>' : '<span class="pill info">Booked</span>') : '<span class="pill warn">Open</span>';
   return `<div class="card"><button type="button" class="tap" data-act="lj-open:${r.id}" style="all:unset;cursor:pointer;display:grid;gap:4px">
-      <div class="row"><span class="eyebrow">${esc(dayName(n))} · ${esc(to12(r.start_time))}</span>${pill}</div>
-      <strong style="font-size:16px">${a && a.status === "onsite" ? `On the clock · <span class="lclock-s" data-since="${esc(a.check_in)}">${clockTxt(a.check_in)}</span>` : a ? `Be at ${esc(sp.what)} at ${esc(to12(r.start_time))}` : esc(r.site_name)}</strong>
+      <div class="row"><span class="eyebrow">${esc(dayName(n))} · ${esc(a ? to12(asgTime(r, a)) : openStart(r))}</span>${pill}</div>
+      <strong style="font-size:16px">${a && a.status === "onsite" ? `On the clock · <span class="lclock-s" data-since="${esc(a.check_in)}">${clockTxt(a.check_in)}</span>` : a ? `Be at ${esc(sp.what)} at ${esc(to12(asgTime(r, a)))}` : esc(r.site_name)}</strong>
       <span class="muted" style="font-size:13px">${a ? esc(r.site_name) + " · " : ""}${esc(ljKind(r))}${x ? ` · ${r.kind === 3 ? "load at" : r.kind === 0 ? "dump at" : ""} ${esc(x.name)}` : ""} · about ${r.hours} hrs</span></button>
     ${t ? `<button class="btn small" type="button" data-act="ld-accept:${r.id}:${t.id}">Accept with ${esc(t.unit)}</button>` : ""}</div>`;
 }
@@ -5035,7 +5047,7 @@ function ldCard(r) {
 function ldAsk(r) {
   const a = myAsg(r), n = dayOff(r.day);
   if (!a || a.confirmed || a.status !== "assigned" || r.status === "cancelled" || n > 1 || n < 0) return "";
-  return `<div class="card" style="border:2px solid var(--warn)"><strong>${n === 0 ? "Today" : "Tomorrow"} ${esc(to12(r.start_time))}: are you still coming?</strong>
+  return `<div class="card" style="border:2px solid var(--warn)"><strong>${n === 0 ? "Today" : "Tomorrow"} ${esc(to12(asgTime(r, a)))}: are you still coming?</strong>
     <span class="muted" style="font-size:13px">${esc(r.site_name)} · ${esc(ljKind(r))}. Let ${esc((r.dispatch && r.dispatch.contact) || "the foreman")} know you'll be there.</span>
     <div class="grid2"><button class="btn" type="button" data-act="ld-confirm:${a.id}">Yes, I'm coming</button><button class="btn ghost danger" type="button" data-act="ld-leave:${a.id}">${LIVE.confirm === a.id ? "Tap again: give it back" : "I can't make it"}</button></div></div>`;
 }
@@ -5129,12 +5141,12 @@ function liveDriverJob(r, inline) {
   const steps = r.steps && r.steps.length ? r.steps.map(esc) : tripSteps(r.kind, x ? x.name : "the site", r.material);
   const head = a && r.status !== "cancelled"
     ? `<div class="card" style="border:2px solid var(--fg)"><div class="row"><span class="eyebrow">Dispatch · ${esc(dayName(n))}</span>${a.confirmed ? '<span class="pill good">Confirmed</span>' : ""}</div>
-        <h2 style="font-size:22px;line-height:1.2">Be at ${esc(sp.what)} at ${esc(to12(r.start_time))}</h2>
+        <h2 style="font-size:22px;line-height:1.2">Be at ${esc(sp.what)} at ${esc(to12(asgTime(r, a)))}</h2>
         <span style="font-size:15px">${esc(sp.name)}${sp.addr && sp.addr !== sp.name ? `<br><span class="muted">${esc(sp.addr)}</span>` : ""}</span>
         ${liveMapBox(r, a)}
         ${navLink(sp)}
         <span class="muted" style="font-size:13px">Your truck: ${esc((a.trucks && a.trucks.unit) || "")}${a.start_at === "plant" ? " · load at the plant first, then come to the job" : ""}</span></div>`
-    : `<div class="stack" style="gap:4px"><span class="eyebrow">${esc(r.ref)} · ${esc(dayName(n))} · start ${esc(to12(r.start_time))}</span><h1>${esc(r.site_name)}</h1>${r.site_addr ? `<p class="muted">${esc(r.site_addr)}</p>` : ""}
+    : `<div class="stack" style="gap:4px"><span class="eyebrow">${esc(r.ref)} · ${esc(dayName(n))}</span><span class="jobstart">Start ${esc(openStart(r))}</span><h1>${esc(r.site_name)}</h1>${r.site_addr ? `<p class="muted">${esc(r.site_addr)}</p>` : ""}
         ${r.status === "cancelled" ? '<span class="pill" style="justify-self:start">Cancelled by the foreman</span>' : ""}</div>`;
   const info = `<div class="card"><h2>${esc(ljKind(r))}</h2><div class="sum">
       ${a ? `<div class="row"><span>Job site</span><span style="text-align:right">${esc(r.site_name)}</span></div>` : ""}
@@ -5164,14 +5176,15 @@ function ljTrucks(r) {
   const as = liveAsgs(r); if (!as.length) return "";
   return `<div class="list" style="gap:12px;border-top:1px solid var(--line);padding-top:10px">${as.map(a => {
     const nm = (a.profiles && a.profiles.full_name) || "Driver", ph = a.profiles && a.profiles.phone, unit = (a.trucks && a.trucks.unit) || "";
-    return `<div class="stack" style="gap:6px"><div class="row"><div><strong>${esc(unit)} · ${esc(nm)}</strong><div class="muted" style="font-size:13px">${esc((TYPES[a.truck_type] || {}).name || a.truck_type)}${r.plant_start || a.start_at === "plant" ? ` · starts at ${a.start_at === "plant" ? "the plant" : "the job site"}` : ""}</div></div>
+    return `<div class="stack" style="gap:6px"><div class="row"><div><strong>${esc(unit)} · ${esc(nm)}</strong><div class="muted" style="font-size:13px">${esc((TYPES[a.truck_type] || {}).name || a.truck_type)}${asgStartTxt(r, a)}</div></div>
         ${asgPillLive(a)}</div>
       ${a.check_in ? `<div class="muted num" style="font-size:13px">${asgTimes(a)}</div>` : ""}
       ${a.status === "onsite" ? `<div style="font-size:13.5px">${lastStatusTxt(r, a)}</div>` : ""}
       ${asgAdjusts(a)}
       ${LIVE.fix === a.id ? fixForm(r, a) : ""}
       ${ph ? talk(ph, `Hi ${firstName(nm)}, this is ${firstName(LIVE.me.name)} about ${r.site_name} (${dayName(dayOff(r.day))}): `, nm) : ""}
-      <div class="row" style="justify-content:flex-start;gap:14px">${r.plant_start || a.start_at === "plant" ? `<button class="linkbtn" type="button" data-act="asg-start:${a.id}:${a.start_at === "plant" ? "site" : "plant"}" style="font-size:13.5px">Start at ${a.start_at === "plant" ? "the job site" : "the plant"} instead</button>` : ""}
+      ${asgLine(r, a) && LIVE.lnEdit === asgLine(r, a).id ? lineEditor(r, asgLine(r, a)) : ""}
+      <div class="row" style="justify-content:flex-start;gap:14px">${asgLine(r, a) ? (a.status === "assigned" && dayOff(r.day) >= 0 && LIVE.lnEdit !== asgLine(r, a).id ? `<button class="linkbtn" type="button" data-act="ln-edit:${asgLine(r, a).id}" style="font-size:13.5px">Change start</button>` : "") : r.plant_start || a.start_at === "plant" ? `<button class="linkbtn" type="button" data-act="asg-start:${a.id}:${a.start_at === "plant" ? "site" : "plant"}" style="font-size:13.5px">Start at ${a.start_at === "plant" ? "the job site" : "the plant"} instead</button>` : ""}
         ${dayOff(r.day) <= 0 && r.status !== "approved" && LIVE.fix !== a.id ? `<button class="linkbtn" type="button" data-act="lj-fix:${a.id}" style="font-size:13.5px">Fix times</button>` : ""}
         ${a.status === "assigned" && dayOff(r.day) >= 0 ? `<button class="linkbtn" type="button" data-act="ld-leave:${a.id}" style="font-size:13.5px;color:var(--bad)">${LIVE.confirm === a.id ? "Tap again to take it off" : "Take off this job"}</button>` : ""}</div></div>`; }).join("")}</div>`;
 }
@@ -6043,18 +6056,100 @@ function liveOpenSpots() {
 }
 Object.assign(ACTS, { "sum": k => { LIVE.view = "sum:" + k; window.scrollTo(0, 0); } });
 /* ---------- Request trucks in three steps: Where → Trucks and trip → When and on site → Review ---------- */
+// ---------- Who starts where ----------
+// Each truck on a request is one line: which truck (or any truck), where it starts, and when.
+const LN_TIMES = Array.from({ length: 65 }, (_, i) => { const m = 240 + i * 15, h = Math.floor(m / 60); return `${h % 12 || 12}:${String(m % 60).padStart(2, "0")} ${h < 12 ? "AM" : "PM"}`; });
+const truckBusy = (tid, day, skipJob) => (LIVE.jobs || []).some(r => r.day === day && r.id !== skipJob && r.status !== "cancelled" && liveAsgs(r).some(a => a.truck_id === tid));
+const otherPlaces = (x, site) => SITES.concat(plantsNear(site).map(o => o.p).slice(0, 12)).filter((p, i, a) => p && (!x || p.id !== x.id) && a.findIndex(q => q.id === p.id) === i);
+function placeOpts(x, site, sel, extra = "") {
+  return `<option value="site" ${sel === "site" ? "selected" : ""}>Job site</option>${x ? `<option value="plant" ${sel === "plant" ? "selected" : ""}>${esc(x.name)}</option>` : ""}
+    <optgroup label="Other places">${otherPlaces(x, site).map(p => `<option value="p:${p.id}" ${sel === "p:" + p.id ? "selected" : ""}>${esc(p.name)}</option>`).join("")}${extra}</optgroup>`;
+}
+// "site" · "plant" · "p:<place id>" → what's saved on the line
+const placeFrom = (w, x) => { const p = w === "plant" ? x : w && w.startsWith("p:") ? plant(w.slice(2)) : null;
+  return !p ? { start_at: "site", start_name: null, start_addr: null, start_lat: null, start_lng: null }
+    : { start_at: w === "plant" ? "plant" : "place", start_name: p.name, start_addr: p.addr || null, start_lat: p.lat, start_lng: p.lng }; };
+const whereOf = (r, l) => { if (l.start_at !== "place") return l.start_at; const p = PLANTS.concat(SITES).find(q => q.name === l.start_name); return p ? "p:" + p.id : "cur"; };
+const reqWhereName = (d, w) => w === "site" ? "Job site" : w === "plant" ? ((plant(d.plant) || {}).name || "The plant") : ((plant(String(w).slice(2)) || {}).name || "Another place");
+// Keeps one line per truck asked for (adds or drops lines when the counts change)
+function syncLines(d) {
+  d.lines = (d.lines || []).filter(l => d.counts[l.type]);
+  ON().forEach(t => { const want = d.counts[t] || 0; let have = d.lines.filter(l => l.type === t);
+    while (have.length < want) { const l = { type: t, truck: "", where: asphaltJob(d.kind) && plant(d.plant) ? "plant" : "site", time: "" }; d.lines.push(l); have.push(l); }
+    while (have.length > want) { const drop = have.slice().reverse().find(l => !l.truck) || have[have.length - 1]; d.lines.splice(d.lines.indexOf(drop), 1); have = have.filter(l => l !== drop); } });
+  return d.lines;
+}
+function truckOpts(type, sel, day, taken, skipJob) {
+  return (LIVE.trucks || []).filter(t => t.active !== false && t.type === type).map(t => { const busy = truckBusy(t.id, day, skipJob), used = taken.includes(t.id) && t.id !== sel;
+    return `<option value="${t.id}" ${t.id === sel ? "selected" : ""} ${busy || used ? "disabled" : ""}>${esc(t.unit)} · ${t.driver_id && LIVE.people[t.driver_id] ? esc(LIVE.people[t.driver_id]) : "no driver"}${busy ? " (busy that day)" : used ? " (on another line)" : ""}</option>`; }).join("");
+}
+function liveLinesCard(d) {
+  const ls = syncLines(d), pl = plant(d.plant), day = isoDate(dateOf(d.day)), taken = ls.map(l => l.truck).filter(Boolean);
+  return `<div class="card"><div class="row"><h2>Who starts where</h2><span class="muted num">${ls.length} truck${ls.length === 1 ? "" : "s"}</span></div>
+    ${ls.map((l, i) => `<div class="lnrow">
+      <label class="field">Truck<select data-ln="${i}:truck"><option value="">Any ${esc(TYPES[l.type].name.toLowerCase())} (first to accept)</option>${truckOpts(l.type, l.truck, day, taken)}</select></label>
+      <div class="grid2"><label class="field">Starts at<select data-ln="${i}:where">${placeOpts(pl, d.place, l.where)}</select></label>
+        <label class="field">Time<select data-ln="${i}:time"><option value="">${esc(d.day ? d.time : "Now")} (job start)</option>${LN_TIMES.map(t => `<option ${t === l.time ? "selected" : ""}>${t}</option>`).join("")}</select></label></div></div>`).join("")}
+    <p class="muted" style="font-size:12.5px">Name a truck to book it now; its driver gets an alert and confirms. "Any" spots go out to drivers, first to accept. Stagger plant times so trucks don't stack up at the scale.</p></div>`;
+}
+document.addEventListener("change", e => {
+  const el = e.target; if (!el.dataset || !el.dataset.ln || !ui.req || !ui.req.lines) return;
+  const [i, f] = el.dataset.ln.split(":"); if (ui.req.lines[+i]) { ui.req.lines[+i][f] = el.value; render(); }
+});
+// On the job page: lines still waiting for a truck, and the editor for any line
+function ljLines(r) {
+  const open = r.status !== "cancelled" && dayOff(r.day) >= 0;
+  const rows = jobLines(r).filter(l => !lineAsg(r, l)).map(l => { const t = l.truck_id && (LIVE.trucks || []).find(x => x.id === l.truck_id);
+    return `<div class="stack" style="gap:6px"><div class="row"><div><strong>${t ? esc(t.unit) + " · not booked yet" : "Any " + esc(TYPES[l.truck_type].name.toLowerCase())}</strong>
+        <div class="muted" style="font-size:13px">Starts at ${esc(lineWhere(r, l))} · <strong>${esc(to12(l.start_time || r.start_time))}</strong></div></div><span class="pill warn">Open</span></div>
+      ${LIVE.lnEdit === l.id ? lineEditor(r, l) : open ? `<button class="linkbtn" type="button" data-act="ln-edit:${l.id}" style="font-size:13.5px;justify-self:start">Book a truck or change</button>` : ""}</div>`; });
+  return rows.length ? `<div class="list" style="gap:12px;border-top:1px solid var(--line);padding-top:10px">${rows.join("")}</div>` : "";
+}
+function lineEditor(r, l) {
+  const x = ljDest(r), site = { lat: r.site_lat, lng: r.site_lng }, a = lineAsg(r, l), sel = whereOf(r, l), t = to12(l.start_time || r.start_time);
+  const taken = liveAsgs(r).map(q => q.truck_id);
+  return `<div class="lnrow">${a ? "" : `<label class="field">Truck<select id="le-truck"><option value="">Any ${esc(TYPES[l.truck_type].name.toLowerCase())} (open to drivers)</option>${truckOpts(l.truck_type, "", r.day, taken, r.id)}</select></label>`}
+    <div class="grid2"><label class="field">Starts at<select id="le-where">${placeOpts(x, site, sel, sel === "cur" ? `<option value="cur" selected>${esc(l.start_name)}</option>` : "")}</select></label>
+      <label class="field">Time<select id="le-time">${(LN_TIMES.includes(t) ? LN_TIMES : LN_TIMES.concat(t)).map(v => `<option ${v === t ? "selected" : ""}>${v}</option>`).join("")}</select></label></div>
+    <div class="grid2"><button class="btn small" type="button" data-act="ln-save:${l.id}" ${LIVE.busy ? "disabled" : ""}>${LIVE.busy ? "Saving…" : a ? "Save and tell the driver" : "Save"}</button><button class="btn small ghost" type="button" data-act="ln-edit:">Cancel</button></div></div>`;
+}
+const asgLine = (r, a) => jobLines(r).find(l => l.assignment_id === a.id);
+const asgStartTxt = (r, a) => asgLine(r, a) || a.start_at === "place" || a.start_time
+  ? ` · starts at ${a.start_at === "place" ? esc(a.start_name || "another place") : a.start_at === "plant" ? esc((ljDest(r) || {}).name || "the plant") : "the job site"} <strong>${esc(to12(asgTime(r, a)))}</strong>`
+  : r.plant_start || a.start_at === "plant" ? ` · starts at ${a.start_at === "plant" ? "the plant" : "the job site"}` : "";
+Object.assign(ACTS, {
+  "ln-edit": id => { LIVE.lnEdit = id || null; },
+  "ln-save": async id => {
+    const r = (LIVE.jobs || []).find(j => (j.job_starts || []).some(l => l.id === id)); if (!r || LIVE.busy) return false;
+    const l = r.job_starts.find(q => q.id === id), a = lineAsg(r, l), w = $("#le-where").value, tm = $("#le-time").value, tr = $("#le-truck") ? $("#le-truck").value : "";
+    const pf = w === "cur" ? { start_at: l.start_at, start_name: l.start_name, start_addr: l.start_addr, start_lat: l.start_lat, start_lng: l.start_lng } : placeFrom(w, ljDest(r));
+    const moved = pf.start_at !== l.start_at || pf.start_name !== l.start_name || to24(tm) !== String(l.start_time || r.start_time).slice(0, 5);
+    LIVE.busy = true; render();
+    let { error } = await LIVE.sb.rpc("set_line", { p_line: id, p_at: pf.start_at, p_time: to24(tm), p_name: pf.start_name, p_addr: pf.start_addr, p_lat: pf.start_lat, p_lng: pf.start_lng });
+    if (!error && tr) ({ error } = await LIVE.sb.rpc("book_line", { p_line: id, p_truck: tr }));
+    if (!error && a && moved) {
+      const where = pf.start_at === "site" ? "the job site" : pf.start_name;
+      await LIVE.sb.from("job_updates").insert({ job_id: r.id, text: `Start changed: ${(a.trucks && a.trucks.unit) || "your truck"} now starts at ${where} at ${tm}.`, created_by: LIVE.me.id, kind: "note" });
+      liveNotify("note", r.id);
+    }
+    if (!error && tr) liveNotify("booked", r.id);
+    LIVE.busy = false;
+    if (error) { toast(liveErr(error)); render(); return false; }
+    LIVE.lnEdit = null; await liveData(); toast(tr ? "Booked. The driver gets an alert to confirm." : a && moved ? "Saved. The driver was told." : "Saved."); render(); return false;
+  }
+});
 function liveReqSteps(d, html) {
   const part = {}; html.split(/<!--§(\w)-->/).forEach((v, i, a) => { if (i % 2) part[v] = a[i + 1]; });
   const n = reqTotal(), pt = d.place, pj = lproj(d.lproj), step = d.step === "when" ? 3 : d.step === "review" ? 4 : 2;
   const bar = `<div class="rqsteps">${[1, 2, 3].map(k => `<i class="${k <= Math.min(step, 3) ? "on" : ""}"></i>`).join("")}</div>`;
   const head = (eb, back, act) => `<button class="back" type="button" data-act="${act}">‹ ${back}</button>
     <div class="stack" style="gap:4px"><span class="eyebrow">${eb}</span>${bar}<h1>${esc(pj ? pj.name : pt.name)}</h1><p class="muted">${esc(pj ? pt.name + (pt.sub ? ", " + pt.sub : "") : pt.sub)}</p></div>`;
-  if (step === 2) return head("Request trucks · step 2 of 3 · trucks and trip", "Job site", "rq-back") + part.B + part.C + part.D + part.E + (part.F || "")
+  if (step === 2) return head("Request trucks · step 2 of 3 · trucks and trip", "Job site", "rq-back") + part.B + part.C + part.D + part.E
     + `<button class="btn pin" type="button" data-act="rq-step:when" ${n ? "" : "disabled"}>${n ? `Next: when and on site` : "Pick at least one truck"}</button>`;
-  if (step === 3) return head("Request trucks · step 3 of 3 · when and on site", "Trucks and trip", "rq-step:opt") + part.G + part.H + part.I
+  if (step === 3) return head("Request trucks · step 3 of 3 · when and on site", "Trucks and trip", "rq-step:opt") + part.G + liveLinesCard(d) + part.H + part.I
     + `<button class="btn pin" type="button" data-act="rq-step:review">Review</button>`;
   // Review: the whole request in a few lines, then send
-  const x = plant(d.plant), when = d.day === 0 ? "Today, right now" : `${dayName(d.day)} ${d.time}`, kind = kindOf({ kindIx: d.kind, kindText: d.kind >= BUILTIN_KINDS ? KINDS[d.kind] : null, material: d.material });
+  const x = plant(d.plant), when = d.day === 0 ? "Today, right now" : `${dayName(d.day)} ${to12(syncLines(d).map(l => to24(l.time || d.time)).sort()[0] || to24(d.time))}`, kind = kindOf({ kindIx: d.kind, kindText: d.kind >= BUILTIN_KINDS ? KINDS[d.kind] : null, material: d.material });
   const types = ON().filter(t => d.counts[t]).map(t => `${d.counts[t]} ${TYPES[t].name.toLowerCase()}${d.counts[t] === 1 ? "" : "s"}`).join(", ");
   const ds = d.dsp || {};
   return head("Request trucks · check and send", "When and on site", "rq-step:when") + `
@@ -6064,14 +6159,15 @@ function liveReqSteps(d, html) {
         <div class="row"><span>Job</span><span style="text-align:right">${esc(kind)}${x ? `<br><span class="muted" style="font-size:13px">${d.kind === 3 ? "Load at" : d.kind === 0 ? "Dump at" : "Plant:"} ${esc(x.name)}</span>` : ""}</span></div>
         <div class="row"><span>Job site</span><span style="text-align:right">${esc(pt.name)}${pt.sub ? `<br><span class="muted" style="font-size:13px">${esc(pt.sub)}</span>` : ""}</span></div>
         <div class="row"><span>Hours</span><span class="num">About ${d.hours}</span></div>
-        ${asphaltJob(d.kind) && d.plantN ? `<div class="row"><span>Start at the plant</span><span class="num">${d.plantN}</span></div>` : ""}
+        ${(syncLines(d), d.lines).map(l => { const t = l.truck && (LIVE.trucks || []).find(x => x.id === l.truck);
+          return `<div class="row"><span>${t ? `<strong>${esc(t.unit)}</strong>${t.driver_id && LIVE.people[t.driver_id] ? " · " + esc(LIVE.people[t.driver_id]) : ""}` : "Any " + esc(TYPES[l.type].name.toLowerCase())}</span><span style="text-align:right">${esc(reqWhereName(d, l.where))} · <strong>${esc(l.time || (d.day ? d.time : "now"))}</strong></span></div>`; }).join("")}
         ${ds.contact ? `<div class="row"><span>On site</span><span style="text-align:right">${esc(ds.contact)}${ds.phone ? " · " + esc(ds.phone) : ""}</span></div>` : ""}
         ${ds.staging ? `<div class="row"><span>Staging</span><span style="text-align:right">${esc(ds.staging)}</span></div>` : ""}
         ${ds.gate ? `<div class="row"><span>Gate</span><span style="text-align:right">${esc(ds.gate)}</span></div>` : ""}
         ${d.note ? `<div class="row"><span>Notes</span><span style="text-align:right">${esc(d.note)}</span></div>` : ""}
         <div class="row"><span>Project</span><span style="text-align:right">${esc(pj ? pj.name : (d.lproj || "new") === "new" ? "New: " + pt.name : "None")}</span></div></div>
       <div class="row" style="justify-content:flex-start;gap:14px"><button class="linkbtn" type="button" data-act="rq-step:opt" style="font-size:14px">Change trucks or trip</button><button class="linkbtn" type="button" data-act="rq-step:when" style="font-size:14px">Change day or details</button></div></div>
-    <p class="muted" style="font-size:13px">Drivers with a free truck of the right type get an alert as soon as you send it.</p>
+    <p class="muted" style="font-size:13px">${d.lines.some(l => l.truck) ? "Named trucks are booked now and their drivers get an alert to confirm. " : ""}${d.lines.some(l => !l.truck) ? "Drivers with a free truck of the right type get an alert for the open spots." : ""}</p>
     ${part.K}`;
 }
 // Step 1: the last few different jobs, one tap to repeat (same site, trucks, trip, on site), then pick the day
@@ -6297,7 +6393,7 @@ async function liveData() {
   const sb = LIVE.sb;
   const [pl, jb] = await Promise.all([
     sb.from("plants").select("id, name, addr, county, lat, lng, kinds, phone, recycle, site, use_for, mats, city"),
-    sb.from("jobs").select("*, job_needs(truck_type, count), assignments(id, status, truck_id, driver_id, truck_type, confirmed, start_at, check_in, check_out, hours, break_min, trucks(unit, type), profiles(full_name, phone), tickets(id, no, tons, at, photo_path, site), events(id, kind, at, note, lat, lng, source)), job_updates(id, text, created_at, kind, read_by)").neq("assignments.events.kind", "gps").order("day", { ascending: false }).limit(300)]);
+    sb.from("jobs").select("*, job_needs(truck_type, count), job_starts(id, seq, truck_type, truck_id, start_at, start_time, start_name, start_addr, start_lat, start_lng, assignment_id), assignments(id, status, truck_id, driver_id, truck_type, confirmed, start_at, start_time, start_name, start_addr, start_lat, start_lng, check_in, check_out, hours, break_min, trucks(unit, type), profiles(full_name, phone), tickets(id, no, tons, at, photo_path, site), events(id, kind, at, note, lat, lng, source)), job_updates(id, text, created_at, kind, read_by)").neq("assignments.events.kind", "gps").order("day", { ascending: false }).limit(300)]);
   if (pl.error || jb.error) { const e = pl.error || jb.error; if (isNet(e)) { LIVE.offline = true; obApply(); return; } LIVE.msg = "Couldn't load jobs: " + e.message; return; }
   LIVE.offline = false;
   const rows = pl.data.map(r => ({ ...r, county: r.county || "", recycle: !!r.recycle, use: r.use_for || undefined, mats: r.mats || undefined }));
@@ -6334,17 +6430,30 @@ async function liveSendRequest() {
     let projectId = d.lproj && d.lproj !== "new" && d.lproj !== "none" ? d.lproj : null;
     if ((d.lproj || "new") === "new") { const { data: np, error: pe } = await sb.from("projects").insert({ company_id: me.companyId, name: d.place.name, created_by: me.id }).select("id").single(); if (pe) throw pe; projectId = np.id; }
     const note = (d.note || "").trim(), steps = d.steps && cleanSteps(d.steps).length ? cleanSteps(d.steps) : null, now = new Date();
+    const lines = syncLines(d), base = d.day ? to24(d.time) : `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    const lt = l => l.time ? to24(l.time) : base, first = lines.map(lt).sort()[0] || base;   // the earliest truck sets the job's start
     const { data: j, error } = await sb.from("jobs").insert({
       company_id: me.companyId, created_by: me.id, project_id: projectId, name: d.place.name, kind: d.kind, kind_text: d.kind >= BUILTIN_KINDS ? KINDS[d.kind] : null,
       site_name: d.place.name, site_addr: d.place.sub || null, site_lat: d.place.lat, site_lng: d.place.lng, plant_id: pl ? pl.id : null,
-      day: isoDate(dateOf(d.day)), start_time: d.day ? to24(d.time) : `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`, hours: d.hours,
+      day: isoDate(dateOf(d.day)), start_time: first, hours: d.hours,
       material: d.kind === 0 || d.kind === 3 ? d.material : null, site_note: (d.siteNote || "").trim() || null, steps,
-      plant_start: asphaltJob(d.kind) ? Math.min(d.plantN, n) : 0, notes: note || null,
+      plant_start: lines.filter(l => l.where === "plant").length, notes: note || null,
       dispatch: { ...(d.dspMore || {}), ...(d.dsp || { contact: me.name, phone: me.phone || "" }), notes: note } }).select("id, ref").single();
     if (error) throw error;
     const { error: e2 } = await sb.from("job_needs").insert(ON().filter(t => d.counts[t]).map(t => ({ job_id: j.id, truck_type: t, count: d.counts[t] })));
     if (e2) throw e2;
-    liveNotify("new", j.id);
+    // Who starts where: save every line, then book the named trucks (one that can't be booked stays an open spot)
+    const { data: ls, error: e3 } = await sb.from("job_starts").insert(lines.map((l, i) => ({ job_id: j.id, seq: i, truck_type: l.type, start_time: lt(l), ...placeFrom(l.where, pl) }))).select("id, seq");
+    if (e3) throw e3;
+    let booked = 0; const bad = [];
+    for (const [i, l] of lines.entries()) if (l.truck) {
+      const { error: eb } = await sb.rpc("book_line", { p_line: ls.find(x => x.seq === i).id, p_truck: l.truck });
+      const u = ((LIVE.trucks || []).find(t => t.id === l.truck) || {}).unit || "A truck";
+      if (eb) bad.push(eb.message.includes(u) ? eb.message : `${u}: ${eb.message}`); else booked++;
+    }
+    if (booked) liveNotify("booked", j.id);
+    if (booked < lines.length) liveNotify("new", j.id);
+    if (bad.length) setTimeout(() => toast("Not booked, left open for drivers: " + bad.join("; ")), 2500);
     ui.req = null; LIVE.view = "job:" + j.id; LIVE.jobFrom = d.lproj && d.lproj !== "new" && d.lproj !== "none" ? d.lproj : null; await liveData();
     toast(`${j.ref} saved. Everyone at ${me.company} can see it.`);
   } catch (e) { toast("Couldn't save the request: " + (e.message || e)); }
@@ -6359,7 +6468,8 @@ Object.assign(ACTS, {
   "lj-again": id => { const r = (LIVE.jobs || []).find(x => x.id === id); if (!r) return false;
     const d = newReq(); Object.assign(d, { step: "opt", place: { name: r.site_name, sub: r.site_addr || "", lat: r.site_lat, lng: r.site_lng }, kind: r.kind, plant: r.plant_id || bestPlant({ lat: r.site_lat, lng: r.site_lng }, r.kind, r.material),
       counts: Object.fromEntries((r.job_needs || []).map(nd => [nd.truck_type, nd.count])), material: r.material || d.material, siteNote: r.site_note || "", steps: r.steps && r.steps.length ? r.steps.slice() : null,
-      hours: +r.hours || d.hours, time: to12(r.start_time), note: r.notes || "", plantN: r.plant_start || 0, day: 1, lproj: r.project_id || "none" });
+      hours: +r.hours || d.hours, time: to12(r.start_time), note: r.notes || "", plantN: r.plant_start || 0, day: 1, lproj: r.project_id || "none",
+      lines: jobLines(r).map(l => { const w = whereOf(r, l); return { type: l.truck_type, truck: l.truck_id || "", where: w === "cur" ? "site" : w, time: l.start_time && l.start_time.slice(0, 5) !== String(r.start_time).slice(0, 5) ? to12(l.start_time) : "" }; }) });
     liveReqDsp(d, r);
     ui.req = d; LIVE.view = null; loadGoogle(); window.scrollTo(0, 0); },
   "lj-cancel": async id => {

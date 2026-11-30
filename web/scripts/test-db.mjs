@@ -273,5 +273,44 @@ check(await count('admin', 'jobs') === 6 && await count('admin', 'profiles') ===
 await as('admin', `update public.profiles set status = 'approved' where user_id = '${u.newbie}'`);
 check((await db.query(`select status from public.profiles where user_id = $1`, [u.newbie])).rows[0].status === 'approved', 'admins approve people');
 
+// ── Who starts where ───────────────────────────────────────────────
+const LX1 = '00000000-0000-0000-0000-0000000000b1', LX2 = '00000000-0000-0000-0000-0000000000b2';
+await db.exec(`insert into public.trucks (id, company_id, unit, type) values ('${LX1}', '${C1}', 'LX1', 'w10'), ('${LX2}', '${C1}', 'LX2', 'w10')`);
+const sj = (await as('contractor', `insert into public.jobs (company_id, name, site_name, site_lat, site_lng, plant_id, day)
+  values ('${C1}', 'Lafayette', 'Mt Diablo Blvd', 37.89, -122.12, 'P03', current_date + 5) returning id`)).rows[0].id;
+await as('contractor', `insert into public.job_needs (job_id, truck_type, count) values ('${sj}', 'w10', 3)`);
+const ln = (await as('contractor', `insert into public.job_starts (job_id, seq, truck_type, truck_id, start_at, start_time, start_name) values
+  ('${sj}', 0, 'w10', '${LX1}', 'plant', '06:00', 'County Asphalt'), ('${sj}', 1, 'w10', '${LX2}', 'place', '06:15', 'Lucas yard'), ('${sj}', 2, 'w10', null, 'site', '07:00', null) returning id`)).rows.map(r => r.id);
+check(ln.length === 3, 'a foreman lists who starts where, line by line');
+check(await fails(() => as('contractor2', `insert into public.job_starts (job_id, truck_type) values ('${sj}', 'w10')`)), "nobody adds lines to another company's job");
+check(await fails(() => as('owner', `select public.book_line('${ln[0]}', '${LX1}')`)), "only the job's foreman books a named truck");
+check(await fails(() => as('contractor', `select public.book_line('${ln[0]}', '${T1}')`)), "a foreman can only name the company's own trucks");
+const b1 = (await as('contractor', `select public.book_line('${ln[0]}', '${LX1}') as id`)).rows[0].id;
+await as('contractor', `select public.book_line('${ln[1]}', '${LX2}')`);
+const ab1 = (await db.query(`select start_at, start_time::text t, start_name, confirmed from public.assignments where id = $1`, [b1])).rows[0];
+check(ab1.start_at === 'plant' && ab1.t === '06:00:00' && ab1.start_name === 'County Asphalt' && !ab1.confirmed, 'a named truck is booked with its own place and time, waiting to confirm');
+check(await fails(() => as('contractor', `select public.book_line('${ln[0]}', '${LX1}')`)), 'a line holds one truck');
+const soa = (await as('owner', `select public.accept_job('${sj}', '${T1}') as id`)).rows[0].id;
+const sao = (await db.query(`select start_at, start_time::text t from public.assignments where id = $1`, [soa])).rows[0];
+check(sao.start_at === 'site' && sao.t === '07:00:00', 'a driver accepting gets the open line: job site at 7:00');
+check((await db.query(`select status from public.jobs where id = $1`, [sj])).rows[0].status === 'booked', 'every line filled: the job is booked');
+const sj2 = (await as('contractor', `insert into public.jobs (company_id, name, site_name, site_lat, site_lng, day) values ('${C1}', 'Other', 'Other', 0, 0, current_date + 5) returning id`)).rows[0].id;
+await as('contractor', `insert into public.job_needs (job_id, truck_type, count) values ('${sj2}', 'w10', 1)`);
+const l2 = (await as('contractor', `insert into public.job_starts (job_id, truck_type, truck_id) values ('${sj2}', 'w10', '${LX1}') returning id`)).rows[0].id;
+check(await fails(() => as('contractor', `select public.book_line('${l2}', '${LX1}')`)), 'a truck already booked that day cannot be named on another job');
+await as('contractor', `select public.set_line('${ln[0]}', 'plant', '05:45', 'County Asphalt', null, null, null)`);
+check((await db.query(`select start_time::text t from public.assignments where id = $1`, [b1])).rows[0].t === '05:45:00', "changing a line's time changes the booked truck's time");
+check(await fails(() => as('owner', `select public.set_line('${ln[2]}', 'site', '05:00', null, null, null, null)`)), 'only the foreman changes a line');
+check(await fails(() => as('owner', `update public.assignments set start_time = '05:00' where id = '${soa}'`)), "a driver cannot change their own start time");
+const b2 = (await db.query(`select assignment_id from public.job_starts where id = $1`, [ln[1]])).rows[0].assignment_id;
+await as('contractor', `select public.leave_job('${b2}')`);
+const lf = (await db.query(`select truck_id, assignment_id, start_name from public.job_starts where id = $1`, [ln[1]])).rows[0];
+check(lf.truck_id === null && lf.assignment_id === null && lf.start_name === 'Lucas yard', "can't make it: the named line opens up with the same place and time");
+check((await db.query(`select status from public.jobs where id = $1`, [sj])).rows[0].status === 'searching', 'and the job takes trucks again');
+const lj = (await as('contractor', `insert into public.jobs (company_id, name, site_name, site_lat, site_lng, day) values ('${C1}', 'Held', 'Held', 0, 0, current_date + 6) returning id`)).rows[0].id;
+await as('contractor', `insert into public.job_needs (job_id, truck_type, count) values ('${lj}', 'w10', 1)`);
+await as('contractor', `insert into public.job_starts (job_id, truck_type, truck_id) values ('${lj}', 'w10', '${LX2}')`);
+check(await fails(() => as('owner', `select public.accept_job('${lj}', '${T1}')`)), 'a spot named for one truck is not open to others');
+
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll access rules hold.');
 process.exit(failed ? 1 : 0);
