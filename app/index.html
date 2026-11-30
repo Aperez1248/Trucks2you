@@ -608,6 +608,9 @@ button.psc { cursor: pointer; }
 .chip-s.done { background: var(--good-soft); color: var(--good); }
 .tkbig { font: 800 26px/1.1 var(--body) !important; text-align: center; min-height: 58px; letter-spacing: .5px; }
 label.btn { display: grid; place-items: center; cursor: pointer; }
+.netbar { display: grid; gap: 2px; background: #111; color: #fff; border-radius: 14px; padding: 10px 14px; font-size: 13.5px; line-height: 1.35; margin-bottom: 4px; }
+.netbar.wait { background: var(--act-bg); color: var(--act-deep); border: 1.5px solid var(--act); }
+.netbar .muted { color: inherit; opacity: .75; }
 .undobar { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(var(--tabh) + 14px + env(safe-area-inset-bottom, 0px)); width: min(440px, calc(100% - 28px)); background: #111; color: #fff; border-radius: 14px; padding: 12px 14px; display: flex; justify-content: space-between; align-items: center; gap: 10px; font: 700 14px/1.3 var(--body); z-index: 40; box-shadow: 0 6px 24px rgba(0,0,0,.25); }
 .undobar[hidden] { display: none; }
 .undobar button { background: none; border: 0; color: #7be495; font: 800 14px/1 var(--body); cursor: pointer; padding: 6px; }
@@ -4688,7 +4691,7 @@ function render() {
     if (ab) { const on = LIVE.st === "home" && me && me.name; ab.hidden = !on;
       if (on) { ab.textContent = me.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("");
         ab.setAttribute("aria-label", "Your account, " + me.name); ab.setAttribute("aria-current", LIVE.view === "acct" || (LIVE.tab === "me" && me.role !== "contractor") ? "page" : "false"); } }
-    $("#screen").innerHTML = liveScreen(); $("#screen").classList.add("form"); const tb = liveTabs();
+    $("#screen").innerHTML = (LIVE.st === "home" ? liveNetBanner() : "") + liveScreen(); $("#screen").classList.add("form"); const tb = liveTabs();
     $("#app").classList.toggle("notabs", !tb); $("#tabs").hidden = !tb; if (tb) $("#tabs").innerHTML = tb; liveMaps(); renderOverlay(); return; }
   document.querySelectorAll("[data-role]").forEach(b => b.setAttribute("aria-pressed", b.dataset.role === ui.role));
   const rb = document.querySelector(`[data-role="${ui.role}"]`); if (rb) $("#roleName").textContent = ui.welcome || ui.login || (ui.csu && !ui.csu.done) || (ui.bsu && !ui.bsu.done) ? "New user" : rb.textContent;
@@ -5182,15 +5185,15 @@ const tkTons = a => (a.tickets || []).reduce((s, t) => s + (+t.tons || 0), 0);
 const asgPillLive = a => a.status === "onsite" ? '<span class="pill live"><i></i>On the clock</span>' : a.status === "done" ? '<span class="pill good">Clocked out</span>' : a.confirmed ? '<span class="pill good">Confirmed</span>' : '<span class="pill info">Booked</span>';
 const asgTimes = a => { const n = (a.tickets || []).length;
   return `In ${tOf(a.check_in)}${a.check_out ? ` · out ${tOf(a.check_out)}${a.break_min ? ` · ${a.break_min} min break` : ""} · ${a.hours} hrs` : ` · <span class="lclock-s" data-since="${esc(a.check_in)}">${clockTxt(a.check_in)}</span>`} · ${n} load${n === 1 ? "" : "s"}${n ? ` · ${tkTons(a).toFixed(1)} t` : ""}`; };
-const tkThumb = t => t.photo_path && LIVE.photos[t.photo_path] ? `<a href="${esc(LIVE.photos[t.photo_path])}" target="_blank" rel="noopener"><img class="thumb" src="${esc(LIVE.photos[t.photo_path])}" alt="Ticket ${esc(t.no)}"></a>` : '<span class="thumb">no photo</span>';
+const tkThumb = t => t.localUrl ? `<img class="thumb" src="${t.localUrl}" alt="Ticket ${esc(t.no)}">` : t.photo_path && LIVE.photos[t.photo_path] ? `<a href="${esc(LIVE.photos[t.photo_path])}" target="_blank" rel="noopener"><img class="thumb" src="${esc(LIVE.photos[t.photo_path])}" alt="Ticket ${esc(t.no)}"></a>` : '<span class="thumb">no photo</span>';
 function ldWorkCard(r, a) {
   if (!a || r.status === "cancelled") return "";
   const n = dayOff(r.day), sp = startPlace(r, a), tk = (a.tickets || []).slice().sort((x, y) => String(x.at).localeCompare(String(y.at)));
   const numbered = tk.map((t, i) => ({ ...t, n: i + 1 })).reverse();
   if (a.status === "assigned") return n !== 0 ? "" : `<div class="card"><button class="btn" type="button" data-act="ld-in:${a.id}" ${LIVE.busy ? "disabled" : ""} style="min-height:56px;font-size:18px">${LIVE.busy ? "Clocking in…" : "Clock in"}</button>
       <span class="muted" style="font-size:12.5px">Tap when you get to ${esc(sp.what)}. Allow location if your phone asks.</span></div>`;
-  const list = tk.length ? `<div class="list">${numbered.map(t => `<div class="row"><div class="row" style="justify-content:flex-start">${tkThumb(t)}<div><strong class="num">Load ${t.n} · #${esc(t.no)}</strong><div class="muted" style="font-size:13px">${tOf(t.at)}${t.site ? " · " + esc(t.site) : ""}</div></div></div>
-      <div class="row" style="gap:10px;flex:none"><span class="num">${t.tons != null ? (+t.tons).toFixed(1) + " t" : ""}</span>${a.status === "onsite" ? `<button class="linkbtn" type="button" data-act="ld-tdel:${t.id}" aria-label="Delete ticket ${esc(t.no)}" style="font-size:13px;color:var(--bad)">✕</button>` : ""}</div></div>`).join("")}</div>` : "";
+  const list = tk.length ? `<div class="list">${numbered.map(t => `<div class="row"><div class="row" style="justify-content:flex-start">${tkThumb(t)}<div><strong class="num">Load ${t.n} · #${esc(t.no)}</strong><div class="muted" style="font-size:13px">${tOf(t.at)}${t.site ? " · " + esc(t.site) : ""}${t.pending ? ' · <span class="act-ink">waiting for signal</span>' : ""}</div></div></div>
+      <div class="row" style="gap:10px;flex:none"><span class="num">${t.tons != null ? (+t.tons).toFixed(1) + " t" : ""}</span>${a.status === "onsite" && !t.pending ? `<button class="linkbtn" type="button" data-act="ld-tdel:${t.id}" aria-label="Delete ticket ${esc(t.no)}" style="font-size:13px;color:var(--bad)">✕</button>` : ""}</div></div>`).join("")}</div>` : "";
   if (a.status === "done") return `<div class="card"><div class="row"><h2>Day done</h2><span class="pill good">Clocked out</span></div>
       <div class="sum"><div class="row"><span>In</span><span class="num">${tOf(a.check_in)}</span></div><div class="row"><span>Out</span><span class="num">${tOf(a.check_out)}</span></div>
         ${a.break_min ? `<div class="row"><span>Break</span><span class="num">${a.break_min} min</span></div>` : ""}
@@ -5246,13 +5249,15 @@ Object.assign(ACTS, {
   "tk-open": aid => { LIVE.tkOpen = aid; LIVE.tkPhoto = null; },
   "tk-close": () => { LIVE.tkOpen = null; LIVE.tkPhoto = null; },
   "ld-in": async aid => { if (LIVE.busy) return false; LIVE.busy = true; render();
-    const g = await geoOnce(), { error } = await LIVE.sb.rpc("clock_in", { p_asg: aid, p_lat: g ? g.lat : null, p_lng: g ? g.lng : null });
+    const g = navigator.onLine ? await geoOnce() : null, { error } = navigator.onLine ? await LIVE.sb.rpc("clock_in", { p_asg: aid, p_lat: g ? g.lat : null, p_lng: g ? g.lng : null }) : { error: { message: "Failed to fetch" } };
+    if (error && isNet(error)) { LIVE.busy = false; await obAdd({ type: "in", aid, data: { p_lat: g ? g.lat : null, p_lng: g ? g.lng : null } }); toast(`Clocked in at ${tOf(new Date().toISOString())} (saved, no signal).`); render(); return false; }
     LIVE.busy = false; await liveData();
     toast(error ? liveErr(error) : `Clocked in at ${tOf(new Date().toISOString())}.${g ? "" : " (No location: that's OK, it's marked as tapped.)"}`); render(); return false; },
   "ld-out": async aid => {
     if (LIVE.confirm !== aid + ":out") { LIVE.confirm = aid + ":out"; render(); return false; }
     LIVE.confirm = null; LIVE.busy = true; render();
-    const g = await geoOnce(), { data: h, error } = await LIVE.sb.rpc("clock_out", { p_asg: aid, p_lat: g ? g.lat : null, p_lng: g ? g.lng : null });
+    const g = navigator.onLine ? await geoOnce() : null, { data: h, error } = navigator.onLine ? await LIVE.sb.rpc("clock_out", { p_asg: aid, p_lat: g ? g.lat : null, p_lng: g ? g.lng : null }) : { error: { message: "Failed to fetch" } };
+    if (error && isNet(error)) { LIVE.busy = false; await obAdd({ type: "out", aid, data: { p_lat: g ? g.lat : null, p_lng: g ? g.lng : null } }); toast(`Clocked out at ${tOf(new Date().toISOString())} (saved, no signal).`); render(); return false; }
     LIVE.busy = false; if (!error) { const r0 = (LIVE.jobs || []).find(x => liveAsgs(x).some(a => a.id === aid)); if (r0) liveNotify("ready", r0.id); }
     await liveData(); toast(error ? liveErr(error) : `Clocked out. ${h} hours today.`); render(); return false; },
   "ld-ticket": async aid => {
@@ -5261,16 +5266,23 @@ Object.assign(ACTS, {
     const tons = tonsTxt ? parseFloat(tonsTxt) : null;
     if (tonsTxt && (isNaN(tons) || tons <= 0 || tons > 60)) { toast("Check the tons."); return false; }
     LIVE.busy = true; render(); $("#tk-no").value = no; $("#tk-tons").value = tonsTxt;
+    let blob = null; const site0 = (() => { const r0 = (LIVE.jobs || []).find(x => liveAsgs(x).some(a => a.id === aid)), x0 = r0 && ljDest(r0); return x0 ? x0.name : null; })();
     try {
       let path = null;
-      if (file) { const blob = await shrinkPhoto(file); path = `${aid}/${Date.now().toString(36)}.jpg`;
+      if (file) blob = await shrinkPhoto(file);
+      if (!navigator.onLine) throw new TypeError("Failed to fetch");
+      if (blob) { path = `${aid}/${Date.now().toString(36)}.jpg`;
         const up = await LIVE.sb.storage.from("tickets").upload(path, blob, { contentType: "image/jpeg", upsert: false }); if (up.error) throw up.error; }
       const r = (LIVE.jobs || []).find(x => liveAsgs(x).some(a => a.id === aid)), x = r && ljDest(r);
       const { data: tkRow, error } = await LIVE.sb.from("tickets").insert({ assignment_id: aid, no, tons, photo_path: path, site: x ? x.name : null }).select("id").single();
       if (error) throw error;
       LIVE.tkOpen = null; LIVE.tkPhoto = null; await liveData();
       showUndo(`Ticket #${no} saved`, async () => { await LIVE.sb.from("tickets").delete().eq("id", tkRow.id); await liveData(); render(); });
-    } catch (e) { toast("Couldn't save the ticket: " + (e.message || e) + ". Check your signal and try again."); }
+    } catch (e) {
+      if (isNet(e)) { await obAdd({ type: "ticket", aid, data: { no, tons, site: site0 }, blob });
+        LIVE.tkOpen = null; LIVE.tkPhoto = null; toast(`No signal: ticket #${no} is saved on your phone. It sends by itself when you have signal.`); }
+      else toast("Couldn't save the ticket: " + (e.message || e) + ".");
+    }
     LIVE.busy = false; render(); return false; },
   "ld-tdel": async tid => {
     const t = (LIVE.jobs || []).flatMap(r => liveAsgs(r).flatMap(a => (a.tickets || []).map(x => ({ ...x, aid: a.id })))).find(x => x.id === tid); if (!t) return false;
@@ -5361,12 +5373,17 @@ Object.assign(ACTS, {
   "ld-status": async (aid, k) => {
     const r = (LIVE.jobs || []).find(x => liveAsgs(x).some(a => a.id === aid)); if (!r) return false;
     const g = await livePos(), lab = statusLabels(r)[+k];
-    const { data: ev, error } = await LIVE.sb.from("events").insert({ assignment_id: aid, kind: "status:" + k, note: lab, source: g ? "gps" : "tap", lat: g ? g.lat : null, lng: g ? g.lng : null }).select("id").single();
+    const row = { assignment_id: aid, kind: "status:" + k, note: lab, source: g ? "gps" : "tap", lat: g ? g.lat : null, lng: g ? g.lng : null };
+    const { data: ev, error } = navigator.onLine ? await LIVE.sb.from("events").insert(row).select("id").single() : { error: { message: "Failed to fetch" } };
+    if (error && isNet(error)) { const q = await obAdd({ type: "event", aid, data: row }); render();
+      showUndo(`${lab} · ${tOf(new Date().toISOString())} · saved, no signal`, async () => { await obDel(q.id); render(); }); return false; }
     if (error) { toast(liveErr(error)); return false; } await liveData(); render();
     showUndo(`${lab} · ${tOf(new Date().toISOString())}`, async () => { const { error: e2 } = await LIVE.sb.from("events").delete().eq("id", ev.id); if (e2) toast(liveErr(e2)); await liveData(); render(); });
     return false; },
   "ld-break": async (aid, which) => {
-    const { error } = await LIVE.sb.from("events").insert({ assignment_id: aid, kind: which === "end" ? "break_end" : "break_start", source: "tap" });
+    const row = { assignment_id: aid, kind: which === "end" ? "break_end" : "break_start", source: "tap" };
+    const { error } = navigator.onLine ? await LIVE.sb.from("events").insert(row) : { error: { message: "Failed to fetch" } };
+    if (error && isNet(error)) { await obAdd({ type: "event", aid, data: row }); toast(which === "end" ? "Break over (saved, no signal)." : "Break started (saved, no signal)."); render(); return false; }
     if (error) { toast(liveErr(error)); return false; } await liveData(); toast(which === "end" ? "Break over. Back on the clock." : "Break started. Break time isn't paid."); render(); return false; },
   "ju-send": async jid => {
     const text = ($("#ju-text").value || "").trim(); if (!text) { toast("Write the note first."); return false; }
@@ -6063,6 +6080,81 @@ Object.assign(ACTS, {
   "rq-step": st => { if (st === "when" && !reqTotal()) { toast("Pick at least one truck."); return false; } ui.req.step = st; window.scrollTo(0, 0); },
   "rq-repeat": id => { act("lj-again", id); if (ui.req) { ui.req.step = "when"; ui.req.day = 1; } window.scrollTo(0, 0); }
 });
+/* ---------- Works with no signal ----------
+   Taps, breaks, tickets (with the photo), clock in and clock out are kept on the phone (IndexedDB) when there's no
+   signal, shown on screen as if sent, and sent in order when signal comes back, with the time they really happened.
+   The app also keeps a copy of the day's jobs, so it opens with no signal. */
+const isNet = e => !navigator.onLine || /failed to fetch|load failed|networkerror|network request failed|network connection|timed out|fetch/i.test(String((e && (e.message || e.name)) || e));
+const OB = { db: null, seq: Date.now() };
+function obOpen() {
+  if (OB.db) return Promise.resolve(OB.db);
+  return new Promise((res, rej) => { const r = indexedDB.open("t2u-outbox", 1); r.onupgradeneeded = () => r.result.createObjectStore("q", { keyPath: "id" }); r.onsuccess = () => { OB.db = r.result; res(OB.db); }; r.onerror = () => rej(r.error); });
+}
+async function obAll() { try { const d = await obOpen(); return await new Promise(res => { const r = d.transaction("q").objectStore("q").getAll(); r.onsuccess = () => res((r.result || []).filter(x => x.uid === (LIVE.me && LIVE.me.id)).sort((a, b) => a.seq - b.seq)); r.onerror = () => res([]); }); } catch (e) { return []; } }
+async function obDel(id) { try { const d = await obOpen(); await new Promise(res => { const t = d.transaction("q", "readwrite"); t.objectStore("q").delete(id); t.oncomplete = res; t.onerror = res; }); } catch (e) {} await obCount(); }
+async function obAdd(x) {
+  const item = { ...x, id: "q" + Date.now().toString(36) + Math.random().toString(36).slice(2, 6), seq: ++OB.seq, uid: LIVE.me.id, at: new Date().toISOString() };
+  const d = await obOpen(); await new Promise((res, rej) => { const t = d.transaction("q", "readwrite"); t.objectStore("q").put(item); t.oncomplete = res; t.onerror = () => rej(t.error); });
+  await obCount(); obApply(); return item;
+}
+async function obCount() { LIVE.obItems = await obAll(); LIVE.qn = LIVE.obItems.length; }
+// Show what's waiting as if it were already sent (on the copy of the jobs in memory)
+function obApply() {
+  (LIVE.obItems || []).forEach(q => {
+    const r = (LIVE.jobs || []).find(x => (x.assignments || []).some(a => a.id === q.aid)); if (!r) return;
+    const a = r.assignments.find(y => y.id === q.aid);
+    if (q.type === "event" && !(a.events || []).some(e => e.id === q.id)) (a.events ||= []).push({ ...q.data, id: q.id, at: q.at, pending: true });
+    if (q.type === "ticket" && !(a.tickets || []).some(t => t.id === q.id)) (a.tickets ||= []).push({ id: q.id, no: q.data.no, tons: q.data.tons, site: q.data.site, at: q.at, pending: true, localUrl: q.blob ? (OB.urls ||= {})[q.id] || (OB.urls[q.id] = URL.createObjectURL(q.blob)) : null });
+    if (q.type === "in" && a.status === "assigned") { a.status = "onsite"; a.check_in = q.at; }
+    if (q.type === "out" && a.status === "onsite") { a.status = "done"; a.check_out = q.at; a.hours = Math.round(Math.max(0, (new Date(q.at) - new Date(a.check_in)) / 60000 - brMin(a)) / 60 * 4) / 4; a.break_min = brMin(a); }
+  });
+}
+// Send what's waiting, in order. Stops at the first "still no signal"; drops (and reports) anything the server turns down.
+async function obFlush() {
+  if (OB.busy || !LIVE.sb || !LIVE.me || !LIVE.me.id || !navigator.onLine) return;
+  const items = await obAll(); if (!items.length) { LIVE.qn = 0; return; }
+  OB.busy = true; let sent = 0; const refused = [];
+  for (const q of items) {
+    let error = null;
+    try {
+      if (q.type === "event") ({ error } = await LIVE.sb.from("events").insert({ ...q.data, at: q.at }));
+      else if (q.type === "ticket") {
+        let path = null;
+        if (q.blob) { path = `${q.aid}/${q.id}.jpg`; const up = await LIVE.sb.storage.from("tickets").upload(path, q.blob, { contentType: "image/jpeg", upsert: true }); if (up.error) error = up.error; }
+        if (!error) ({ error } = await LIVE.sb.from("tickets").insert({ assignment_id: q.aid, no: q.data.no, tons: q.data.tons, site: q.data.site, photo_path: path, at: q.at }));
+      }
+      else if (q.type === "in") ({ error } = await LIVE.sb.rpc("clock_in", { p_asg: q.aid, ...q.data, p_at: q.at }));
+      else if (q.type === "out") ({ error } = await LIVE.sb.rpc("clock_out", { p_asg: q.aid, ...q.data, p_at: q.at }));
+    } catch (e) { error = e; }
+    if (error && isNet(error)) break;
+    if (error) refused.push(liveErr(error));
+    else { sent++; if (q.type === "out") { const r0 = (LIVE.jobs || []).find(x => liveAsgs(x).some(a => a.id === q.aid)); if (r0) liveNotify("ready", r0.id); } }
+    await obDel(q.id);
+  }
+  OB.busy = false;
+  if (sent || refused.length) { await liveData(); render();
+    toast(refused.length ? `${refused.length} saved item${refused.length === 1 ? " wasn't" : "s weren't"} accepted: ${refused[0]}` : `Signal's back: sent ${sent} thing${sent === 1 ? "" : "s"} saved on your phone.`); }
+}
+addEventListener("online", () => { if (LIVE.on) { obFlush(); liveData().then(render); } });
+addEventListener("offline", () => { if (LIVE.on) { LIVE.offline = true; render(); } });
+setInterval(() => { if (LIVE.on && LIVE.qn) obFlush(); }, 30000);
+document.addEventListener("visibilitychange", () => { if (LIVE.on && !document.hidden && LIVE.qn) obFlush(); });
+function liveNetBanner() {
+  const n = LIVE.qn || 0, off = !navigator.onLine || LIVE.offline;
+  if (!n && !off) return "";
+  return `<div class="netbar${n ? " wait" : ""}"><strong>${off ? "No signal" : "Sending…"}</strong><span>${n ? `${n} thing${n === 1 ? "" : "s"} saved on this phone. ${off ? "They send by themselves when signal comes back." : ""}` : "You can keep working. Taps, tickets and clocking in or out are saved on your phone."}</span>${LIVE.cacheAt && off ? `<span class="muted" style="font-size:12px">Jobs as of ${tOf(LIVE.cacheAt)}</span>` : ""}</div>`;
+}
+// A copy of recent and upcoming jobs, kept on the phone for opening with no signal
+function liveCacheSave(plantRows) {
+  try { const keep = (LIVE.jobs || []).filter(r => dayOff(r.day) >= -2);
+    localStorage.setItem("t2u-cache", JSON.stringify({ uid: LIVE.me.id, at: new Date().toISOString(), me: LIVE.me, jobs: keep, plants: plantRows })); } catch (e) {}
+}
+function liveCacheLoad(uid) {
+  try { const c = JSON.parse(localStorage.getItem("t2u-cache") || "null"); if (!c || c.uid !== uid) return false;
+    LIVE.me = c.me; LIVE.jobs = c.jobs; LIVE.cacheAt = c.at; LIVE.offline = true;
+    PLANTS.length = 0; PLANTS.push(...c.plants.filter(r => !r.site)); SITES.length = 0; SITES.push(...c.plants.filter(r => r.site));
+    obCount().then(() => { obApply(); render(); }); return true; } catch (e) { return false; }
+}
 /* ---------- Undo: a black bar for a few seconds after a tap, instead of "Tap again" ---------- */
 let undoT = 0;
 function showUndo(text, fn) {
@@ -6199,11 +6291,13 @@ async function liveData() {
   const [pl, jb] = await Promise.all([
     sb.from("plants").select("id, name, addr, county, lat, lng, kinds, phone, recycle, site, use_for, mats, city"),
     sb.from("jobs").select("*, job_needs(truck_type, count), assignments(id, status, truck_id, driver_id, truck_type, confirmed, start_at, check_in, check_out, hours, break_min, trucks(unit, type), profiles(full_name, phone), tickets(id, no, tons, at, photo_path, site), events(id, kind, at, note, lat, lng, source)), job_updates(id, text, created_at, kind, read_by)").neq("assignments.events.kind", "gps").order("day", { ascending: false }).limit(300)]);
-  if (pl.error || jb.error) { LIVE.msg = "Couldn't load jobs: " + (pl.error || jb.error).message; return; }
+  if (pl.error || jb.error) { const e = pl.error || jb.error; if (isNet(e)) { LIVE.offline = true; obApply(); return; } LIVE.msg = "Couldn't load jobs: " + e.message; return; }
+  LIVE.offline = false;
   const rows = pl.data.map(r => ({ ...r, county: r.county || "", recycle: !!r.recycle, use: r.use_for || undefined, mats: r.mats || undefined }));
   PLANTS.length = 0; PLANTS.push(...rows.filter(r => !r.site));
   SITES.length = 0; SITES.push(...rows.filter(r => r.site));
   LIVE.jobs = jb.data;
+  liveCacheSave(rows);
   { const t0 = new Date(); t0.setHours(0, 0, 0, 0);
     const { data: pg } = await sb.from("events").select("assignment_id, lat, lng, at").eq("kind", "gps").gte("at", t0.toISOString()).order("at", { ascending: false }).limit(1000);
     LIVE.pings = {}; (pg || []).forEach(e => { if (!LIVE.pings[e.assignment_id]) LIVE.pings[e.assignment_id] = e; }); }
@@ -6218,6 +6312,7 @@ async function liveData() {
   // Recent job sites (for "Where's the job?") and dump/load sites used before, newest first
   const seen = new Set(); PLACES.length = 0;
   jb.data.forEach(r => { const k = r.site_name + "|" + (r.site_addr || ""); if (!seen.has(k) && PLACES.length < 8) { seen.add(k); PLACES.push({ name: r.site_name, sub: r.site_addr || "", lat: r.site_lat, lng: r.site_lng }); } });
+  obApply();
   S.usedSites = { dump: [...new Set(jb.data.filter(r => r.kind === 0 && r.plant_id).map(r => r.plant_id))], load: [...new Set(jb.data.filter(r => r.kind === 3 && r.plant_id).map(r => r.plant_id))] };
 }
 async function liveSendRequest() {
@@ -6274,6 +6369,7 @@ document.addEventListener("visibilitychange", () => { if (LIVE.on && !document.h
 async function liveLoad(user) {
   LIVE.uid = user.id;
   const { data: p, error } = await LIVE.sb.from("profiles").select("full_name, phone, email, role, status, company_id, companies(name, kind)").eq("user_id", user.id).maybeSingle();
+  if (error && isNet(error) && liveCacheLoad(user.id)) { LIVE.st = "home"; return; }
   if (error) { LIVE.st = "error"; LIVE.msg = "Couldn't load your account: " + error.message; return; }
   if (!p) { LIVE.me = { email: user.email }; LIVE.st = "noprofile"; return; }
   if (p.status !== "approved") { LIVE.me = { email: user.email }; LIVE.st = "noprofile"; LIVE.msg = p.status === "suspended" ? "You've been removed from this company's Trucks2U. Ask the foreman if that's a mistake." : ""; return; }
@@ -6291,6 +6387,7 @@ async function liveSession(session) {
   await liveLoad(session.user); LIVE.fromLink = false;
   if (LIVE.openJob && LIVE.st === "home") { LIVE.view = "job:" + LIVE.openJob; LIVE.openJob = null; }
   livePushState();
+  obCount().then(() => { obApply(); render(); obFlush(); });
   if (LIVE.join && (LIVE.st === "noprofile" || (LIVE.me && !LIVE.me.companyId))) { if (LIVE.madeName !== undefined || LIVE.inv) { LIVE.st = "join"; await liveInviteInfo(); if (LIVE.inv && LIVE.inv.ok && LIVE.madeName !== undefined) { await ACTS["jn-go"](); return; } } else { LIVE.st = "join"; liveInviteInfo(); } }
   render();
 }

@@ -10,9 +10,12 @@
 //   left      a driver can't make it          → the company's foremen
 //   ready     every truck has clocked out     → the company's foremen
 //   test      "Send me a test"                → the person asking
+//   remind    every hour from Supabase Cron   → at 6 PM California time, drivers booked for tomorrow
+//                                                who haven't confirmed (needs the CRON_SECRET secret)
 //
 // Deploy in Supabase: Edge Functions → Deploy a new function → name it "notify", paste this file.
-// Keep "Verify JWT" ON. It uses the VAPID_* secrets already saved for the old push function.
+// Turn "Verify JWT" OFF: this function checks the sign-in itself, and the hourly reminder call has no sign-in.
+// Secrets: the VAPID_* ones (already saved) and CRON_SECRET (set with npm run setup-reminders).
 import webpush from "npm:web-push@3.6.7";
 import { createClient } from "npm:@supabase/supabase-js@2.45.4";
 
@@ -23,7 +26,7 @@ const db = createClient(Deno.env.get("SUPABASE_URL")!, Deno.env.get("SUPABASE_SE
 const cors = (origin: string | null) => ({
   "Access-Control-Allow-Origin": origin && ALLOWED.includes(origin) ? origin : ALLOWED[0],
   "Access-Control-Allow-Methods": "POST, OPTIONS",
-  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info",
+  "Access-Control-Allow-Headers": "authorization, apikey, content-type, x-client-info, x-cron-secret",
   "Vary": "Origin",
 });
 const json = (body: unknown, status: number, h: Record<string, string>) => new Response(JSON.stringify(body), { status, headers: { ...h, "content-type": "application/json" } });
@@ -41,10 +44,42 @@ function when(day: string, start: string) {
 const KIND = ["Off haul", "Deliver asphalt", "Grindings out, asphalt in", "Deliver"];
 const TYPE = { w10: "dump truck", sd: "super dump" } as Record<string, string>;
 
+// Night-before reminders: at 6 PM in California, each driver booked for tomorrow who hasn't confirmed
+async function remind(force: boolean) {
+  const la = new Date(new Date().toLocaleString("en-US", { timeZone: "America/Los_Angeles" }));
+  if (!force && la.getHours() !== 18) return { skipped: "not 6 PM in California" };
+  const t = new Date(la); t.setDate(t.getDate() + 1);
+  const tomorrow = `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, "0")}-${String(t.getDate()).padStart(2, "0")}`;
+  const { data: rows } = await db.from("assignments").select("driver_id, jobs!inner(id, day, start_time, site_name, status)")
+    .eq("jobs.day", tomorrow).eq("status", "assigned").eq("confirmed", false).not("driver_id", "is", null);
+  let sent = 0, people = 0;
+  for (const r of (rows || []).filter((x: { jobs: { status: string } }) => x.jobs.status !== "cancelled")) {
+    const j = r.jobs as { id: string; day: string; start_time: string; site_name: string };
+    const msg = { title: `${when(j.day, j.start_time)}: are you still coming?`, body: `${j.site_name}. Tap to confirm, or say you can't make it.`, url: `./#job=${j.id}`, tag: `remind-${j.id}` };
+    const { data: subs } = await db.from("push_subscriptions").select("endpoint, keys").eq("user_id", r.driver_id);
+    people++;
+    for (const s of subs || []) {
+      try { await webpush.sendNotification({ endpoint: s.endpoint, keys: s.keys } as webpush.PushSubscription, JSON.stringify(msg), { TTL: 12 * 3600 }); sent++; }
+      catch (e) { const c = (e as { statusCode?: number }).statusCode; if (c === 404 || c === 410) await db.from("push_subscriptions").delete().eq("endpoint", s.endpoint); }
+    }
+  }
+  return { day: tomorrow, people, sent };
+}
+
 Deno.serve(async req => {
   const origin = req.headers.get("origin"), h = cors(origin);
   if (req.method === "OPTIONS") return new Response(null, { status: 204, headers: h });
   if (req.method !== "POST") return json({ error: "Not allowed" }, 405, h);
+
+  // The hourly call from Supabase Cron (night-before reminders). Only with the shared secret.
+  const cronSecret = Deno.env.get("CRON_SECRET");
+  if (req.headers.get("x-cron-secret")) {
+    if (!cronSecret || req.headers.get("x-cron-secret") !== cronSecret) return json({ error: "Not allowed" }, 403, h);
+    let b: { event?: string; force?: boolean } = {};
+    try { b = await req.json(); } catch { /* empty body */ }
+    if (b.event !== "remind") return json({ error: "Unknown event" }, 400, h);
+    return json(await remind(!!b.force), 200, h);
+  }
 
   // Who is asking (the signed-in person's token)
   const token = (req.headers.get("authorization") || "").replace(/^Bearer\s+/i, "");

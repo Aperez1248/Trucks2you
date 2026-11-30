@@ -194,6 +194,23 @@ check(await count('contractor', 'events', `kind = 'clock_in' and assignment_id =
 await as('driver', `delete from public.events where id = ${tapId}`);
 check(await count('contractor', 'events', `id = ${tapId}`) === 0, 'a driver undoes their own recent tap');
 
+// ── No signal: times sent later ────────────────────────────────────
+const oj = (await as('contractor', `insert into public.jobs (company_id, name, site_name, site_lat, site_lng, day, kind) values ('${C1}', 'Offline', 'x', 0, 0, public.t2u_today(), 0) returning id`)).rows[0];
+await as('contractor', `insert into public.job_needs (job_id, truck_type, count) values ('${oj.id}', 'w10', 1)`);
+await db.exec(`update public.trucks set driver_id = '${u.driver2}' where id = '${C1T}'`);
+await db.exec(`update public.profiles set company_id = '${C1}' where user_id = '${u.driver2}'`);
+const oa = (await as('driver2', `select public.accept_job('${oj.id}', '${C1T}') as id`)).rows[0].id;
+check(await fails(() => as('driver2', `select public.clock_in('${oa}', null, null, now() - interval '13 hours')`)), "a time sent later can't be more than 12 hours old");
+check(await fails(() => as('driver2', `select public.clock_in('${oa}', null, null, now() + interval '1 hour')`)), "or in the future");
+await as('driver2', `select public.clock_in('${oa}', null, null, now() - interval '3 hours')`);
+const oci = (await db.query(`select check_in < now() - interval '2 hours 59 minutes' as ok from public.assignments where id = $1`, [oa])).rows[0].ok;
+check(oci, 'clocking in with no signal keeps the real time');
+check(/no signal/.test((await db.query(`select note from public.events where assignment_id = $1 and kind = 'clock_in'`, [oa])).rows[0].note), 'and notes it was sent later');
+check(await fails(() => as('driver2', `select public.clock_out('${oa}', null, null, now() - interval '4 hours')`)), "clock-out can't be before clock-in");
+const oh = (await as('driver2', `select public.clock_out('${oa}', null, null, now() - interval '30 minutes') as h`)).rows[0].h;
+check(Number(oh) === 2.5, 'clocking out later with the real time: 2.5 hours = ' + oh);
+await db.exec(`update public.trucks set driver_id = '${u.contractor}' where id = '${C1T}'; update public.profiles set company_id = null where user_id = '${u.driver2}'`);
+
 // ── Approve the day ────────────────────────────────────────────────
 check((await db.query(`select break_min from public.assignments where id = $1`, [ta])).rows[0].break_min === 45, 'clock-out keeps the break minutes');
 check(await fails(() => as('driver', `select public.fix_hours('${ta}', now() - interval '9 hours', now(), 30, 'x')`)), "drivers can't fix their own hours");
@@ -252,7 +269,7 @@ check((await db.query(`select status from public.profiles where user_id = $1`, [
 check(await fails(() => as('contractor2', `select public.team_remove('${u.contractor}')`)), "nobody removes people from another company");
 
 // ── Admins ─────────────────────────────────────────────────────────
-check(await count('admin', 'jobs') === 5 && await count('admin', 'profiles') === 8, 'admins see everyone and every job');
+check(await count('admin', 'jobs') === 6 && await count('admin', 'profiles') === 8, 'admins see everyone and every job');
 await as('admin', `update public.profiles set status = 'approved' where user_id = '${u.newbie}'`);
 check((await db.query(`select status from public.profiles where user_id = $1`, [u.newbie])).rows[0].status === 'approved', 'admins approve people');
 
