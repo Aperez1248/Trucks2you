@@ -688,6 +688,10 @@ main.office .lnreq { grid-template-columns: 1.2fr 1.2fr 1fr; align-items: end; }
 .jdays button .num { font-weight: 700; color: var(--muted); }
 .btn.pin:not(.ghost):not(.danger), .btn.good { background: #2f9a64; color: #fff; }
 .jband .rqsteps i { background: rgba(0,0,0,.1); } .jband .rqsteps i.on { background: #2f9a64; }
+.jdays.three { grid-template-columns: repeat(3, 1fr); }
+.jrow { border-left: 4px solid #d9d9d9 !important; padding-left: 12px !important; border-top: 0 !important; margin-top: 6px; border-radius: 2px; }
+.jrow.g { border-left-color: #8fd0ac !important; } .jrow.a { border-left-color: #f3cd84 !important; } .jrow.r { border-left-color: #eba79f !important; }
+.tav { width: 36px; height: 36px; border-radius: 50%; background: var(--fg); color: var(--surface); font: 800 13px/36px var(--body); text-align: center; flex: none; }
 .tksaved { background: var(--good-soft); color: var(--good); border-radius: 10px; padding: 9px 12px; font-weight: 800; font-size: 14px; }
 .tkbig { font: 800 26px/1.1 var(--body) !important; text-align: center; min-height: 58px; letter-spacing: .5px; }
 label.btn { display: grid; place-items: center; cursor: pointer; }
@@ -5159,6 +5163,7 @@ function liveJobPage(r) {
     ${sec}
     ${jpGo(r, g)}`;
 }
+const initials = nm => String(nm || "").trim().split(/\s+/).filter(Boolean).map(w => w[0]).join("").slice(0, 2).toUpperCase() || "?";
 // Every screen opens with a soft band: a = needs you, g = all set, r = a problem, k = information
 const pgBand = (cls, eb, h, sub) => `<div class="jband ${cls || "k"}">${eb ? `<span class="eyebrow">${eb}</span>` : ""}<h1>${h}</h1>${sub ? `<span class="jsub">${sub}</span>` : ""}</div>`;
 /* ---------- The job page: a soft colored band on top, four tiles, one green button at the bottom ---------- */
@@ -5369,12 +5374,15 @@ function liveHoursTab() {
   const monday = iso => { const [y, m, d] = iso.split("-").map(Number), t = new Date(y, m - 1, d); t.setDate(t.getDate() - ((t.getDay() + 6) % 7)); return isoDate(t); };
   const weeks = {}; days.forEach(x => { (weeks[monday(x.r.day)] ||= []).push(x); });
   const wk = Object.keys(weeks).sort().reverse().slice(0, 6);
-  const thisMon = monday(isoDate(new Date()));
-  return wk.map(w => { const list = weeks[w], hrs = list.reduce((s, x) => s + (+x.a.hours || 0), 0), loads = list.reduce((s, x) => s + (x.a.tickets || []).length, 0);
+  const thisMon = monday(isoDate(new Date())), cur = weeks[thisMon] || [];
+  const wait = days.filter(({ r, a }) => a.status === "done" && r.status !== "approved").length;
+  return `<div class="jtiles three"><div class="jtile g"><b class="num">${cur.reduce((s, x) => s + (+x.a.hours || 0), 0)}</b><span>Hours this week</span></div><div class="jtile"><b class="num">${cur.length}</b><span>Days</span></div><div class="jtile"><b class="num">${cur.reduce((s, x) => s + (x.a.tickets || []).length, 0)}</b><span>Loads</span></div></div>
+    ${wait ? `<span class="muted" style="font-size:13px">${wait} day${wait === 1 ? " is" : "s are"} waiting for the foreman to approve. A ✓ shows once approved.</span>` : ""}`
+    + wk.map(w => { const list = weeks[w], hrs = list.reduce((s, x) => s + (+x.a.hours || 0), 0), loads = list.reduce((s, x) => s + (x.a.tickets || []).length, 0);
     const end = new Date(...w.split("-").map((v, i) => i === 1 ? v - 1 : +v)); end.setDate(end.getDate() + 6);
     return `<div class="card"><div class="row"><h2>${w === thisMon ? "This week" : "Week of " + new Date(...w.split("-").map((v, i) => i === 1 ? v - 1 : +v)).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</h2><strong class="num">${hrs} hrs</strong></div>
       <span class="muted" style="font-size:13px">${list.length} day${list.length === 1 ? "" : "s"} · ${loads} load${loads === 1 ? "" : "s"}${list.some(x => x.a.status === "onsite") ? " · still on the clock today" : ""}</span>
-      <div class="list">${list.map(({ r, a }) => `<button type="button" class="rep-row" data-act="lj-open:${r.id}"><div><strong>${esc(dayName(dayOff(r.day)))} · ${a.hours != null ? a.hours + " hrs" + (r.status === "approved" ? " ✓" : "") : '<span class="lclock-s" data-since="' + esc(a.check_in) + '">' + clockTxt(a.check_in) + "</span>"}</strong>
+      <div class="list">${list.map(({ r, a }) => `<button type="button" class="rep-row jrow ${r.status === "approved" ? "g" : a.status === "onsite" ? "g" : "a"}" data-act="lj-open:${r.id}"><div><strong>${esc(dayName(dayOff(r.day)))} · ${a.hours != null ? a.hours + " hrs" + (r.status === "approved" ? " ✓" : "") : '<span class="lclock-s" data-since="' + esc(a.check_in) + '">' + clockTxt(a.check_in) + "</span>"}</strong>
         <div class="muted" style="font-size:13px">${esc(r.site_name)} · ${tOf(a.check_in)}–${a.check_out ? tOf(a.check_out) : "now"} · ${(a.tickets || []).length} load${(a.tickets || []).length === 1 ? "" : "s"}${brMin(a) ? ` · ${brMin(a)} min break` : ""}</div></div><span aria-hidden="true">›</span></button>`).join("")}</div></div>`; }).join("")
     + '<p class="muted" style="font-size:12.5px">Hours are rounded to the quarter hour when you clock out, with breaks taken out. The foreman checks them before payroll.</p>';
 }
@@ -5813,9 +5821,9 @@ function downloadCsv(name, rows) {
 }
 const weekStart = back => { const t = new Date(); t.setHours(0, 0, 0, 0); t.setDate(t.getDate() - ((t.getDay() + 6) % 7) - 7 * back); return t; };
 function livePayrollCard() {
-  return `<details class="card"><summary style="cursor:pointer;font-weight:700">Hours for payroll</summary>
-    <p class="muted" style="font-size:13px;margin-top:8px">A spreadsheet with every truck's day: clock in and out, breaks, hours, loads and tons, and whether the day was approved.</p>
-    <div class="grid2"><button class="btn small ghost" type="button" data-act="pay-csv:0">This week</button><button class="btn small ghost" type="button" data-act="pay-csv:1">Last week</button></div></details>`;
+  return `<div class="card"><h2>Hours for payroll</h2>
+    <span class="muted" style="font-size:13px">A spreadsheet with every truck's day: clock in and out, breaks, hours, loads and tons, and whether the day was approved.</span>
+    <div class="grid2"><button class="btn small good" type="button" data-act="pay-csv:0">This week</button><button class="btn small ghost" type="button" data-act="pay-csv:1">Last week</button></div></div>`;
 }
 Object.assign(ACTS, {
   "lj-fix": aid => { LIVE.fix = aid; },
@@ -5887,15 +5895,20 @@ function liveMapTab() {
     <button class="linkbtn" type="button" data-act="lj-refresh" style="font-size:14px;justify-self:start">Refresh</button>`;
 }
 function liveReportsTab() {
-  const f = LIVE.repF || "all";
-  const days = (LIVE.jobs || []).filter(r => r.status !== "cancelled" && dayOff(r.day) <= 0 && ljActive(r).some(a => a.check_in || a.status === "done"))
-    .filter(r => f === "all" || (f === "wait" ? (ljReady(r) || ljNeedsTimes(r) || r.status !== "approved") : r.status === "approved")).sort((a, b) => b.day.localeCompare(a.day));
-  return `${pgBand("k", esc(LIVE.me.company), "Reports", "Day reports and hours for payroll")}
-    <div class="chips">${[["all", "All days"], ["wait", "Not approved"], ["ok", "Approved"]].map(([k, l]) => `<button class="pick" type="button" data-act="rep-f:${k}" aria-pressed="${f === k}">${l}</button>`).join("")}</div>
-    ${days.length ? `<div class="card"><div class="list">${days.map(r => { const as = ljActive(r), hrs = as.reduce((s, a) => s + (+a.hours || 0), 0), loads = as.reduce((s, a) => s + (a.tickets || []).length, 0);
-      return `<button type="button" class="rep-row" data-act="lj-rep:${r.id}:reps"><div><strong>${esc(dayName(dayOff(r.day)))} · ${esc(r.site_name)}</strong>
-        <div class="muted" style="font-size:13px">${as.length} truck${as.length === 1 ? "" : "s"} · ${hrs} hrs · ${loads} load${loads === 1 ? "" : "s"}${dayOff(r.day) === 0 && as.some(a => a.status === "onsite") ? " · live" : ""}</div></div>${ljStatus(r)}</button>`; }).join("")}</div></div>`
-      : '<div class="note">Day reports show here once trucks have clocked in.</div>'}
+  const f = LIVE.repF || "all", all = (LIVE.jobs || []).filter(r => r.status !== "cancelled" && dayOff(r.day) <= 0 && ljActive(r).some(a => a.check_in || a.status === "done"));
+  const days = all.filter(r => f === "all" || (f === "wait" ? r.status !== "approved" : r.status === "approved")).sort((a, b) => b.day.localeCompare(a.day));
+  const waiting = all.filter(r => r.status !== "approved" && (ljReady(r) || ljNeedsTimes(r))).length;
+  const mon = weekStart(0), wk = all.filter(r => new Date(r.day + "T12:00") >= mon);
+  const wkHrs = wk.reduce((t, r) => t + ljActive(r).reduce((s, a) => s + (+a.hours || 0), 0), 0), wkLoads = wk.reduce((t, r) => t + ljActive(r).reduce((s, a) => s + (a.tickets || []).length, 0), 0);
+  const edge = r => r.status === "approved" ? "g" : ljReady(r) || ljNeedsTimes(r) ? "a" : "";
+  return `${pgBand(waiting ? "a" : "k", esc(LIVE.me.company), "Reports", waiting ? `${waiting} day${waiting === 1 ? " is" : "s are"} waiting for you to approve.` : "Day reports and hours for payroll")}
+    <div class="jtiles three"><div class="jtile"><b class="num">${Math.round(wkHrs * 4) / 4}</b><span>Truck hours this week</span></div><div class="jtile"><b class="num">${wkLoads}</b><span>Loads this week</span></div>
+      <button type="button" class="jtile ${waiting ? "a" : ""}" data-act="rep-f:wait"><b class="num">${waiting}</b><span>To approve</span></button></div>
+    <div class="jdays three" role="tablist">${[["all", "All days"], ["wait", "Not approved"], ["ok", "Approved"]].map(([k, l]) => `<button type="button" role="tab" aria-selected="${f === k}" data-act="rep-f:${k}">${l}</button>`).join("")}</div>
+    ${days.length ? `<div class="stack" style="gap:8px">${days.map(r => { const as = ljActive(r), hrs = as.reduce((s, a) => s + (+a.hours || 0), 0), loads = as.reduce((s, a) => s + (a.tickets || []).length, 0), tons = as.reduce((s, a) => s + tkTons(a), 0);
+      return `<button type="button" class="card tap jcard ${edge(r)}" data-act="lj-rep:${r.id}:reps"><div class="row"><strong>${esc(dayName(dayOff(r.day)))} · ${esc(r.site_name)}</strong>${ljStatus(r)}</div>
+        <span class="muted" style="font-size:13px">${as.length} truck${as.length === 1 ? "" : "s"} · ${hrs} hrs · ${loads} load${loads === 1 ? "" : "s"}${tons ? ` · ${Math.round(tons)} t` : ""}${dayOff(r.day) === 0 && as.some(a => a.status === "onsite") ? " · live" : ""}</span></button>`; }).join("")}</div>`
+      : `<div class="note">${f === "all" ? "Day reports show here once trucks have clocked in." : "No days here."}</div>`}
     ${livePayrollCard()}`;
 }
 // Plants and dump sites: the shared list plus your saved places, with Call and directions
@@ -5903,13 +5916,13 @@ const PL_GROUPS = [["Asphalt plants", p => !p.site && !p.recycle], ["Recycling y
 function plantRows() {
   const q = (LIVE.plq || "").trim().toLowerCase(), all = [...PLANTS, ...SITES].filter(p => !q || [p.name, p.addr, p.city, p.county, p.kinds, p.mats].join(" ").toLowerCase().includes(q));
   const html = PL_GROUPS.map(([h, f]) => { const l = all.filter(f).sort((a, b) => a.name.localeCompare(b.name)); if (!l.length) return "";
-    return `<p class="eyebrow">${h} (${l.length})</p><div class="card"><div class="list">${l.map(p => `<div class="stack" style="gap:4px;border-top:1px solid var(--line);padding-top:8px">
+    return `<p class="eyebrow">${h} (${l.length})</p><div class="stack" style="gap:8px">${l.map(p => `<div class="card jcard" style="gap:6px">
       <strong>${esc(p.name)}</strong><span class="muted" style="font-size:13px">${esc(p.addr || "")}${p.kinds ? " · " + esc(p.kinds) : p.mats ? " · " + esc(p.mats) : ""}</span>
-      <div class="row" style="justify-content:flex-start;gap:8px">${p.phone ? `<a class="btn small ghost" href="tel:+1${digits10(p.phone)}">Call ${esc(p.phone)}</a>` : ""}<a class="btn small ghost" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}" target="_blank" rel="noopener">Directions</a></div></div>`).join("")}</div></div>`; }).join("");
+      <div class="row" style="justify-content:flex-start;gap:8px">${p.phone ? `<a class="btn small ghost" href="tel:+1${digits10(p.phone)}">Call ${esc(p.phone)}</a>` : ""}<a class="btn small ghost" href="https://www.google.com/maps/dir/?api=1&destination=${p.lat},${p.lng}" target="_blank" rel="noopener">Directions</a></div></div>`).join("")}</div>`; }).join("");
   return html || '<div class="note">Nothing matches that.</div>';
 }
 function livePlantsTab() {
-  return `${pgBand("k", esc(LIVE.me.company), "Plants and dump sites", "Where trucks load and dump")}
+  return `${pgBand("k", esc(LIVE.me.company), "Plants and dump sites", `${PLANTS.length + SITES.length} places where trucks load and dump`)}
     <label class="field">Search<input id="pl-q" type="search" placeholder="Name, city or material" value="${esc(LIVE.plq || "")}" autocomplete="off"></label>
     <div id="pl-list" class="stack" style="gap:10px">${plantRows()}</div>
     <p class="muted" style="font-size:12.5px">Your saved places are the dump and load sites typed in when requesting trucks.</p>`;
@@ -6184,15 +6197,17 @@ function liveTeamTab() {
       <span class="muted" style="font-size:12.5px">Sign-in name: ${esc(x.email || "")}</span>
       <div class="grid2"><button class="btn small" type="button" data-act="tm-save:${x.user_id}">Save</button><button class="btn small ghost" type="button" data-act="tm-x">Cancel</button></div>
       ${x.user_id !== me.id ? `<button class="linkbtn" type="button" data-act="tm-remove:${x.user_id}" style="font-size:13.5px;color:var(--bad);justify-self:start">${LIVE.confirm === "rm:" + x.user_id ? `Tap again to remove ${esc(firstName(x.full_name))}` : `Remove from ${esc(me.company)}`}</button>` : ""}</div>`
-    : `<button type="button" class="rep-row" data-act="tm-ed:${x.user_id}"><div><strong>${esc(x.full_name)}${x.user_id === me.id ? " (you)" : ""}</strong><div class="muted" style="font-size:13px">${roleName(x.role)}${trucksOf(x.user_id) ? " · drives " + esc(trucksOf(x.user_id)) : ""}${x.phone ? " · " + esc(x.phone) : ""}</div></div><span aria-hidden="true">›</span></button>`;
+    : `<button type="button" class="rep-row" data-act="tm-ed:${x.user_id}"><span class="tav">${esc(initials(x.full_name))}</span><div style="flex:1"><strong>${esc(x.full_name)}${x.user_id === me.id ? " (you)" : ""}</strong><div class="muted" style="font-size:13px">${roleName(x.role)}${trucksOf(x.user_id) ? " · drives " + esc(trucksOf(x.user_id)) : ""}${x.phone ? " · " + esc(x.phone) : ""}</div></div><span aria-hidden="true">›</span></button>`;
   const truckForm = t => `<div class="card" style="background:var(--surface)"><strong>${t ? "Edit " + esc(t.unit) : "Add a truck"}</strong>
       <div class="grid2"><label class="field">Truck number<input id="tk-unit" value="${esc(t ? t.unit : "")}" placeholder="DT03"></label><label class="field">Type<select id="tk-type">${["w10", "sd"].map(k => `<option value="${k}" ${t && t.type === k ? "selected" : ""}>${esc(TYPES[k].name)}</option>`).join("")}</select></label></div>
       <div class="grid2"><label class="field">Plate<input id="tk-plate" value="${esc(t && t.plate || "")}" placeholder="7HTR904" autocapitalize="characters"></label><label class="field">Driver<select id="tk-driver"><option value="">No driver yet</option>${people.map(x => `<option value="${x.user_id}" ${t && t.driver_id === x.user_id ? "selected" : ""}>${esc(x.full_name)}</option>`).join("")}</select></label></div>
       <div class="grid2"><button class="btn small" type="button" data-act="tk-save:${t ? t.id : "new"}">Save</button><button class="btn small ghost" type="button" data-act="tk-x">Cancel</button></div>
       ${t ? `<button class="linkbtn" type="button" data-act="tk-off:${t.id}" style="font-size:13.5px;color:var(--bad);justify-self:start">${LIVE.confirm === "tk:" + t.id ? "Tap again to take it out of service" : "Take out of service"}</button>` : ""}</div>`;
   const trucks = LIVE.trucks.filter(t => t.active);
-  return `${pgBand("k", esc(me.company), "Team", "People, trucks and invites")}
+  const noPlate = trucks.filter(t => !t.plate || !t.driver_id).length;
+  return `${pgBand(LIVE.invites.length || noPlate ? "a" : "k", esc(me.company), "Team", LIVE.invites.length ? `${LIVE.invites.length} invite${LIVE.invites.length === 1 ? "" : "s"} not used yet` : noPlate ? `${noPlate} truck${noPlate === 1 ? " needs" : "s need"} a plate or a driver` : "People, trucks and invites")}
     ${liveMsg()}
+    <div class="jtiles three"><div class="jtile"><b class="num">${people.length}</b><span>People</span></div><div class="jtile"><b class="num">${trucks.length}</b><span>Trucks</span></div><div class="jtile ${LIVE.invites.length ? "a" : ""}"><b class="num">${LIVE.invites.length}</b><span>Waiting to join</span></div></div>
     ${LIVE.newInv ? `<div class="card" style="border:2px solid var(--good)"><h2>Invite link for ${esc(LIVE.newInv.full_name)}</h2>
         <p class="muted" style="font-size:13.5px">Text this to ${esc(firstName(LIVE.newInv.full_name))}. They open it, choose a password and they're in${LIVE.newInv.truck_id ? ", on " + esc((LIVE.trucks.find(t => t.id === LIVE.newInv.truck_id) || {}).unit || "their truck") : ""}. It works once, for 7 days.</p>
         <input readonly value="${esc(inviteLink(LIVE.newInv.code))}" onclick="this.select()" style="font-size:13px">
@@ -6206,12 +6221,12 @@ function liveTeamTab() {
         <span class="muted" style="font-size:12.5px">No truck in the list? Add it under Trucks first.</span>
         <div class="grid2"><button class="btn small" type="button" data-act="inv-make">Make invite link</button><button class="btn small ghost" type="button" data-act="inv-x">Cancel</button></div></div>`
       : `<button class="btn jgo" type="button" data-act="inv-form">+ Invite someone</button>`}
-    ${LIVE.invites.length ? `<div class="card"><h2>Waiting to join</h2><div class="list">${LIVE.invites.map(i => `<div class="row"><div><strong>${esc(i.full_name)}</strong><div class="muted" style="font-size:13px">${roleName(i.role)} · link works until ${new Date(i.expires_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</div></div>
+    ${LIVE.invites.length ? `<div class="card"><h2>Waiting to join</h2><div class="list">${LIVE.invites.map(i => `<div class="row jrow a"><div><strong>${esc(i.full_name)}</strong><div class="muted" style="font-size:13px">${roleName(i.role)} · link works until ${new Date(i.expires_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</div></div>
       <div class="row" style="gap:8px;flex:none"><button class="linkbtn" type="button" data-act="inv-show:${i.code}" style="font-size:13.5px">Link</button><button class="linkbtn" type="button" data-act="inv-del:${i.code}" style="font-size:13.5px;color:var(--bad)">${LIVE.confirm === "iv:" + i.code ? "Delete?" : "✕"}</button></div></div>`).join("")}</div></div>` : ""}
     <div class="card"><h2>People</h2><div class="list">${people.map(personRow).join("")}</div></div>
     <div class="card"><div class="row"><h2>Trucks</h2>${LIVE.tkedit === "new" ? "" : '<button class="btn small ghost" type="button" data-act="tk-ed:new">+ Add truck</button>'}</div>
       ${LIVE.tkedit === "new" ? truckForm(null) : ""}
-      <div class="list">${trucks.map(t => LIVE.tkedit === t.id ? truckForm(t) : `<button type="button" class="rep-row" data-act="tk-ed:${t.id}"><div><strong>${esc(t.unit)} · ${esc(TYPES[t.type] ? TYPES[t.type].name : t.type)}</strong><div class="muted" style="font-size:13px">${t.plate ? esc(t.plate) + " · " : '<span class="act-ink">No plate yet</span> · '}${t.driver_id ? esc(nameOf(t.driver_id)) : "No driver"}</div></div><span aria-hidden="true">›</span></button>`).join("") || '<span class="muted">No trucks yet.</span>'}</div></div>
+      <div class="list">${trucks.map(t => LIVE.tkedit === t.id ? truckForm(t) : `<button type="button" class="rep-row jrow ${t.plate && t.driver_id ? "g" : "a"}" data-act="tk-ed:${t.id}"><div><strong>${esc(t.unit)} · ${esc(TYPES[t.type] ? TYPES[t.type].name : t.type)}</strong><div class="muted" style="font-size:13px">${t.plate ? esc(t.plate) + " · " : '<span class="act-ink">No plate yet</span> · '}${t.driver_id ? esc(nameOf(t.driver_id)) : "No driver"}</div></div><span aria-hidden="true">›</span></button>`).join("") || '<span class="muted">No trucks yet.</span>'}</div></div>
     ${gone.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">Removed (${gone.length})</summary><div class="list" style="margin-top:8px">${gone.map(x => `<div class="muted">${esc(x.full_name)} · ${roleName(x.role)}</div>`).join("")}</div></details>` : ""}`;
 }
 /* ---------- Live: joining from an invite link ---------- */
