@@ -1,0 +1,203 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Trucks2U option C</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet"><style>
+@page { size: 11in 8.5in; margin: 0.4in 0.45in; }
+* { box-sizing: border-box; margin: 0; }
+body { font-family: Figtree, "Helvetica Neue", Arial, sans-serif; color: #000; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page { page-break-after: always; min-height: 7.6in; display: flex; flex-direction: column; gap: 12px; padding: 4px 0 24px; }
+.page:last-child { page-break-after: auto; }
+.kicker { font: 700 11px/1 Figtree; letter-spacing: 1.2px; color: #5e5e5e; text-transform: uppercase; }
+h1 { font: 800 28px/1.1 Figtree; }
+.lead { font-size: 13.5px; color: #333; max-width: 9.8in; line-height: 1.45; }
+.row { display: flex; gap: 26px; align-items: flex-start; }
+.cap { width: 250px; font-size: 11.5px; color: #333; line-height: 1.4; margin-top: 8px; }
+.cap b { color: #000; }
+.label { font: 800 11px/1 Figtree; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; color: #5e5e5e; }
+.label.new { color: #06a35a; }
+
+.phone { width: 250px; height: 520px; border: 7px solid #111; border-radius: 30px; overflow: hidden; background: #fff; display: flex; flex-direction: column; flex: none; }
+.pbar { height: 40px; border-bottom: 1px solid #e8e8e8; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; flex: none; }
+.logo { font: 800 14px/1 Figtree; } .logo span { color: #06a35a; }
+.av { width: 24px; height: 24px; border-radius: 50%; background: #000; color: #fff; font: 800 9.5px/24px Figtree; text-align: center; }
+.sc { flex: 1; padding: 10px; display: flex; flex-direction: column; gap: 7px; overflow: hidden; }
+.tabs { height: 42px; border-top: 1px solid #e8e8e8; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex: none; }
+.tabs span { font: 600 8px/1 Figtree; color: #5e5e5e; display: grid; place-items: center; padding-top: 18px; position: relative; }
+.tabs span::before { content: ""; position: absolute; top: 8px; width: 13px; height: 10px; border: 1.8px solid currentColor; border-radius: 3px; }
+.tabs span.on { color: #000; }
+.eb { font: 700 7.5px/1 Figtree; letter-spacing: .8px; color: #5e5e5e; text-transform: uppercase; }
+.h1 { font: 800 19px/1 Figtree; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.tile { background: #f3f3f3; border-radius: 10px; padding: 6px 4px; text-align: center; font: 600 7.5px/1.2 Figtree; color: #444; }
+.tile b { display: block; font: 800 18px/1 Figtree; color: #000; }
+.tile.act { background: #fff1de; } .tile.act b { color: #a85500; }
+.btn { border-radius: 10px; background: #000; color: #fff; font: 800 10px/1 Figtree; text-align: center; padding: 9px 8px; }
+.btn.sm { font-size: 9px; padding: 6px 8px; border-radius: 8px; display: inline-block; }
+.btn.ghost { background: #fff; color: #000; border: 1.5px solid #e1e1e1; }
+.card { background: #f3f3f3; border-radius: 12px; padding: 9px; display: flex; flex-direction: column; gap: 4px; }
+.card.warn { background: #fff; border: 2px solid #e8890c; }
+.card.line { background: #fff; border: 1.5px solid #e8e8e8; }
+.t { font: 800 12px/1.2 Figtree; }
+.s { font-size: 9px; color: #5e5e5e; line-height: 1.35; }
+.pill { font: 800 7.5px/1 Figtree; letter-spacing: .5px; border-radius: 999px; padding: 4px 6px; display: inline-block; white-space: nowrap; background: #fff1de; color: #a85500; }
+.rowx { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.sec { font: 800 8px/1 Figtree; letter-spacing: .9px; color: #5e5e5e; text-transform: uppercase; margin-top: 3px; }
+.sec.red { color: #c0392b; }
+
+/* truck blocks */
+.blocks { display: flex; gap: 3px; }
+.blocks i { width: 18px; height: 11px; border-radius: 3px; display: block; }
+.blocks.big i { width: 30px; height: 16px; border-radius: 4px; }
+i.ok { background: #06a35a; } i.wait { background: #f2b234; } i.open { border: 1.6px dashed #c96a00; background: #fff; }
+.need { font: 800 9.5px/1.2 Figtree; }
+.need.red { color: #c0392b; } .need.amber { color: #a85500; } .need.good { color: #06a35a; }
+.tm { font: 800 12px/1 Figtree; }
+.who { display: grid; gap: 5px; }
+.who div { display: flex; align-items: center; gap: 6px; font-size: 10px; }
+.who i { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+.who span { color: #5e5e5e; margin-left: auto; font-size: 9px; }
+.arrow { align-self: center; font: 800 26px/1 Figtree; color: #c9c9c9; }
+
+/* computer */
+.mac { width: 9.9in; border: 8px solid #1b1b1b; border-radius: 14px; background: #fff; overflow: hidden; flex: none; }
+.mbar { height: 38px; border-bottom: 1px solid #e8e8e8; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; }
+.desk { display: grid; grid-template-columns: 140px 300px 1fr; height: 5.2in; }
+.side { border-right: 1px solid #ececec; padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; }
+.side span { font: 700 11px/1 Figtree; color: #444; padding: 8px 9px; border-radius: 8px; }
+.side span.on { background: #f1f1f1; color: #000; }
+.side .btn { margin-top: 8px; background: #06a35a; }
+.list { border-right: 1px solid #ececec; padding: 10px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.detail { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.sel { outline: 2px solid #000; outline-offset: -2px; }
+
+.tk { display:flex; align-items:center; gap:6px; padding:5px 0; border-top:1px solid #e4e4e4; }
+.tk:first-child { border-top:0; }
+.th { width:26px; height:26px; border-radius:6px; background:#e9e9e9; border:1px solid #ddd; font:600 6px/1.1 Figtree; color:#777; display:grid; place-items:center; text-align:center; flex:none; }
+.th.ph { background:linear-gradient(135deg,#d9d2c3,#f4efe4); }
+.tk .n { font:800 9.5px/1.2 Figtree; } .tk .m { font-size:8px; color:#5e5e5e; }
+.tk .tn { margin-left:auto; font:700 9.5px/1 Figtree; white-space:nowrap; }
+.lk { font:700 8.5px/1 Figtree; text-decoration:underline; } .x { color:#c0392b; font:800 9px/1 Figtree; }
+.orange { color:#a85500; font-weight:800; }
+.edit { border:2px solid #000; border-radius:10px; padding:7px; display:flex; flex-direction:column; gap:6px; background:#fff; }
+.f { display:flex; flex-direction:column; gap:3px; font:600 8px/1 Figtree; color:#444; }
+.in { border:1.5px solid #ddd; border-radius:8px; padding:7px; font:700 11px/1 Figtree; color:#000; background:#fff; }
+.in.big { font:800 17px/1 Figtree; text-align:center; padding:9px; }
+.in.ph { color:#aaa; font-weight:600; }
+.g2 { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.sum div { display:flex; justify-content:space-between; font-size:10px; padding:2px 0; }
+.pg { background:#e6f6ee; color:#06a35a; }
+.hl { outline:2.5px solid #06a35a; outline-offset:2px; border-radius:8px; }
+.toast { background:#111; color:#fff; border-radius:10px; padding:8px 10px; font:700 9px/1 Figtree; display:flex; justify-content:space-between; }
+.toast span { color:#7be0a8; }
+.note { font-size:8.5px; color:#5e5e5e; line-height:1.35; }
+.foot { font-size:11.5px; color:#333; line-height:1.45; max-width:9.8in; border-top:1px solid #e8e8e8; padding-top:10px; margin-top:auto; }
+
+.clk { font:800 30px/1 Figtree; letter-spacing:.5px; text-align:center; }
+.btn.green { background:#06a35a; } .btn.xl { padding:13px 8px; font-size:12px; border-radius:12px; }
+.chips { display:flex; flex-wrap:wrap; gap:4px; justify-content:center; } .chips span { font:700 7.5px/1 Figtree; border:1px solid #ddd; border-radius:999px; padding:4px 6px; background:#fff; }
+.chips span.d { background:#e6f6ee; border-color:#bfe8d2; color:#06a35a; }
+.wait { background:#fff1de; border:1.5px solid #f2b234; border-radius:10px; padding:7px 9px; display:flex; align-items:center; gap:7px; font:800 9.5px/1.25 Figtree; color:#7a4a00; }
+.wait i { width:9px; height:9px; border-radius:50%; background:#e8890c; flex:none; }
+.wait.ok { background:#e6f6ee; border-color:#9fdcbc; color:#06a35a; } .wait.ok i { background:#06a35a; }
+.quiet { display:flex; justify-content:space-around; font:700 9px/1 Figtree; color:#444; padding:4px 0; border-top:1px solid #e8e8e8; }
+.quiet span { text-decoration:underline; } .quiet .r { color:#c0392b; }
+.ptag { font:800 7px/1 Figtree; letter-spacing:.6px; background:#06a35a; color:#fff; border-radius:5px; padding:3px 5px; }
+.seg { display:grid; grid-template-columns:1fr 1fr; background:#ececec; border-radius:9px; padding:3px; font:800 10px/1 Figtree; text-align:center; }
+.seg span { padding:8px; border-radius:7px; } .seg span.on { background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.15); }
+
+.jh { border-bottom:1px solid #e8e8e8; padding:0 0 7px; display:flex; flex-direction:column; gap:4px; background:#fff; }
+.jh.pin { box-shadow:0 4px 8px -6px rgba(0,0,0,.35); }
+.jh .nm { font:800 15px/1.1 Figtree; } .jh .st { font:800 11px/1 Figtree; }
+.tb2 { height:7px; border-radius:4px; background:#e6e6e6; display:flex; overflow:hidden; } .tb2 i { display:block; height:100%; }
+.tabs2 { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; border-bottom:1.5px solid #e8e8e8; }
+.tabs2 span { font:800 9px/1 Figtree; color:#777; text-align:center; padding:7px 0; position:relative; }
+.tabs2 span.on { color:#000; } .tabs2 span.on::after { content:""; position:absolute; left:15%; right:15%; bottom:-1.5px; height:2.5px; background:#000; border-radius:2px; }
+.tabs2 b { background:#e8890c; color:#fff; border-radius:999px; font:800 7px/1 Figtree; padding:2px 4px; margin-left:2px; }
+.tr { display:flex; align-items:center; gap:7px; padding:7px 0; border-top:1px solid #eee; } .tr:first-child{border-top:0}
+.dot { width:10px; height:10px; border-radius:3px; flex:none; } .dot.g{background:#06a35a} .dot.a{background:#f2b234} .dot.o{border:1.5px dashed #c96a00}
+.tr .n { font:800 10px/1.2 Figtree; } .tr .m { font-size:8px; color:#5e5e5e; } .tr .r { margin-left:auto; text-align:right; font:800 8.5px/1.2 Figtree; }
+.r.g{color:#06a35a} .r.a{color:#a85500} .tr .lk2 { font:700 8px/1 Figtree; text-decoration:underline; color:#000; display:block; margin-top:3px; }
+.sh { display:flex; align-items:center; gap:5px; font:800 11px/1 Figtree; } .sh em { font-style:normal; width:16px; height:16px; border-radius:5px; background:#f1f1f1; display:grid; place-items:center; font-size:9px; }
+.det { display:flex; justify-content:space-between; font-size:9px; padding:5px 0; border-top:1px solid #eee; } .det:first-child{border-top:0} .det span:first-child{color:#5e5e5e}
+.map { height:70px; border-radius:8px; background:linear-gradient(135deg,#dfe9e2,#eef3ef); position:relative; } .map::after{content:"";position:absolute;left:48%;top:40%;width:9px;height:9px;border-radius:50%;background:#06a35a;border:2px solid #fff}
+.more { position:absolute; right:10px; top:44px; width:150px; background:#fff; border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.25); padding:4px; display:flex; flex-direction:column; z-index:2; }
+.more span { font:700 9.5px/1 Figtree; padding:9px 8px; border-radius:6px; } .more span.r { color:#c0392b; }
+.dots { font:800 13px/1 Figtree; letter-spacing:1px; }
+.long { position:relative; } .long::after { content:"… and 2 more screens"; position:absolute; bottom:0; left:0; right:0; height:46px; background:linear-gradient(transparent,#fff 70%); font:700 8.5px/1 Figtree; color:#777; display:flex; align-items:flex-end; justify-content:center; padding-bottom:6px; }
+.msgb { background:#f3f3f3; border-radius:9px; padding:7px; font-size:9px; } .msgb .s { font-size:7.5px; }
+.inp { border:1.5px solid #ddd; border-radius:8px; padding:8px; font-size:9px; color:#aaa; background:#fff; }
+.row.four { gap:12px; } .row.four > div { zoom:.9; }
+
+.slim { background:#111; color:#fff; border-radius:10px; padding:7px 9px; display:flex; flex-direction:column; gap:4px; }
+.slim .nm { font:800 11px/1.15 Figtree; } .slim .ad { font-size:8px; color:#cfcfcf; } .slim .st { font:800 9.5px/1 Figtree; color:#7be0a8; }
+.slim .tb2 { height:5px; background:#444; }
+.hero { display:flex; flex-direction:column; gap:3px; }
+.hero .nm { font:800 17px/1.1 Figtree; } .hero .ad { font-size:9.5px; color:#333; text-decoration:underline; }
+.hero .st { font:800 13px/1 Figtree; }
+.acc { border:1.5px solid #e8e8e8; border-radius:11px; background:#fff; }
+.acc .hd { display:flex; align-items:center; gap:7px; padding:9px; }
+.acc .hd .ic { width:20px; height:20px; border-radius:6px; background:#f1f1f1; display:grid; place-items:center; font-size:10px; flex:none; }
+.acc .hd b { font:800 11px/1 Figtree; } .acc .hd .cv { margin-left:auto; display:flex; align-items:center; gap:6px; font:800 8.5px/1 Figtree; }
+.acc .bd { padding:0 9px 8px; border-top:1px solid #eee; }
+.acc.open { border-color:#000; }
+.chip { border-radius:999px; padding:3px 6px; font:800 7.5px/1 Figtree; } .chip.a { background:#fff1de; color:#a85500; } .chip.g { background:#e6f6ee; color:#06a35a; } .chip.n { background:#f1f1f1; color:#555; }
+.vs { display:flex; flex-direction:column; gap:6px; font-size:11px; line-height:1.4; width:175px; flex:none; }
+.vs b { font-size:12px; }
+
+.row.four { gap:12px; } .row.four > div { zoom:.9; }
+.grp { font:800 8px/1 Figtree; letter-spacing:.9px; text-transform:uppercase; color:#5e5e5e; margin-top:4px; display:flex; justify-content:space-between; }
+.grp.red { color:#c0392b; } .grp.amb { color:#a85500; }
+.jr { border:1.5px solid #e8e8e8; border-radius:11px; background:#fff; padding:8px 9px; display:flex; flex-direction:column; gap:4px; }
+.jr.need { border-color:#f2b234; } .jr.bad { border-color:#e46b5e; }
+.jr .top { display:flex; justify-content:space-between; align-items:baseline; gap:6px; } .jr .tm { font:800 11px/1 Figtree; } .jr .nm { font:800 10.5px/1.15 Figtree; } .jr .ad { font-size:8px; color:#5e5e5e; }
+.jr .ln { font:800 8.5px/1.2 Figtree; } .ln.g{color:#06a35a} .ln.a{color:#a85500} .ln.r{color:#c0392b}
+.tb3 { height:5px; border-radius:3px; background:#e6e6e6; display:flex; overflow:hidden; } .tb3 i { display:block; height:100%; }
+.pinb { background:#111; color:#fff; border-radius:10px; padding:7px 9px; display:flex; justify-content:space-between; align-items:center; gap:6px; }
+.pinb b { font:800 11px/1.1 Figtree; } .pinb span { font-size:8px; color:#cfcfcf; } .pinb .g { color:#7be0a8; font:800 9px/1 Figtree; }
+.ttl { display:flex; flex-direction:column; gap:3px; } .ttl .h1 { font-size:17px; }
+.steps { display:flex; gap:3px; } .steps i { flex:1; height:4px; border-radius:2px; background:#e6e6e6; } .steps i.on { background:#06a35a; }
+.pick { border:1.5px solid #e1e1e1; border-radius:10px; padding:8px; font:700 10px/1.2 Figtree; background:#fff; display:flex; justify-content:space-between; align-items:center; }
+.pick.sel { border:2px solid #06a35a; background:#f3fbf6; } .pick .s { font-weight:500; }
+.ln2 { border:1.5px solid #e8e8e8; border-radius:10px; padding:7px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:4px; background:#fff; }
+.ln2 .f { font-size:7px; } .ln2 .in { font-size:9px; padding:5px; }
+.stat3 { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; } .stat3 div { background:#f3f3f3; border-radius:9px; padding:6px; text-align:center; font:600 7.5px/1.2 Figtree; color:#555; } .stat3 b { display:block; font:800 14px/1.1 Figtree; color:#000; }
+.mapbig { flex:1; min-height:180px; border-radius:10px; background:linear-gradient(135deg,#dfe9e2,#eef3ef); position:relative; overflow:hidden; }
+.mapbig .pin { position:absolute; width:22px; height:22px; border-radius:50%; background:#06a35a; color:#fff; font:800 7px/22px Figtree; text-align:center; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+.mapbig .pin.a { background:#e8890c; } .mapbig .road { position:absolute; background:#fff; } 
+.av2 { width:22px; height:22px; border-radius:50%; background:#000; color:#fff; font:800 8px/22px Figtree; text-align:center; flex:none; }
+.search { border:1.5px solid #e1e1e1; border-radius:9px; padding:7px 9px; font-size:9px; color:#999; background:#fff; }
+.rules { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+.rules div { background:#f6f6f6; border-radius:12px; padding:10px 12px; font-size:11.5px; line-height:1.4; } .rules b { display:block; font:800 13px/1.2 Figtree; margin-bottom:3px; }
+.legend { display:flex; gap:14px; font-size:11px; align-items:center; } .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:4px; vertical-align:-2px; }
+.mac .desk2 { display:grid; grid-template-columns:130px 300px 1fr; height:4.9in; }
+.wk { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+.wk .d { background:#f6f6f6; border-radius:9px; padding:6px; display:flex; flex-direction:column; gap:5px; min-height:3.6in; } .wk .d.t { outline:2px solid #06a35a; }
+.wk .dh { font:800 10px/1 Figtree; display:flex; justify-content:space-between; } .wk .jb { background:#fff; border-radius:8px; padding:6px; border:1.5px solid #e8e8e8; display:flex; flex-direction:column; gap:3px; } .wk .jb.need { border-color:#f2b234; }
+.wk .jb b { font:800 9px/1.15 Figtree; } .wk .jb span { font-size:7.5px; color:#5e5e5e; }
+
+.phone .sc { padding:0; gap:0; }
+.band { padding:9px 11px 10px; display:flex; flex-direction:column; gap:3px; color:#fff; }
+.band.a { background:#e8890c; } .band.g { background:#06a35a; } .band.k { background:#111; } .band.r { background:#c0392b; }
+.band .e { font:800 7.5px/1 Figtree; letter-spacing:.9px; text-transform:uppercase; opacity:.85; } .band .h { font:800 19px/1.1 Figtree; } .band .x { font:700 9.5px/1.25 Figtree; opacity:.95; }
+.body { flex:1; padding:9px 10px; display:flex; flex-direction:column; gap:7px; overflow:hidden; background:#f4f4f4; }
+.dock { padding:7px 10px; background:#fff; border-top:1px solid #e6e6e6; }
+.dock .btn { padding:12px 8px; font-size:12px; border-radius:12px; }
+.cc { background:#fff; border-radius:11px; padding:8px 9px 8px 12px; display:flex; flex-direction:column; gap:3px; position:relative; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+.cc::before { content:""; position:absolute; left:0; top:0; bottom:0; width:5px; border-radius:11px 0 0 11px; background:#cfcfcf; }
+.cc.g::before { background:#06a35a; } .cc.a::before { background:#f2b234; } .cc.r::before { background:#e46b5e; } .cc.o::before { background:repeating-linear-gradient(#c96a00 0 4px,#fff 4px 7px); }
+.cc .t1 { display:flex; justify-content:space-between; align-items:baseline; gap:6px; } .cc .bt { font:800 12px/1.15 Figtree; } .cc .tm { font:800 12px/1 Figtree; } .cc .sm { font-size:9px; color:#555; line-height:1.3; }
+.cc .st { font:800 9px/1.2 Figtree; } .st.g{color:#06a35a} .st.a{color:#a85500} .st.r{color:#c0392b}
+.seg3 { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; background:#e4e4e4; border-radius:10px; padding:3px; } .seg3 span { font:800 9.5px/1 Figtree; text-align:center; padding:8px 0; border-radius:8px; color:#555; } .seg3 span.on { background:#fff; color:#000; box-shadow:0 1px 3px rgba(0,0,0,.15); }
+.tiles3 { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; } .tiles3 div { background:#fff; border-radius:10px; padding:7px 5px; text-align:center; font:700 8px/1.2 Figtree; color:#555; box-shadow:0 1px 2px rgba(0,0,0,.08); border:2px solid transparent; }
+.tiles3 b { display:block; font:800 17px/1.05 Figtree; color:#000; } .tiles3 div.on { border-color:#000; } .tiles3 div.a b { color:#a85500; } .tiles3 div.g b { color:#06a35a; }
+.lbl { font:800 8px/1 Figtree; letter-spacing:.9px; text-transform:uppercase; color:#666; margin-top:3px; }
+.mini { display:flex; gap:5px; } .mini span { font:800 8px/1 Figtree; background:#fff; border:1.5px solid #000; border-radius:999px; padding:5px 8px; }
+.calm { display:grid; grid-template-columns:repeat(7,1fr); gap:3px; background:#fff; border-radius:11px; padding:7px; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+.calm span { font:700 8.5px/1 Figtree; text-align:center; padding:6px 0; border-radius:6px; } .calm .w { color:#888; font-size:7px; padding:2px 0; } .calm .d { background:#e6f6ee; color:#06a35a; } .calm .p { border:1.5px dashed #bbb; } .calm .t { background:#000; color:#fff; } .calm .q { background:#fff1de; color:#a85500; }
+</style></head><body><section class="page"><div class="kicker">Option C · 1 of 4 · Bold and simple</div><h1>A colored band on top tells you how things stand</h1><p class="lead">A different look from option B. Every screen opens with a <b>full-width colored band</b>: amber when something needs you, green when all is set, black for information. Cards have a <b>colored edge</b> instead of outlines. The <b>green button sits at the bottom</b>, right where your thumb is. Bigger type throughout.</p><div class="row "><div><div class="label new">Jobs</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AP</span></div><div class="sc"><div class="band a"><span class="e">Lucas Paving · Jobs</span><span class="h">2 things need you</span><span class=x>Leo hasn't confirmed · Main St is ready to approve</span></div><div class="body"><div class="seg3"><span class="">Today</span><span class="on">Tomorrow</span><span class="">This week</span></div><div class="cc a"><div class="t1"><span class="bt">Mt Diablo Blvd &amp; 1st St</span><span class="tm">6:00 AM</span></div><div class="sm">Lafayette · 3 dump trucks</div><div class="tb3"><i style="width:33.33333333333333%;background:#06a35a"></i><i style="width:33.33333333333333%;background:#f2b234"></i></div><div class="st a">Leo hasn't confirmed · 1 spot open</div></div><div class="cc g"><div class="t1"><span class="bt">Pleasant Hill Rd patch</span><span class="tm">6:30 AM</span></div><div class="sm">Pleasant Hill · 2 dump trucks</div><div class="tb3"><i style="width:100.0%;background:#06a35a"></i><i style="width:0.0%;background:#f2b234"></i></div><div class="st g">Both confirmed</div></div><div class="cc "><div class="t1"><span class="bt">Moraga Rd overlay</span><span class="tm">7:00 AM</span></div><div class="sm">Moraga · 2 dump trucks</div><div class="st ">Not requested yet · planned day</div></div></div><div class=dock><div class="btn green">+ Request trucks</div></div></div><div class="tabs"><span class="on">Jobs</span><span class="">Live map</span><span class="">Reports</span><span class="">Plants</span><span class="">Team</span></div></div></div><div><div class="label new">Job page</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AP</span></div><div class="sc"><div class="band a"><span class="e">J-104 · Tomorrow · Start 6:00 AM</span><span class="h">Mt Diablo Blvd &amp; 1st St</span><span class=x>📍 3500 Mt Diablo Blvd, Lafayette</span></div><div class="body"><div class="tiles3"><div class="a on"><b>2/3</b>Trucks</div><div class="a"><b>1</b>Unread note</div><div class=""><b>0</b>Tickets</div></div><div class="cc g"><div class="t1"><span class="bt">DT05 · Anthony</span></div><div class="sm">Job site · 6:00 AM</div><div class="st g">✓ Confirmed</div></div><div class="cc a"><div class="t1"><span class="bt">DT02 · Leo</span></div><div class="sm">Job site · 6:00 AM</div><div class="st a">Hasn't confirmed · Call · Text</div></div><div class="cc o"><div class="t1"><span class="bt">Open spot</span></div><div class="sm">Plant · 5:45 AM · sent to drivers</div><div class="st ">Name a truck</div></div><div class="mini"><span>Details</span><span>Map</span><span>•••</span></div></div><div class=dock><div class="btn green">💬 Text Leo to confirm</div></div></div><div class="tabs"><span class="on">Jobs</span><span class="">Live map</span><span class="">Reports</span><span class="">Plants</span><span class="">Team</span></div></div></div><div><div class="label new">Project · add a day</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AP</span></div><div class="sc"><div class="band k"><span class="e">Project · City of Lafayette</span><span class="h">Lafayette overlay</span><span class=x>6 days · 1,210 t · 64 loads</span></div><div class="body"><div class="lbl">December</div><div class="calm"><span class="w">S</span><span class="w">M</span><span class="w">T</span><span class="w">W</span><span class="w">T</span><span class="w">F</span><span class="w">S</span><span class=""></span><span class="d">1</span><span class="t">2</span><span class="q">3</span><span class="p">4</span><span class="p">5</span><span class="">6</span><span class="">7</span><span class="p">8</span><span class="p">9</span><span class="">10</span><span class="">11</span><span class="">12</span><span class="">13</span></div><div class="sm" style="font-size:8.5px;color:#555">Green worked · amber short on trucks · dashed planned</div><div class="lbl">Wed, Dec 2 · today</div><div class="cc "><div class="t1"><span class="bt">No trucks yet today</span></div><div class="sm">Copies the last day: Mt Diablo Blvd, Gallagher &amp; Burk, deliver asphalt</div><div class="st ">Tap below to add today</div></div><div class="lbl">Last day</div><div class="cc g"><div class="t1"><span class="bt">Tue Dec 1 · Mt Diablo Blvd</span></div><div class="sm">3 trucks · 18 loads · 330 t</div><div class="st g">Approved ✓</div></div></div><div class=dock><div class="btn green">+ Add today to this project</div></div></div><div class="tabs"><span class="on">Jobs</span><span class="">Live map</span><span class="">Reports</span><span class="">Plants</span><span class="">Team</span></div></div></div></div><div class=foot><b>Jobs:</b> Today · Tomorrow · This week instead of one long list. &nbsp; <b>Job page:</b> three tiles (Trucks, Notes, Tickets); tap one to see it below. &nbsp; <b>Project:</b> tap a day on the calendar, the green button becomes <b>+ Add that day</b> and copies the last day's site, plant and trip.</div></section><section class="page"><div class="kicker">Option C · 2 of 4 · Adding a day to a project</div><h1>Adding a day takes one screen</h1><p class="lead">What you asked about for Anthony today, in the new look: from the project, tap the day, pick the truck, and book. The rest is copied from the last day on the project.</p><div class="row "><div><div class="label new">1 · Pick the truck</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AP</span></div><div class="sc"><div class="band k"><span class="e">Add a day · Lafayette overlay</span><span class="h">Today, Wed Dec 2</span><span class=x>Same as Tue: Mt Diablo Blvd · Gallagher &amp; Burk</span></div><div class="body"><div class="lbl">How many trucks</div><div class="tiles3"><div class="on"><b>1</b>Dump truck</div><div class=""><b>0</b>Super dump</div><div class=""><b>9</b>Hours</div></div><div class="lbl">Who starts where</div><div class="cc g"><div class="t1"><span class="bt">DT05 · Anthony</span></div><div class="sm">Job site · 6:00 AM</div><div class="st g">Booked right away</div></div><div class="mini"><span>+ Add a truck</span><span>Change site</span></div><div class="sm" style="font-size:8.5px;color:#555">Details for drivers (contact, staging) copied from Tuesday.</div></div><div class=dock><div class="btn green">Book Anthony for today</div></div></div><div class="tabs"><span class="on">Jobs</span><span class="">Live map</span><span class="">Reports</span><span class="">Plants</span><span class="">Team</span></div></div></div><div><div class="label new">2 · Booked</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AP</span></div><div class="sc"><div class="band g"><span class="e">Booked · today 6:00 AM</span><span class="h">Anthony is on Mt Diablo Blvd</span><span class=x>DT05 · job site · it's on his Today screen</span></div><div class="body"><div class="cc g"><div class="t1"><span class="bt">DT05 · Anthony</span></div><div class="sm">Job site · 6:00 AM</div><div class="st g">Booked · waiting for him to clock in</div></div><div class="lbl">Lafayette overlay</div><div class="tiles3"><div class="g"><b>7</b>Days</div><div class=""><b>1,210</b>Tons</div><div class=""><b>64</b>Loads</div></div><div class="sm" style="font-size:8.5px;color:#555">Today now shows on the project calendar and in your Jobs list.</div></div><div class=dock><div class="btn green">💬 Text Anthony</div></div></div><div class="tabs"><span class="on">Jobs</span><span class="">Live map</span><span class="">Reports</span><span class="">Plants</span><span class="">Team</span></div></div></div><div><div class="label new">3 · What Anthony sees</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AN</span></div><div class="sc"><div class="band k"><span class="e">Anthony · DT05</span><span class="h">Hi, Anthony</span><span class=x>Today · Mt Diablo Blvd</span></div><div class="body"><div class="cc g"><div class="t1"><span class="bt">Be at the job site at 6:00 AM</span></div><div class="sm">Mt Diablo Blvd &amp; 1st St<br>3500 Mt Diablo Blvd, Lafayette</div><div class="map" style="height:64px"></div><div class="st g">Booked by Al</div></div><div class="mini"><span>Navigate</span><span>Job details</span></div></div><div class=dock><div class="btn green">Clock in</div></div></div><div class="tabs"><span class="on">Today</span><span class="">My jobs</span><span class="">Hours</span><span class="">Me</span></div></div></div></div><div class=foot>Today it takes the whole Request trucks page; here the project already knows the site, plant and trip, so it's one screen and one green button.</div></section><section class="page"><div class="kicker">Option C · 3 of 4 · Driver</div><h1>The driver's band says what kind of moment it is</h1><p class="lead">Green while things are on track, amber when something needs the driver (a ticket with no tons, tomorrow to confirm). On the clock, the band is the running clock itself, readable from the seat.</p><div class="row "><div><div class="label new">On the clock</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AN</span></div><div class="sc"><div class="band g"><span class="e">On the clock · since 6:02 AM</span><span class="h">3:41:12</span><span class=x>Mt Diablo Blvd · 3 loads · 55.6 t</span></div><div class="body"><div class="wait"><i></i><span>1 ticket waiting to send<br><span style="font-weight:600">Saved on your phone. It sends by itself.</span></span></div><div class="lbl">Next stop</div><div class="btn green" style="padding:12px">At the plant ›</div><div class="chips"><span class="d">✓ Left the job</span><span>Loaded</span><span>At the job</span></div><div class="cc g"><div class="t1"><span class="bt">Load 3 · #448871</span></div><div class="sm">10:42 AM</div><div class="st ">18.4 t</div></div><div class="quiet"><span>Break</span><span class="r">Clock out</span></div></div><div class=dock><div class="btn" style="background:#000">📷 Add a load ticket</div></div></div><div class="tabs"><span class="on">Today</span><span class="">My jobs</span><span class="">Hours</span><span class="">Me</span></div></div></div><div><div class="label new">Day done</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AN</span></div><div class="sc"><div class="band a"><span class="e">Day done · 9.25 hrs</span><span class="h">1 ticket needs tons</span><span class=x>Load 3 · #448871</span></div><div class="body"><div class="tiles3"><div class=""><b>9.25</b>Hours</div><div class=""><b>5</b>Loads</div><div class=""><b>92.9</b>Tons</div></div><div class="cc a"><div class="t1"><span class="bt">Load 3 · #448871</span></div><div class="sm">10:42 AM</div><div class="st a">No tons · tap to fix</div></div><div class="cc g"><div class="t1"><span class="bt">Load 4 · #448902</span></div><div class="sm">1:40 PM · 18.7 t</div></div><div class="cc g"><div class="t1"><span class="bt">Load 5 · #448930</span></div><div class="sm">3:12 PM · 18.2 t</div></div></div><div class=dock><div class="btn green">📷 Add a missed ticket</div></div></div><div class="tabs"><span class="on">Today</span><span class="">My jobs</span><span class="">Hours</span><span class="">Me</span></div></div></div><div><div class="label new">My jobs</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AN</span></div><div class="sc"><div class="band g"><span class="e">My jobs</span><span class="h">All set for tomorrow</span><span class=x>Confirmed · Mt Diablo Blvd 6:00 AM</span></div><div class="body"><div class="seg3"><span class="on">Coming up</span><span class="">Open jobs</span><span class="">Past</span></div><div class="cc g"><div class="t1"><span class="bt">Tomorrow · Mt Diablo Blvd</span><span class="tm">6:00 AM</span></div><div class="sm">Job site · 6:00 AM</div><div class="st g">✓ Confirmed</div></div><div class="cc "><div class="t1"><span class="bt">Fri · Moraga Rd</span><span class="tm">6:45 AM</span></div><div class="sm">Plant · 6:45 AM</div><div class="st ">Booked · confirm Thursday night</div></div></div></div><div class="tabs"><span class="">Today</span><span class="on">My jobs</span><span class="">Hours</span><span class="">Me</span></div></div></div></div><div class=foot>The bottom button is always the main action: Add a load ticket on the clock, Add a missed ticket after. Break and Clock out stay small so they're never hit by accident.</div></section><section class="page"><div class="kicker">Option C · 4 of 4 · Computer</div><h1>On the computer: bands on both sides, everything in view</h1>
+<p class="lead">The Jobs list and the open job each get their band. With the room a computer has, the job shows trucks, notes and details side by side, no tapping.</p><div class="mac"><div class="mbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AP</span></div><div class="desk2" style="grid-template-columns:130px 290px 1fr">
+<div class="side"><span class="on">Jobs</span><span>Calendar</span><span>Projects</span><span>Live map</span><span>Reports</span><span>Plants</span><span>Team</span><div class="btn" style="margin-top:8px;background:#06a35a">+ Request trucks</div></div>
+<div class="list" style="padding:0;background:#f4f4f4"><div class="band a"><span class="e">Jobs</span><span class="h">2 things need you</span></div><div style="padding:8px;display:flex;flex-direction:column;gap:6px"><div class="seg3"><span class="">Today</span><span class="on">Tomorrow</span><span class="">This week</span></div><div style="outline:2px solid #000;border-radius:11px"><div class="cc a"><div class="t1"><span class="bt">Mt Diablo Blvd &amp; 1st St</span><span class="tm">6:00 AM</span></div><div class="sm">Lafayette · 3 dump trucks</div><div class="tb3"><i style="width:33.33333333333333%;background:#06a35a"></i><i style="width:33.33333333333333%;background:#f2b234"></i></div><div class="st a">Leo hasn't confirmed</div></div></div><div class="cc g"><div class="t1"><span class="bt">Pleasant Hill Rd patch</span><span class="tm">6:30 AM</span></div><div class="sm">Pleasant Hill</div><div class="tb3"><i style="width:100.0%;background:#06a35a"></i><i style="width:0.0%;background:#f2b234"></i></div><div class="st g">Both confirmed</div></div></div></div>
+<div class="detail" style="padding:0;gap:0;background:#f4f4f4"><div class="band a"><span class="e">J-104 · Tomorrow · Start 6:00 AM</span><span class="h">Mt Diablo Blvd &amp; 1st St</span><span class=x>📍 3500 Mt Diablo Blvd, Lafayette · Lafayette overlay</span></div>
+<div style="padding:10px 12px;display:grid;grid-template-columns:1fr 1fr;gap:10px">
+<div style="display:flex;flex-direction:column;gap:6px"><div class="lbl">Trucks · 2 of 3</div><div class="cc g"><div class="t1"><span class="bt">DT05 · Anthony</span></div><div class="sm">Job site · 6:00 AM</div><div class="st g">✓ Confirmed</div></div><div class="cc a"><div class="t1"><span class="bt">DT02 · Leo</span></div><div class="sm">Job site · 6:00 AM</div><div class="st a">Hasn't confirmed</div></div><div class="cc o"><div class="t1"><span class="bt">Open spot</span></div><div class="sm">Plant · 5:45 AM</div><div class="st ">Name a truck</div></div><div style="width:220px"><div class="btn green">💬 Text Leo to confirm</div></div></div>
+<div style="display:flex;flex-direction:column;gap:6px"><div class="lbl">Notes to drivers</div><div class="cc a"><div class="t1"><span class="bt">Tarp every load</span></div><div class="sm">Sent 9:17 PM</div><div class="st a">Leo hasn't read it</div></div><div class="lbl">Details</div><div class="map" style="height:80px"></div><div class="cc "><div class="t1"><span class="bt">Gallagher &amp; Burk</span></div><div class="sm">Plant · Oakland · contact Mike (510) 555-0187</div></div></div></div></div></div></div>
+<div class="foot"><b>Option B or C?</b> B keeps a white, quiet look and opens parts in place. C is bolder: colored bands, colored card edges, bigger type and the green button at the bottom of the phone. Pieces can be mixed, for example C's colored band with B's open-in-place parts.</div></section></body></html>

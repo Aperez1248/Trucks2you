@@ -1,0 +1,131 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Trucks2U driver screen ideas</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet"><style>
+@page { size: 11in 8.5in; margin: 0.4in 0.45in; }
+* { box-sizing: border-box; margin: 0; }
+body { font-family: Figtree, "Helvetica Neue", Arial, sans-serif; color: #000; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page { page-break-after: always; min-height: 7.6in; display: flex; flex-direction: column; gap: 12px; padding: 4px 0 24px; }
+.page:last-child { page-break-after: auto; }
+.kicker { font: 700 11px/1 Figtree; letter-spacing: 1.2px; color: #5e5e5e; text-transform: uppercase; }
+h1 { font: 800 28px/1.1 Figtree; }
+.lead { font-size: 13.5px; color: #333; max-width: 9.8in; line-height: 1.45; }
+.row { display: flex; gap: 26px; align-items: flex-start; }
+.cap { width: 250px; font-size: 11.5px; color: #333; line-height: 1.4; margin-top: 8px; }
+.cap b { color: #000; }
+.label { font: 800 11px/1 Figtree; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; color: #5e5e5e; }
+.label.new { color: #06a35a; }
+
+.phone { width: 250px; height: 520px; border: 7px solid #111; border-radius: 30px; overflow: hidden; background: #fff; display: flex; flex-direction: column; flex: none; }
+.pbar { height: 40px; border-bottom: 1px solid #e8e8e8; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; flex: none; }
+.logo { font: 800 14px/1 Figtree; } .logo span { color: #06a35a; }
+.av { width: 24px; height: 24px; border-radius: 50%; background: #000; color: #fff; font: 800 9.5px/24px Figtree; text-align: center; }
+.sc { flex: 1; padding: 10px; display: flex; flex-direction: column; gap: 7px; overflow: hidden; }
+.tabs { height: 42px; border-top: 1px solid #e8e8e8; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex: none; }
+.tabs span { font: 600 8px/1 Figtree; color: #5e5e5e; display: grid; place-items: center; padding-top: 18px; position: relative; }
+.tabs span::before { content: ""; position: absolute; top: 8px; width: 13px; height: 10px; border: 1.8px solid currentColor; border-radius: 3px; }
+.tabs span.on { color: #000; }
+.eb { font: 700 7.5px/1 Figtree; letter-spacing: .8px; color: #5e5e5e; text-transform: uppercase; }
+.h1 { font: 800 19px/1 Figtree; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.tile { background: #f3f3f3; border-radius: 10px; padding: 6px 4px; text-align: center; font: 600 7.5px/1.2 Figtree; color: #444; }
+.tile b { display: block; font: 800 18px/1 Figtree; color: #000; }
+.tile.act { background: #fff1de; } .tile.act b { color: #a85500; }
+.btn { border-radius: 10px; background: #000; color: #fff; font: 800 10px/1 Figtree; text-align: center; padding: 9px 8px; }
+.btn.sm { font-size: 9px; padding: 6px 8px; border-radius: 8px; display: inline-block; }
+.btn.ghost { background: #fff; color: #000; border: 1.5px solid #e1e1e1; }
+.card { background: #f3f3f3; border-radius: 12px; padding: 9px; display: flex; flex-direction: column; gap: 4px; }
+.card.warn { background: #fff; border: 2px solid #e8890c; }
+.card.line { background: #fff; border: 1.5px solid #e8e8e8; }
+.t { font: 800 12px/1.2 Figtree; }
+.s { font-size: 9px; color: #5e5e5e; line-height: 1.35; }
+.pill { font: 800 7.5px/1 Figtree; letter-spacing: .5px; border-radius: 999px; padding: 4px 6px; display: inline-block; white-space: nowrap; background: #fff1de; color: #a85500; }
+.rowx { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.sec { font: 800 8px/1 Figtree; letter-spacing: .9px; color: #5e5e5e; text-transform: uppercase; margin-top: 3px; }
+.sec.red { color: #c0392b; }
+
+/* truck blocks */
+.blocks { display: flex; gap: 3px; }
+.blocks i { width: 18px; height: 11px; border-radius: 3px; display: block; }
+.blocks.big i { width: 30px; height: 16px; border-radius: 4px; }
+i.ok { background: #06a35a; } i.wait { background: #f2b234; } i.open { border: 1.6px dashed #c96a00; background: #fff; }
+.need { font: 800 9.5px/1.2 Figtree; }
+.need.red { color: #c0392b; } .need.amber { color: #a85500; } .need.good { color: #06a35a; }
+.tm { font: 800 12px/1 Figtree; }
+.who { display: grid; gap: 5px; }
+.who div { display: flex; align-items: center; gap: 6px; font-size: 10px; }
+.who i { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+.who span { color: #5e5e5e; margin-left: auto; font-size: 9px; }
+.arrow { align-self: center; font: 800 26px/1 Figtree; color: #c9c9c9; }
+
+/* computer */
+.mac { width: 9.9in; border: 8px solid #1b1b1b; border-radius: 14px; background: #fff; overflow: hidden; flex: none; }
+.mbar { height: 38px; border-bottom: 1px solid #e8e8e8; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; }
+.desk { display: grid; grid-template-columns: 140px 300px 1fr; height: 5.2in; }
+.side { border-right: 1px solid #ececec; padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; }
+.side span { font: 700 11px/1 Figtree; color: #444; padding: 8px 9px; border-radius: 8px; }
+.side span.on { background: #f1f1f1; color: #000; }
+.side .btn { margin-top: 8px; background: #06a35a; }
+.list { border-right: 1px solid #ececec; padding: 10px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.detail { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.sel { outline: 2px solid #000; outline-offset: -2px; }
+
+.tk { display:flex; align-items:center; gap:6px; padding:5px 0; border-top:1px solid #e4e4e4; }
+.tk:first-child { border-top:0; }
+.th { width:26px; height:26px; border-radius:6px; background:#e9e9e9; border:1px solid #ddd; font:600 6px/1.1 Figtree; color:#777; display:grid; place-items:center; text-align:center; flex:none; }
+.th.ph { background:linear-gradient(135deg,#d9d2c3,#f4efe4); }
+.tk .n { font:800 9.5px/1.2 Figtree; } .tk .m { font-size:8px; color:#5e5e5e; }
+.tk .tn { margin-left:auto; font:700 9.5px/1 Figtree; white-space:nowrap; }
+.lk { font:700 8.5px/1 Figtree; text-decoration:underline; } .x { color:#c0392b; font:800 9px/1 Figtree; }
+.orange { color:#a85500; font-weight:800; }
+.edit { border:2px solid #000; border-radius:10px; padding:7px; display:flex; flex-direction:column; gap:6px; background:#fff; }
+.f { display:flex; flex-direction:column; gap:3px; font:600 8px/1 Figtree; color:#444; }
+.in { border:1.5px solid #ddd; border-radius:8px; padding:7px; font:700 11px/1 Figtree; color:#000; background:#fff; }
+.in.big { font:800 17px/1 Figtree; text-align:center; padding:9px; }
+.in.ph { color:#aaa; font-weight:600; }
+.g2 { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.sum div { display:flex; justify-content:space-between; font-size:10px; padding:2px 0; }
+.pg { background:#e6f6ee; color:#06a35a; }
+.hl { outline:2.5px solid #06a35a; outline-offset:2px; border-radius:8px; }
+.toast { background:#111; color:#fff; border-radius:10px; padding:8px 10px; font:700 9px/1 Figtree; display:flex; justify-content:space-between; }
+.toast span { color:#7be0a8; }
+.note { font-size:8.5px; color:#5e5e5e; line-height:1.35; }
+.foot { font-size:11.5px; color:#333; line-height:1.45; max-width:9.8in; border-top:1px solid #e8e8e8; padding-top:10px; margin-top:auto; }
+
+.clk { font:800 30px/1 Figtree; letter-spacing:.5px; text-align:center; }
+.btn.green { background:#06a35a; } .btn.xl { padding:13px 8px; font-size:12px; border-radius:12px; }
+.chips { display:flex; flex-wrap:wrap; gap:4px; justify-content:center; } .chips span { font:700 7.5px/1 Figtree; border:1px solid #ddd; border-radius:999px; padding:4px 6px; background:#fff; }
+.chips span.d { background:#e6f6ee; border-color:#bfe8d2; color:#06a35a; }
+.wait { background:#fff1de; border:1.5px solid #f2b234; border-radius:10px; padding:7px 9px; display:flex; align-items:center; gap:7px; font:800 9.5px/1.25 Figtree; color:#7a4a00; }
+.wait i { width:9px; height:9px; border-radius:50%; background:#e8890c; flex:none; }
+.wait.ok { background:#e6f6ee; border-color:#9fdcbc; color:#06a35a; } .wait.ok i { background:#06a35a; }
+.quiet { display:flex; justify-content:space-around; font:700 9px/1 Figtree; color:#444; padding:4px 0; border-top:1px solid #e8e8e8; }
+.quiet span { text-decoration:underline; } .quiet .r { color:#c0392b; }
+.ptag { font:800 7px/1 Figtree; letter-spacing:.6px; background:#06a35a; color:#fff; border-radius:5px; padding:3px 5px; }
+.seg { display:grid; grid-template-columns:1fr 1fr; background:#ececec; border-radius:9px; padding:3px; font:800 10px/1 Figtree; text-align:center; }
+.seg span { padding:8px; border-radius:7px; } .seg span.on { background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.15); }
+</style></head><body>
+<section class="page"><div class="kicker">Mockup 1 of 2 · Driver on the clock</div><h1>One bright button, a clear "waiting to send", and Spanish</h1>
+<p class="lead">Ideas borrowed from DTL, kept simple for your drivers. The <b>one thing to tap next</b> is the only bright green button. Break and Clock out move to quiet links at the bottom so they're not tapped by mistake. With no signal, one amber bar says how many tickets are waiting.</p>
+<div class="row"><div><div class="label ">Today</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AN</span></div><div class="sc"><div class="eb">Lucas Paving · DT05</div><div class="h1">Hi, Anthony</div><div class="card" style="background:#fff;border:2px solid #06a35a"><div class="rowx"><span class="t">On the clock</span><span class="pill pg">● SINCE 6:02 AM</span></div><div class="clk">3:41:12</div><div class="s" style="text-align:center">3 loads · 55.6 t</div>
+<div class="g2"><div class="btn ghost">Break</div><div class="btn ghost">Clock out</div></div></div>
+<div class="eb">Next stop</div><div class="btn green">At the plant ›</div><div class="chips"><span class="d">✓ Left the job</span><span>Loaded</span><span>At the job</span></div>
+<div class="btn">📷 Add a load ticket</div><div class="s" style="text-align:center;text-decoration:underline">No photo? Type it in</div>
+<div class="tk"><div class="th">no<br>photo</div><div><div class="n">Load 3 · #448871</div><div class="m">10:42 AM · <span class="orange">waiting for signal</span></div></div><span class="tn">18.4 t</span></div></div><div class="tabs"><span class="on">Today</span><span class="">My jobs</span><span class="">Hours</span><span class="">Me</span></div></div></div><div><div class="label new">Ideas 1 + 2</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AN</span></div><div class="sc"><div class="eb">Lucas Paving · DT05</div><div class="h1">Hi, Anthony</div><div class="wait hl"><i></i><span>2 tickets waiting to send<br><span style="font-weight:600">Saved on your phone. They send by themselves.</span></span></div>
+<div class="card" style="background:#fff;border:2px solid #06a35a;gap:6px"><div class="rowx"><span class="t">On the clock</span><span class="s">3 loads · 55.6 t</span></div><div class="clk">3:41:12</div>
+<div class="eb">Next stop</div><div class="btn green xl hl">At the plant ›</div><div class="chips"><span class="d">✓ Left the job</span><span>Loaded</span><span>At the job</span></div></div>
+<div class="btn ghost xl" style="border-width:2px;border-color:#000">📷 Add a load ticket</div><div class="s" style="text-align:center;text-decoration:underline">No photo? Type it in</div>
+<div class="quiet hl"><span>Break</span><span class="r">Clock out</span></div></div><div class="tabs"><span class="on">Today</span><span class="">My jobs</span><span class="">Hours</span><span class="">Me</span></div></div></div><div><div class="label new">Idea 3 · Español</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AN</span></div><div class="sc"><div class="eb">Lucas Paving · DT05</div><div class="h1">Hola, Anthony</div><div class="wait"><i></i><span>2 boletos esperando enviar<br><span style="font-weight:600">Guardados en tu teléfono. Se envían solos.</span></span></div>
+<div class="card" style="background:#fff;border:2px solid #06a35a;gap:6px"><div class="rowx"><span class="t">Trabajando</span><span class="s">3 cargas · 55.6 t</span></div><div class="clk">3:41:12</div>
+<div class="eb">Próxima parada</div><div class="btn green xl">En la planta ›</div><div class="chips"><span class="d">✓ Salí de la obra</span><span>Cargado</span><span>En la obra</span></div></div>
+<div class="btn ghost xl" style="border-width:2px;border-color:#000">📷 Agregar boleto de carga</div><div class="s" style="text-align:center;text-decoration:underline">¿Sin foto? Escríbelo</div>
+<div class="quiet"><span>Descanso</span><span class="r">Terminar el día</span></div></div><div class="tabs"><span class="on">Hoy</span><span class="">Mis trabajos</span><span class="">Horas</span><span class="">Yo</span></div></div></div></div>
+<div class="foot"><b>1. One bright button:</b> "Next stop" is the big green button; the ticket button is outlined; Break and Clock out are small links (Clock out still asks "Tap again"). &nbsp; <b>2. Waiting to send:</b> an amber bar with the count when anything is saved on the phone; it turns green "All sent ✓" for a few seconds once signal comes back. &nbsp; <b>3. Spanish:</b> the same screen, every button and label in Spanish.</div></section>
+<section class="page"><div class="kicker">Mockup 2 of 2 · Spanish everywhere the driver goes</div><h1>Each driver picks English or Español</h1>
+<p class="lead">The driver picks the language once on the <b>Me</b> tab. All their screens, buttons and reminders switch. Job names, addresses and the foreman's notes stay as you typed them. Your foreman screens stay in English.</p>
+<div class="row"><div><div class="label ">Morning · English</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AN</span></div><div class="sc"><div class="eb">Lucas Paving · DT05</div><div class="h1">Hi, Anthony</div><div class="card" style="background:#fff;border:2px solid #000"><div class="rowx"><span class="eb">Dispatch · Today</span><span class="pill pg">CONFIRMED</span></div><div class="t" style="font-size:14px">Be at Gallagher & Burk at 6:00 AM</div><div class="s">344 High St, Oakland</div><div style="height:60px;border-radius:8px;background:linear-gradient(135deg,#dfe9e2,#eef3ef)"></div><div class="btn ghost sm">Navigate</div></div>
+<div class="btn green xl">Clock in</div><div class="s" style="text-align:center">Tap when you get to the plant.</div></div><div class="tabs"><span class="on">Today</span><span class="">My jobs</span><span class="">Hours</span><span class="">Me</span></div></div></div><div><div class="label new">Morning · Español</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AN</span></div><div class="sc"><div class="eb">Lucas Paving · DT05</div><div class="h1">Hola, Anthony</div><div class="card" style="background:#fff;border:2px solid #000"><div class="rowx"><span class="eb">Despacho · Hoy</span><span class="pill pg">CONFIRMADO</span></div><div class="t" style="font-size:14px">Llega a Gallagher & Burk a las 6:00 AM</div><div class="s">344 High St, Oakland</div><div style="height:60px;border-radius:8px;background:linear-gradient(135deg,#dfe9e2,#eef3ef)"></div><div class="btn ghost sm">Navegar</div></div>
+<div class="btn green xl">Empezar el día</div><div class="s" style="text-align:center">Toca cuando llegues a la planta.</div>
+<div class="msg" style="font-size:8.5px;background:#f3f3f3;border-radius:8px;padding:6px"><b>Nota del foreman:</b> Plant is loading 15 min late. <span class="s">(las notas se muestran como las escribe el foreman)</span></div></div><div class="tabs"><span class="on">Hoy</span><span class="">Mis trabajos</span><span class="">Horas</span><span class="">Yo</span></div></div></div><div><div class="label new">Me tab · the switch</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AN</span></div><div class="sc"><div class="eb">Lucas Paving · DT05</div><div class="h1">Anthony Test</div><div class="card"><div class="sum"><div><span>Company</span><b>Lucas Paving</b></div><div><span>Truck</span><b>DT05 · Dump truck</b></div></div></div>
+<div class="card hl" style="background:#fff;border:1.5px solid #e8e8e8"><div class="t">Language · Idioma</div><div class="seg"><span class="on">English</span><span>Español</span></div><div class="s">Only changes your screens. The foreman's notes stay as written.</div></div>
+<div class="g2"><div class="btn ghost">Change password</div><div class="btn ghost">Sign out</div></div></div><div class="tabs"><span class="">Today</span><span class="">My jobs</span><span class="">Hours</span><span class="on">Me</span></div></div></div></div>
+<div class="foot">Phone alerts follow the same setting ("Estás reservado: mañana 6:00 AM"). Spanish would cover the driver screens first (Today, My jobs, Hours, Me, tickets and sign-in); the foreman side can follow later if a foreman wants it.</div></section>
+</body></html>

@@ -1,0 +1,158 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Trucks2U job page option B</title>
+<link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet"><style>
+@page { size: 11in 8.5in; margin: 0.4in 0.45in; }
+* { box-sizing: border-box; margin: 0; }
+body { font-family: Figtree, "Helvetica Neue", Arial, sans-serif; color: #000; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page { page-break-after: always; min-height: 7.6in; display: flex; flex-direction: column; gap: 12px; padding: 4px 0 24px; }
+.page:last-child { page-break-after: auto; }
+.kicker { font: 700 11px/1 Figtree; letter-spacing: 1.2px; color: #5e5e5e; text-transform: uppercase; }
+h1 { font: 800 28px/1.1 Figtree; }
+.lead { font-size: 13.5px; color: #333; max-width: 9.8in; line-height: 1.45; }
+.row { display: flex; gap: 26px; align-items: flex-start; }
+.cap { width: 250px; font-size: 11.5px; color: #333; line-height: 1.4; margin-top: 8px; }
+.cap b { color: #000; }
+.label { font: 800 11px/1 Figtree; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; color: #5e5e5e; }
+.label.new { color: #06a35a; }
+
+.phone { width: 250px; height: 520px; border: 7px solid #111; border-radius: 30px; overflow: hidden; background: #fff; display: flex; flex-direction: column; flex: none; }
+.pbar { height: 40px; border-bottom: 1px solid #e8e8e8; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; flex: none; }
+.logo { font: 800 14px/1 Figtree; } .logo span { color: #06a35a; }
+.av { width: 24px; height: 24px; border-radius: 50%; background: #000; color: #fff; font: 800 9.5px/24px Figtree; text-align: center; }
+.sc { flex: 1; padding: 10px; display: flex; flex-direction: column; gap: 7px; overflow: hidden; }
+.tabs { height: 42px; border-top: 1px solid #e8e8e8; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex: none; }
+.tabs span { font: 600 8px/1 Figtree; color: #5e5e5e; display: grid; place-items: center; padding-top: 18px; position: relative; }
+.tabs span::before { content: ""; position: absolute; top: 8px; width: 13px; height: 10px; border: 1.8px solid currentColor; border-radius: 3px; }
+.tabs span.on { color: #000; }
+.eb { font: 700 7.5px/1 Figtree; letter-spacing: .8px; color: #5e5e5e; text-transform: uppercase; }
+.h1 { font: 800 19px/1 Figtree; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.tile { background: #f3f3f3; border-radius: 10px; padding: 6px 4px; text-align: center; font: 600 7.5px/1.2 Figtree; color: #444; }
+.tile b { display: block; font: 800 18px/1 Figtree; color: #000; }
+.tile.act { background: #fff1de; } .tile.act b { color: #a85500; }
+.btn { border-radius: 10px; background: #000; color: #fff; font: 800 10px/1 Figtree; text-align: center; padding: 9px 8px; }
+.btn.sm { font-size: 9px; padding: 6px 8px; border-radius: 8px; display: inline-block; }
+.btn.ghost { background: #fff; color: #000; border: 1.5px solid #e1e1e1; }
+.card { background: #f3f3f3; border-radius: 12px; padding: 9px; display: flex; flex-direction: column; gap: 4px; }
+.card.warn { background: #fff; border: 2px solid #e8890c; }
+.card.line { background: #fff; border: 1.5px solid #e8e8e8; }
+.t { font: 800 12px/1.2 Figtree; }
+.s { font-size: 9px; color: #5e5e5e; line-height: 1.35; }
+.pill { font: 800 7.5px/1 Figtree; letter-spacing: .5px; border-radius: 999px; padding: 4px 6px; display: inline-block; white-space: nowrap; background: #fff1de; color: #a85500; }
+.rowx { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.sec { font: 800 8px/1 Figtree; letter-spacing: .9px; color: #5e5e5e; text-transform: uppercase; margin-top: 3px; }
+.sec.red { color: #c0392b; }
+
+/* truck blocks */
+.blocks { display: flex; gap: 3px; }
+.blocks i { width: 18px; height: 11px; border-radius: 3px; display: block; }
+.blocks.big i { width: 30px; height: 16px; border-radius: 4px; }
+i.ok { background: #06a35a; } i.wait { background: #f2b234; } i.open { border: 1.6px dashed #c96a00; background: #fff; }
+.need { font: 800 9.5px/1.2 Figtree; }
+.need.red { color: #c0392b; } .need.amber { color: #a85500; } .need.good { color: #06a35a; }
+.tm { font: 800 12px/1 Figtree; }
+.who { display: grid; gap: 5px; }
+.who div { display: flex; align-items: center; gap: 6px; font-size: 10px; }
+.who i { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+.who span { color: #5e5e5e; margin-left: auto; font-size: 9px; }
+.arrow { align-self: center; font: 800 26px/1 Figtree; color: #c9c9c9; }
+
+/* computer */
+.mac { width: 9.9in; border: 8px solid #1b1b1b; border-radius: 14px; background: #fff; overflow: hidden; flex: none; }
+.mbar { height: 38px; border-bottom: 1px solid #e8e8e8; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; }
+.desk { display: grid; grid-template-columns: 140px 300px 1fr; height: 5.2in; }
+.side { border-right: 1px solid #ececec; padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; }
+.side span { font: 700 11px/1 Figtree; color: #444; padding: 8px 9px; border-radius: 8px; }
+.side span.on { background: #f1f1f1; color: #000; }
+.side .btn { margin-top: 8px; background: #06a35a; }
+.list { border-right: 1px solid #ececec; padding: 10px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.detail { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.sel { outline: 2px solid #000; outline-offset: -2px; }
+
+.tk { display:flex; align-items:center; gap:6px; padding:5px 0; border-top:1px solid #e4e4e4; }
+.tk:first-child { border-top:0; }
+.th { width:26px; height:26px; border-radius:6px; background:#e9e9e9; border:1px solid #ddd; font:600 6px/1.1 Figtree; color:#777; display:grid; place-items:center; text-align:center; flex:none; }
+.th.ph { background:linear-gradient(135deg,#d9d2c3,#f4efe4); }
+.tk .n { font:800 9.5px/1.2 Figtree; } .tk .m { font-size:8px; color:#5e5e5e; }
+.tk .tn { margin-left:auto; font:700 9.5px/1 Figtree; white-space:nowrap; }
+.lk { font:700 8.5px/1 Figtree; text-decoration:underline; } .x { color:#c0392b; font:800 9px/1 Figtree; }
+.orange { color:#a85500; font-weight:800; }
+.edit { border:2px solid #000; border-radius:10px; padding:7px; display:flex; flex-direction:column; gap:6px; background:#fff; }
+.f { display:flex; flex-direction:column; gap:3px; font:600 8px/1 Figtree; color:#444; }
+.in { border:1.5px solid #ddd; border-radius:8px; padding:7px; font:700 11px/1 Figtree; color:#000; background:#fff; }
+.in.big { font:800 17px/1 Figtree; text-align:center; padding:9px; }
+.in.ph { color:#aaa; font-weight:600; }
+.g2 { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.sum div { display:flex; justify-content:space-between; font-size:10px; padding:2px 0; }
+.pg { background:#e6f6ee; color:#06a35a; }
+.hl { outline:2.5px solid #06a35a; outline-offset:2px; border-radius:8px; }
+.toast { background:#111; color:#fff; border-radius:10px; padding:8px 10px; font:700 9px/1 Figtree; display:flex; justify-content:space-between; }
+.toast span { color:#7be0a8; }
+.note { font-size:8.5px; color:#5e5e5e; line-height:1.35; }
+.foot { font-size:11.5px; color:#333; line-height:1.45; max-width:9.8in; border-top:1px solid #e8e8e8; padding-top:10px; margin-top:auto; }
+
+.clk { font:800 30px/1 Figtree; letter-spacing:.5px; text-align:center; }
+.btn.green { background:#06a35a; } .btn.xl { padding:13px 8px; font-size:12px; border-radius:12px; }
+.chips { display:flex; flex-wrap:wrap; gap:4px; justify-content:center; } .chips span { font:700 7.5px/1 Figtree; border:1px solid #ddd; border-radius:999px; padding:4px 6px; background:#fff; }
+.chips span.d { background:#e6f6ee; border-color:#bfe8d2; color:#06a35a; }
+.wait { background:#fff1de; border:1.5px solid #f2b234; border-radius:10px; padding:7px 9px; display:flex; align-items:center; gap:7px; font:800 9.5px/1.25 Figtree; color:#7a4a00; }
+.wait i { width:9px; height:9px; border-radius:50%; background:#e8890c; flex:none; }
+.wait.ok { background:#e6f6ee; border-color:#9fdcbc; color:#06a35a; } .wait.ok i { background:#06a35a; }
+.quiet { display:flex; justify-content:space-around; font:700 9px/1 Figtree; color:#444; padding:4px 0; border-top:1px solid #e8e8e8; }
+.quiet span { text-decoration:underline; } .quiet .r { color:#c0392b; }
+.ptag { font:800 7px/1 Figtree; letter-spacing:.6px; background:#06a35a; color:#fff; border-radius:5px; padding:3px 5px; }
+.seg { display:grid; grid-template-columns:1fr 1fr; background:#ececec; border-radius:9px; padding:3px; font:800 10px/1 Figtree; text-align:center; }
+.seg span { padding:8px; border-radius:7px; } .seg span.on { background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.15); }
+
+.jh { border-bottom:1px solid #e8e8e8; padding:0 0 7px; display:flex; flex-direction:column; gap:4px; background:#fff; }
+.jh.pin { box-shadow:0 4px 8px -6px rgba(0,0,0,.35); }
+.jh .nm { font:800 15px/1.1 Figtree; } .jh .st { font:800 11px/1 Figtree; }
+.tb2 { height:7px; border-radius:4px; background:#e6e6e6; display:flex; overflow:hidden; } .tb2 i { display:block; height:100%; }
+.tabs2 { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; border-bottom:1.5px solid #e8e8e8; }
+.tabs2 span { font:800 9px/1 Figtree; color:#777; text-align:center; padding:7px 0; position:relative; }
+.tabs2 span.on { color:#000; } .tabs2 span.on::after { content:""; position:absolute; left:15%; right:15%; bottom:-1.5px; height:2.5px; background:#000; border-radius:2px; }
+.tabs2 b { background:#e8890c; color:#fff; border-radius:999px; font:800 7px/1 Figtree; padding:2px 4px; margin-left:2px; }
+.tr { display:flex; align-items:center; gap:7px; padding:7px 0; border-top:1px solid #eee; } .tr:first-child{border-top:0}
+.dot { width:10px; height:10px; border-radius:3px; flex:none; } .dot.g{background:#06a35a} .dot.a{background:#f2b234} .dot.o{border:1.5px dashed #c96a00}
+.tr .n { font:800 10px/1.2 Figtree; } .tr .m { font-size:8px; color:#5e5e5e; } .tr .r { margin-left:auto; text-align:right; font:800 8.5px/1.2 Figtree; }
+.r.g{color:#06a35a} .r.a{color:#a85500} .tr .lk2 { font:700 8px/1 Figtree; text-decoration:underline; color:#000; display:block; margin-top:3px; }
+.sh { display:flex; align-items:center; gap:5px; font:800 11px/1 Figtree; } .sh em { font-style:normal; width:16px; height:16px; border-radius:5px; background:#f1f1f1; display:grid; place-items:center; font-size:9px; }
+.det { display:flex; justify-content:space-between; font-size:9px; padding:5px 0; border-top:1px solid #eee; } .det:first-child{border-top:0} .det span:first-child{color:#5e5e5e}
+.map { height:70px; border-radius:8px; background:linear-gradient(135deg,#dfe9e2,#eef3ef); position:relative; } .map::after{content:"";position:absolute;left:48%;top:40%;width:9px;height:9px;border-radius:50%;background:#06a35a;border:2px solid #fff}
+.more { position:absolute; right:10px; top:44px; width:150px; background:#fff; border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.25); padding:4px; display:flex; flex-direction:column; z-index:2; }
+.more span { font:700 9.5px/1 Figtree; padding:9px 8px; border-radius:6px; } .more span.r { color:#c0392b; }
+.dots { font:800 13px/1 Figtree; letter-spacing:1px; }
+.long { position:relative; } .long::after { content:"… and 2 more screens"; position:absolute; bottom:0; left:0; right:0; height:46px; background:linear-gradient(transparent,#fff 70%); font:700 8.5px/1 Figtree; color:#777; display:flex; align-items:flex-end; justify-content:center; padding-bottom:6px; }
+.msgb { background:#f3f3f3; border-radius:9px; padding:7px; font-size:9px; } .msgb .s { font-size:7.5px; }
+.inp { border:1.5px solid #ddd; border-radius:8px; padding:8px; font-size:9px; color:#aaa; background:#fff; }
+.row.four { gap:12px; } .row.four > div { zoom:.9; }
+
+.slim { background:#111; color:#fff; border-radius:10px; padding:7px 9px; display:flex; flex-direction:column; gap:4px; }
+.slim .nm { font:800 11px/1.15 Figtree; } .slim .ad { font-size:8px; color:#cfcfcf; } .slim .st { font:800 9.5px/1 Figtree; color:#7be0a8; }
+.slim .tb2 { height:5px; background:#444; }
+.hero { display:flex; flex-direction:column; gap:3px; }
+.hero .nm { font:800 17px/1.1 Figtree; } .hero .ad { font-size:9.5px; color:#333; text-decoration:underline; }
+.hero .st { font:800 13px/1 Figtree; }
+.acc { border:1.5px solid #e8e8e8; border-radius:11px; background:#fff; }
+.acc .hd { display:flex; align-items:center; gap:7px; padding:9px; }
+.acc .hd .ic { width:20px; height:20px; border-radius:6px; background:#f1f1f1; display:grid; place-items:center; font-size:10px; flex:none; }
+.acc .hd b { font:800 11px/1 Figtree; } .acc .hd .cv { margin-left:auto; display:flex; align-items:center; gap:6px; font:800 8.5px/1 Figtree; }
+.acc .bd { padding:0 9px 8px; border-top:1px solid #eee; }
+.acc.open { border-color:#000; }
+.chip { border-radius:999px; padding:3px 6px; font:800 7.5px/1 Figtree; } .chip.a { background:#fff1de; color:#a85500; } .chip.g { background:#e6f6ee; color:#06a35a; } .chip.n { background:#f1f1f1; color:#555; }
+.vs { display:flex; flex-direction:column; gap:6px; font-size:11px; line-height:1.4; width:175px; flex:none; }
+.vs b { font-size:12px; }
+</style></head><body>
+<section class="page"><div class="kicker">Option B · The job page</div><h1>Everything on one screen, each part opens in place</h1>
+<p class="lead">The top shows the <b>job name, the address</b> (tap it for the map) and the start time. Below the green button, every part of the job is <b>one line with its status</b>: Trucks "2 of 3 booked", Notes "Leo hasn't read 1". Tap a line to open it right there. When you scroll, a <b>slim black bar</b> keeps the job name, address and start time on top.</p>
+<div class="row"><div><div class="label new">1 · Opens like this</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AP</span></div><div class="sc"><div class="rowx"><span class="s" style="font-weight:700">‹ Jobs</span><span class="dots">•••</span></div><div class="hero hl"><div class="eb">J-104 · Tomorrow · Lafayette overlay</div><div class="nm">Mt Diablo Blvd &amp; 1st St</div><div class="ad">📍 3500 Mt Diablo Blvd, Lafayette</div><div class="rowx"><span class="st">Start 6:00 AM</span><span class="s">1 of 3 confirmed</span></div><div class="tb2"><i style="width:33%;background:#06a35a"></i><i style="width:33%;background:#f2b234"></i></div><span class="need amber">Leo hasn't confirmed · 1 spot open</span></div><div class="btn green xl">💬 Text Leo to confirm</div><div class="acc "><div class="hd"><span class="ic">🚚</span><b>Trucks</b><span class="cv"><span class="chip a">2 of 3 booked</span><span>›</span></span></div></div><div class="acc "><div class="hd"><span class="ic">💬</span><b>Notes to drivers</b><span class="cv"><span class="chip a">Leo hasn't read 1</span><span>›</span></span></div></div><div class="acc "><div class="hd"><span class="ic">🧾</span><b>Tickets</b><span class="cv"><span class="chip n">None yet</span><span>›</span></span></div></div><div class="acc "><div class="hd"><span class="ic">📋</span><b>Details</b><span class="cv"><span class="chip n">Plant, contact, map</span><span>›</span></span></div></div></div><div class="tabs"><span class="on">Jobs</span><span class="">Live map</span><span class="">Reports</span><span class="">Plants</span><span class="">Team</span></div></div></div><div><div class="label new">2 · Trucks opened, scrolled</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AP</span></div><div class="sc"><div class="slim hl"><div class="rowx"><span class="nm">Mt Diablo Blvd &amp; 1st St</span><span class="st">6:00 AM</span></div><div class="ad">3500 Mt Diablo Blvd, Lafayette · Tomorrow</div><div class="tb2"><i style="width:33%;background:#06a35a"></i><i style="width:33%;background:#f2b234"></i></div></div><div class="s" style="text-align:center">↑ scrolled down: the job stays on top</div><div class="acc open"><div class="hd"><span class="ic">🚚</span><b>Trucks</b><span class="cv"><span class="chip a">2 of 3 booked</span><span>⌃</span></span></div><div class=bd><div class="tr"><i class="dot g"></i><div><div class="n">DT05 · Anthony</div><div class="m">Job site · 6:00 AM</div></div><div class="r g">✓ Confirmed<span class="lk2">Change start</span></div></div>
+<div class="tr"><i class="dot a"></i><div><div class="n">DT02 · Leo</div><div class="m">Job site · 6:00 AM</div></div><div class="r a">Hasn't confirmed<span class="lk2">Call · Text</span></div></div>
+<div class="tr"><i class="dot o"></i><div><div class="n">Open spot</div><div class="m">Plant · 5:45 AM</div></div><div class="r"><span class="lk2">Name a truck</span></div></div></div></div><div class="acc "><div class="hd"><span class="ic">💬</span><b>Notes to drivers</b><span class="cv"><span class="chip a">Leo hasn't read 1</span><span>›</span></span></div></div></div><div class="tabs"><span class="on">Jobs</span><span class="">Live map</span><span class="">Reports</span><span class="">Plants</span><span class="">Team</span></div></div></div><div><div class="label new">3 · Details opened</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AP</span></div><div class="sc"><div class="slim hl"><div class="rowx"><span class="nm">Mt Diablo Blvd &amp; 1st St</span><span class="st">6:00 AM</span></div><div class="ad">3500 Mt Diablo Blvd, Lafayette · Tomorrow</div><div class="tb2"><i style="width:33%;background:#06a35a"></i><i style="width:33%;background:#f2b234"></i></div></div><div class="acc "><div class="hd"><span class="ic">🚚</span><b>Trucks</b><span class="cv"><span class="chip a">2 of 3 booked</span><span>›</span></span></div></div><div class="acc "><div class="hd"><span class="ic">💬</span><b>Notes to drivers</b><span class="cv"><span class="chip a">Leo hasn't read 1</span><span>›</span></span></div></div><div class="acc "><div class="hd"><span class="ic">🧾</span><b>Tickets</b><span class="cv"><span class="chip n">None yet</span><span>›</span></span></div></div><div class="acc open"><div class="hd"><span class="ic">📋</span><b>Details</b><span class="cv"><span class="chip n">Plant, contact, map</span><span>⌃</span></span></div><div class=bd><div class="map" style="margin-top:7px"></div><div class="det"><span>Plant</span><b>Gallagher &amp; Burk</b></div><div class="det"><span>Contact</span><b>Mike · (510) 555-0187</b></div><div class="det"><span>Staging</span><b>Oak Ave shoulder</b></div><div class="det"><span>Project</span><b>Lafayette overlay ›</b></div><span class="lk" style="font-size:8.5px">Edit details</span></div></div></div><div class="tabs"><span class="on">Jobs</span><span class="">Live map</span><span class="">Reports</span><span class="">Plants</span><span class="">Team</span></div></div></div></div>
+<div class="foot"><b>1.</b> The whole job at a glance: name, address, start, the truck bar, one green button, then four lines. &nbsp; <b>2.</b> Scroll down and the slim bar stays pinned: name, address, start time and the truck bar. &nbsp; <b>3.</b> Details opens the map, plant, contact, staging and project. Parts that need you open by themselves (here Trucks, because Leo hasn't confirmed).</div></section>
+<section class="page"><div class="kicker">Side by side · same job</div><h1>Option A (tabs) or option B (open in place)</h1>
+<p class="lead">Both keep the job on top and one green button for what needs you. The difference is how you get to the rest.</p>
+<div class="row" style="gap:16px"><div><div class="label ">Option A · tabs</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AP</span></div><div class="sc"><div class="rowx"><span class="s" style="font-weight:700">‹ Jobs</span><span class="dots">•••</span></div><div class="jh pin"><div class="eb">J-104 · Tomorrow</div><span class="nm">Mt Diablo Blvd &amp; 1st St</span><div class="rowx"><span class="st">Start 6:00 AM</span><span class="s">1 of 3 confirmed</span></div><div class="tb2"><i style="width:33%;background:#06a35a"></i><i style="width:33%;background:#f2b234"></i></div><span class="need amber">Leo hasn't confirmed · 1 spot open</span></div><div class="btn green xl">💬 Text Leo to confirm</div><div class="tabs2"><span class="on">Trucks</span><span>Notes<b>1</b></span><span>Tickets</span><span>Details</span></div><div class="tr"><i class="dot g"></i><div><div class="n">DT05 · Anthony</div><div class="m">Job site · 6:00 AM</div></div><div class="r g">✓ Confirmed<span class="lk2">Change start</span></div></div>
+<div class="tr"><i class="dot a"></i><div><div class="n">DT02 · Leo</div><div class="m">Job site · 6:00 AM</div></div><div class="r a">Hasn't confirmed<span class="lk2">Call · Text</span></div></div>
+<div class="tr"><i class="dot o"></i><div><div class="n">Open spot</div><div class="m">Plant · 5:45 AM</div></div><div class="r"><span class="lk2">Name a truck</span></div></div></div><div class="tabs"><span class="on">Jobs</span><span class="">Live map</span><span class="">Reports</span><span class="">Plants</span><span class="">Team</span></div></div></div><div class="vs"><b>Option A · Tabs</b><span>+ Shortest page: one section at a time.</span><span>+ Feels like an app, quick to switch.</span><span>− You only see one part at a time; a problem in another tab shows as an orange count.</span><span>− Address is in Details, not on top.</span></div>
+<div><div class="label new">Option B · open in place</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AP</span></div><div class="sc"><div class="rowx"><span class="s" style="font-weight:700">‹ Jobs</span><span class="dots">•••</span></div><div class="hero hl"><div class="eb">J-104 · Tomorrow · Lafayette overlay</div><div class="nm">Mt Diablo Blvd &amp; 1st St</div><div class="ad">📍 3500 Mt Diablo Blvd, Lafayette</div><div class="rowx"><span class="st">Start 6:00 AM</span><span class="s">1 of 3 confirmed</span></div><div class="tb2"><i style="width:33%;background:#06a35a"></i><i style="width:33%;background:#f2b234"></i></div><span class="need amber">Leo hasn't confirmed · 1 spot open</span></div><div class="btn green xl">💬 Text Leo to confirm</div><div class="acc "><div class="hd"><span class="ic">🚚</span><b>Trucks</b><span class="cv"><span class="chip a">2 of 3 booked</span><span>›</span></span></div></div><div class="acc "><div class="hd"><span class="ic">💬</span><b>Notes to drivers</b><span class="cv"><span class="chip a">Leo hasn't read 1</span><span>›</span></span></div></div><div class="acc "><div class="hd"><span class="ic">🧾</span><b>Tickets</b><span class="cv"><span class="chip n">None yet</span><span>›</span></span></div></div><div class="acc "><div class="hd"><span class="ic">📋</span><b>Details</b><span class="cv"><span class="chip n">Plant, contact, map</span><span>›</span></span></div></div></div><div class="tabs"><span class="on">Jobs</span><span class="">Live map</span><span class="">Reports</span><span class="">Plants</span><span class="">Team</span></div></div></div><div class="vs"><b>Option B · Open in place</b><span>+ Every part's status on the first screen, no hunting.</span><span>+ Address on top, and in the slim bar while you scroll.</span><span>+ Parts that need you open by themselves.</span><span>− A bit longer when several parts are open.</span></div></div>
+<div class="foot">Either way: the green button changes with the job (Text Leo, Approve hours and tickets, or nothing), colors mean one thing each, and rare actions live in the ••• menu.</div></section>
+</body></html>
