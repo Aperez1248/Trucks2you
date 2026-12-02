@@ -594,6 +594,11 @@ button.psc { cursor: pointer; }
 .pcal .pd.sel { outline: 2.5px solid var(--fg); outline-offset: 1px; }
 .acct { margin-left: auto; width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--fg); color: var(--surface); font: 800 14px/1 var(--body); letter-spacing: .5px; cursor: pointer; flex: none; display: grid; place-items: center; }
 .acct[hidden] { display: none; }
+.rolesw { margin-left: auto; display: inline-grid; grid-auto-flow: column; background: #e9e9e9; border: 0; border-radius: 999px; padding: 3px; cursor: pointer; font: 800 13px/1 var(--body); }
+.rolesw span { padding: 8px 12px; border-radius: 999px; color: var(--muted); }
+.rolesw span.on { background: var(--surface); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.18); }
+.rolesw[hidden] { display: none; }
+.rolesw:not([hidden]) + .acct { margin-left: 0; }
 .acct[aria-current="page"] { box-shadow: 0 0 0 3px var(--surface), 0 0 0 5px var(--fg); }
 .sumtiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
 .sumtile { border: 0; border-radius: 16px; background: var(--surface-2); padding: 12px 6px 10px; display: grid; gap: 4px; justify-items: center; cursor: pointer; font-family: var(--body); color: var(--fg); }
@@ -4777,7 +4782,9 @@ function render() {
   if (LIVE.on) { const ab = $("#acctBtn"), me = LIVE.me;
     if (ab) { const on = LIVE.st === "home" && me && me.name; ab.hidden = !on;
       if (on) { ab.textContent = me.name.split(/\s+/).filter(Boolean).slice(0, 2).map(w => w[0].toUpperCase()).join("");
-        ab.setAttribute("aria-label", "Your account, " + me.name); ab.setAttribute("aria-current", LIVE.view === "acct" || (LIVE.tab === "me" && me.role !== "contractor") ? "page" : "false"); } }
+        ab.setAttribute("aria-label", "Your account, " + me.name); ab.setAttribute("aria-current", LIVE.view === "acct" || (LIVE.tab === "me" && (me.role !== "contractor" || asDrv())) ? "page" : "false"); } }
+    const rb = $("#roleBtn"), canSw = LIVE.st === "home" && me && me.role === "contractor" && me.trucks && me.trucks.length;
+    if (rb) { rb.hidden = !canSw; if (canSw) rb.innerHTML = `<span class="${asDrv() ? "" : "on"}">Foreman</span><span class="${asDrv() ? "on" : ""}">Driver</span>`; rb.setAttribute("aria-label", asDrv() ? "Driver view. Switch to foreman" : "Foreman view. Switch to driver"); }
     const office = liveOffice(), split = office && liveSplitOK();
     $("#screen").innerHTML = (LIVE.st === "home" ? liveNetBanner() : "") + (split ? liveSplit() : liveScreen());
     $("#screen").classList.toggle("form", !office); $("#screen").classList.toggle("office", office); const tb = liveTabs();
@@ -5000,7 +5007,7 @@ function liveScreen() {
   if (st === "join") return liveJoinScreen();
   if (st === "noprofile") return liveCard(`<h1>Almost there</h1>${liveMsg()}<div class="card"><p>You're signed in${me && me.email ? ` as <strong>${esc(me.email)}</strong>` : ""}, but your account isn't set up in Trucks2U yet. Ask Al to add you.</p></div>
     <button class="btn ghost" type="button" data-act="live-signout">Sign out</button>`);
-  if (me.role === "contractor") {
+  if (me.role === "contractor" && !asDrv()) {
     if (ui.req) return ui.req.step === "where" ? reqWhere() : ui.req.step === "site" ? reqSite() : reqOptions();
     if (!LIVE.view && LIVE.ctab === "cal") return liveOffice() ? liveWeekCal() : liveJobsHome();
     if (!LIVE.view && LIVE.ctab === "live") return liveMapTab();
@@ -5296,7 +5303,12 @@ function liveDriverHome() {
 // Bottom tabs for drivers (a foreman who drives keeps the foreman screens)
 /* ---------- On a computer: the foreman's Jobs screen splits in two ----------
    Jobs list on the left, the open job (or Request trucks, a project, a list) on the right. */
-const liveOffice = () => isWide() && innerWidth >= 900 && LIVE.st === "home" && LIVE.me && LIVE.me.role === "contractor";
+const liveOffice = () => isWide() && innerWidth >= 900 && LIVE.st === "home" && LIVE.me && LIVE.me.role === "contractor" && !asDrv();
+// A foreman with a truck can switch to the driver's screens (Today, My jobs, Hours, Me) and back
+const asDrv = () => !!(LIVE.asDriver && LIVE.me && LIVE.me.role === "contractor" && LIVE.me.trucks && LIVE.me.trucks.length);
+try { LIVE.asDriver = localStorage.getItem("t2u-asdriver") === "1"; } catch (e) {}
+Object.assign(ACTS, { "role-sw": () => { LIVE.asDriver = !asDrv(); try { localStorage.setItem("t2u-asdriver", LIVE.asDriver ? "1" : "0"); } catch (e) {}
+  LIVE.view = null; LIVE.tab = "today"; LIVE.ctab = "jobs"; ui.req = null; LIVE.msg = ""; window.scrollTo(0, 0); } });
 const liveSplitOK = () => LIVE.view !== "acct" && (!!ui.req || ((!LIVE.ctab || LIVE.ctab === "jobs") && (!LIVE.view || /^(job:|proj:|projects|sum:)/.test(LIVE.view))));
 document.addEventListener("scroll", e => { const t = e.target; if (!t.classList) return; if (t.classList.contains("sl")) LIVE.slTop = t.scrollTop; else if (t.classList.contains("sr")) LIVE.srTop = t.scrollTop; }, true);
 function liveSplit() {
@@ -5344,13 +5356,13 @@ Object.assign(ACTS, {
 });
 function liveTabs() {
   const me = LIVE.me;
-  if (LIVE.st === "home" && me && me.role === "contractor" && (!ui.req || liveOffice())) {
+  if (LIVE.st === "home" && me && me.role === "contractor" && !asDrv() && (!ui.req || liveOffice())) {
     const wait = (LIVE.jobs || []).filter(r => ljReady(r) || ljNeedsTimes(r)).length, on = liveWorking().length;
     return [["jobs", "Jobs", "jobs", wait]].concat(liveOffice() ? [["cal", "Calendar", "cal", 0]] : []).concat([["live", "Live map", "live", on], ["reps", "Reports", "reps", 0], ["plants", "Plants", "plants", 0], ["team", "Team", "fleet", 0]]).map(([k, l, ic, n]) =>
       `<button type="button" data-act="lct:${k}" ${(LIVE.ctab || "jobs") === k && (!LIVE.view || (k === "jobs" && liveOffice() && liveSplitOK())) && !ui.req ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[ic]}</svg><span>${l}</span>${n ? `<span class="dot${k === "live" ? " live" : ""}">${n}</span>` : ""}</button>`).join("")
       + `<button type="button" class="side-req" data-act="live-req">+ Request trucks</button>`;
   }
-  if (LIVE.st !== "home" || !me || !me.role || me.role === "contractor" || !me.trucks || !me.trucks.length || ui.req) return "";
+  if (LIVE.st !== "home" || !me || !me.role || (me.role === "contractor" && !asDrv()) || !me.trucks || !me.trucks.length || ui.req) return "";
   const unread = (LIVE.jobs || []).filter(r => myAsg(r) && dayOff(r.day) >= 0).reduce((s, r) => s + liveUnread(r).length, 0);
   const asks = (LIVE.jobs || []).filter(r => ldAsk(r)).length;
   return [["today", "Today", "today", unread + asks], ["jobs", "My jobs", "cal", 0], ["hours", "Hours", "clock", 0], ["me", "Me", "me", 0]].map(([k, l, ic, n]) =>
@@ -5421,7 +5433,7 @@ function liveDriverJob(r, inline) {
       ${r.site_note ? `<div class="msg"><strong>${r.kind === 3 ? "Load" : "Dump"} site:</strong> ${esc(r.site_note)}</div>` : ""}
 </div>
     ${ldDispatch(r)}`;
-  const top = `${inline ? "" : `<button class="back" type="button" data-act="lj-back">‹ ${LIVE.me.role === "contractor" ? "Jobs" : "Back"}</button>
+  const top = `${inline ? "" : `<button class="back" type="button" data-act="lj-back">‹ ${LIVE.me.role === "contractor" && !asDrv() ? "Jobs" : "Back"}</button>
     ${liveMsg()}`}`;
   if (!a || r.status === "cancelled") return `${top}${head}${info}
     ${t ? `<button class="btn pin" type="button" data-act="ld-accept:${r.id}:${t.id}">Accept with ${esc(t.unit)}</button>` : ""}`;
@@ -6711,7 +6723,7 @@ function liveAccountPage() {
     <a class="linkbtn" href="../demo/" style="font-size:14px;justify-self:start">Open the demo ›</a>`;
 }
 Object.assign(ACTS, {
-  "acct": () => { if (LIVE.me.role !== "contractor" && LIVE.me.trucks.length) { LIVE.tab = "me"; LIVE.view = null; } else { if (LIVE.view !== "acct") LIVE.prevView = LIVE.view; LIVE.view = "acct"; } LIVE.msg = ""; window.scrollTo(0, 0); },
+  "acct": () => { if ((LIVE.me.role !== "contractor" || asDrv()) && LIVE.me.trucks.length) { LIVE.tab = "me"; LIVE.view = null; } else { if (LIVE.view !== "acct") LIVE.prevView = LIVE.view; LIVE.view = "acct"; } LIVE.msg = ""; window.scrollTo(0, 0); },
   "acct-back": () => { LIVE.view = LIVE.prevView || null; LIVE.prevView = null; window.scrollTo(0, 0); },
   "ac-save": async () => { if (!nameOk("ac")) { toast("Enter your first and last name."); return false; }
     const phone = ($("#ac-phone").value || "").trim() || null, full_name = readName("ac");
@@ -6868,7 +6880,8 @@ async function liveSession(session) {
 }
 function liveStart() {
   $("#demo").style.display = "none";
-  { const b = document.createElement("button"); b.type = "button"; b.id = "acctBtn"; b.className = "acct"; b.hidden = true; b.dataset.act = "acct"; $(".bar").appendChild(b); }
+  { const r = document.createElement("button"); r.type = "button"; r.id = "roleBtn"; r.className = "rolesw"; r.hidden = true; r.dataset.act = "role-sw"; $(".bar").appendChild(r);
+    const b = document.createElement("button"); b.type = "button"; b.id = "acctBtn"; b.className = "acct"; b.hidden = true; b.dataset.act = "acct"; $(".bar").appendChild(b); }
   liveWatchUpdates();   // the demo's "Viewing as" switcher
   $(".foot").textContent = "Trucks2U · live";
   const h = new URLSearchParams(location.hash.slice(1));
