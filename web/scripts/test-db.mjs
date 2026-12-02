@@ -218,9 +218,19 @@ check(await fails(() => as('contractor', `select public.fix_hours('${ta}', now()
 const fx = (await as('contractor', `select public.fix_hours('${ta}', now() - interval '9 hours', now(), 30, 'Forgot to clock out at the plant') as h`)).rows[0].h;
 check(Number(fx) === 8.5, 'the foreman fixes the times: 9 h minus a 30 min break = ' + fx);
 check(/Forgot to clock out/.test((await db.query(`select note from public.events where assignment_id = $1 and kind = 'adjust'`, [ta])).rows[0].note), 'the change and the reason are kept');
+// ── Fixing tickets later: after clock-out, until the day is approved ──
+await as('driver', `insert into public.tickets (assignment_id, no, tons) values ('${ta}', '55001', 18.2)`);
+check((await db.query(`select count(*)::int c from public.tickets where assignment_id = $1 and no = '55001'`, [ta])).rows[0].c === 1, 'after clocking out, the driver adds a missed ticket');
+await as('driver', `update public.tickets set no = '55002', tons = 19.4 where assignment_id = '${ta}' and no = '55001'`);
+const fxt = (await db.query(`select no, tons from public.tickets where assignment_id = $1 and no = '55002'`, [ta])).rows[0];
+check(fxt && Number(fxt.tons) === 19.4, 'and fixes its number and tons');
+await as('driver2', `update public.tickets set tons = 1 where assignment_id = '${ta}'`).catch(() => {});
+check(Number((await db.query(`select tons from public.tickets where assignment_id = $1 and no = '55002'`, [ta])).rows[0].tons) === 19.4, "nobody else can change that driver's tickets");
+check(await fails(() => as('driver', `update public.tickets set assignment_id = '${a1}' where assignment_id = '${ta}' and no = '55002'`)), "a ticket can't be moved to another truck");
 await as('contractor', `select public.approve_job('${tj.id}')`);
 check((await db.query(`select status, approved_by from public.jobs where id = $1`, [tj.id])).rows[0].status === 'approved', 'the foreman approves the day');
 check(await fails(() => as('driver', `insert into public.tickets (assignment_id, no) values ('${ta}', 'late')`)), 'an approved day is locked: no new tickets');
+check(await fails(() => as('driver', `update public.tickets set tons = 1 where assignment_id = '${ta}'`)), 'and no fixing tickets');
 check(await fails(() => as('contractor', `select public.fix_hours('${ta}', now() - interval '8 hours', now(), 0, 'x')`)), 'and no time changes');
 await as('contractor', `select public.reopen_job('${tj.id}')`);
 check((await db.query(`select status from public.jobs where id = $1`, [tj.id])).rows[0].status === 'done', 'the foreman can reopen it');

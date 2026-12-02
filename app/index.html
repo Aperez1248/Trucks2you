@@ -4863,6 +4863,7 @@ document.addEventListener("input", e => {
 });
 document.addEventListener("change", e => {
   const el = e.target;
+  if (el.id === "te-cam" && LIVE.on) { const f = el.files && el.files[0]; if (f) { if (LIVE.tePhoto) URL.revokeObjectURL(LIVE.tePhoto.url); LIVE.tePhoto = { file: f, url: URL.createObjectURL(f) }; render(); } return; }
   if (el.id === "tk-cam" && LIVE.on) { const f = el.files && el.files[0]; if (f) { if (LIVE.tkPhoto) URL.revokeObjectURL(LIVE.tkPhoto.url); LIVE.tkPhoto = { file: f, url: URL.createObjectURL(f) }; LIVE.tkOpen = el.dataset.aid; render(); setTimeout(() => { const n = $("#tk-no"); if (n) n.focus(); }, 50); } return; }
   if (el.id === "ct-time" && ui.ct) { ui.ct.time = el.value; render(); return; }
   if (el.id === "lt-time" && LIVE.lt) { LIVE.lt.time = el.value; return; }
@@ -5349,19 +5350,48 @@ const asgPillLive = a => a.status === "onsite" ? '<span class="pill live"><i></i
 const asgTimes = a => { const n = (a.tickets || []).length;
   return `In ${tOf(a.check_in)}${a.check_out ? ` · out ${tOf(a.check_out)}${a.break_min ? ` · ${a.break_min} min break` : ""} · ${a.hours} hrs` : ` · <span class="lclock-s" data-since="${esc(a.check_in)}">${clockTxt(a.check_in)}</span>`} · ${n} load${n === 1 ? "" : "s"}${n ? ` · ${tkTons(a).toFixed(1)} t` : ""}`; };
 const tkThumb = t => t.localUrl ? `<img class="thumb" src="${t.localUrl}" alt="Ticket ${esc(t.no)}">` : t.photo_path && LIVE.photos[t.photo_path] ? `<a href="${esc(LIVE.photos[t.photo_path])}" target="_blank" rel="noopener"><img class="thumb" src="${esc(LIVE.photos[t.photo_path])}" alt="Ticket ${esc(t.no)}"></a>` : '<span class="thumb">no photo</span>';
+// Tickets can be added or fixed after clock-out (no signal or no time at the plant), until the foreman approves the day
+const tkCanFix = (r, a) => !!a && a.status !== "assigned" && r.status !== "approved" && r.status !== "cancelled";
+const tkLate = (a, t) => !!(a.check_out && t.at && new Date(t.at) > new Date(a.check_out));
+function tkAddBox(r, a, tk, late) {
+  const x = ljDest(r);
+  return `<input id="tk-cam" type="file" accept="image/*" capture="environment" data-aid="${a.id}" hidden>
+    ${LIVE.tkOpen === a.id ? `<div class="card" style="border:2px solid var(--fg)"><div class="row"><h2>${late ? "Missed ticket" : "Load " + (tk.length + 1)}</h2><button class="linkbtn" type="button" data-act="tk-close" style="font-size:13.5px">Cancel</button></div>
+        ${LIVE.tkPhoto ? `<div class="row" style="justify-content:flex-start;gap:12px"><img src="${LIVE.tkPhoto.url}" alt="Ticket photo" style="width:64px;height:80px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><span class="muted" style="font-size:13.5px">Photo saved ✓<br><label for="tk-cam" class="linkbtn" style="font-size:13.5px">Retake</label></span></div>`
+          : `<label for="tk-cam" class="btn ghost small" style="justify-self:start"><span><span aria-hidden="true">📷</span>&nbsp; Add the photo</span></label>`}
+        <label class="field">Ticket #<input id="tk-no" class="tkbig" inputmode="numeric" autocomplete="off" placeholder="448812"></label>
+        <label class="field">Tons<input id="tk-tons" class="tkbig" type="number" step="0.01" inputmode="decimal" placeholder="18.92"></label>
+        <button class="btn" type="button" data-act="ld-ticket:${a.id}" ${LIVE.busy ? "disabled" : ""} style="min-height:52px;font-size:17px">${LIVE.busy ? "Saving…" : "Save ticket"}</button>
+        ${late ? `<span class="muted" style="font-size:12.5px;text-align:center">Saved as a ticket added after clock-out. The foreman sees it on the job.</span>` : x ? `<span class="muted" style="font-size:12.5px;text-align:center">Dump site: ${esc(x.name)}</span>` : ""}</div>`
+      : `<label for="tk-cam" class="btn${late ? " ghost" : ""}" style="min-height:52px;font-size:16px"><span><span aria-hidden="true">📷</span>&nbsp; ${late ? "Add a missed ticket" : "Add a load ticket"}</span></label>
+         <button class="linkbtn" type="button" data-act="tk-open:${a.id}" style="font-size:13px;justify-self:center">No photo? Type it in</button>`}`;
+}
+// Fixing one ticket: its number, tons, and a photo if it doesn't have one
+function tkEditRow(t) {
+  const ph = LIVE.tePhoto;
+  return `<div class="stack" style="gap:10px;border:2px solid var(--fg);border-radius:12px;padding:12px"><div class="row"><strong>Fix load ${t.n}</strong><button class="linkbtn" type="button" data-act="ld-tx" style="font-size:13.5px">Cancel</button></div>
+    <div class="grid2"><label class="field">Ticket #<input id="te-no" inputmode="numeric" autocomplete="off" value="${esc(t.no)}"></label><label class="field">Tons<input id="te-tons" type="number" step="0.01" inputmode="decimal" value="${t.tons != null ? esc(String(+t.tons)) : ""}" placeholder="18.92"></label></div>
+    <input id="te-cam" type="file" accept="image/*" capture="environment" hidden>
+    <div class="row" style="justify-content:flex-start;gap:12px">${ph ? `<img src="${ph.url}" alt="New ticket photo" class="thumb"><span class="muted" style="font-size:13px">New photo ✓ <label for="te-cam" class="linkbtn" style="font-size:13px">Retake</label></span>`
+      : `${tkThumb(t)}<label for="te-cam" class="linkbtn" style="font-size:13.5px">${t.photo_path ? "Replace the photo" : "Add the photo"}</label>`}</div>
+    <button class="btn small" type="button" data-act="ld-tsave:${t.id}" ${LIVE.busy ? "disabled" : ""}>${LIVE.busy ? "Saving…" : "Save changes"}</button></div>`;
+}
 function ldWorkCard(r, a) {
   if (!a || r.status === "cancelled") return "";
   const n = dayOff(r.day), sp = startPlace(r, a), tk = (a.tickets || []).slice().sort((x, y) => String(x.at).localeCompare(String(y.at)));
   const numbered = tk.map((t, i) => ({ ...t, n: i + 1 })).reverse();
   if (a.status === "assigned") return n !== 0 ? "" : `<div class="card"><button class="btn" type="button" data-act="ld-in:${a.id}" ${LIVE.busy ? "disabled" : ""} style="min-height:56px;font-size:18px">${LIVE.busy ? "Clocking in…" : "Clock in"}</button>
       <span class="muted" style="font-size:12.5px">Tap when you get to ${esc(sp.what)}. Allow location if your phone asks.</span></div>`;
-  const list = tk.length ? `<div class="list">${numbered.map(t => `<div class="row"><div class="row" style="justify-content:flex-start">${tkThumb(t)}<div><strong class="num">Load ${t.n} · #${esc(t.no)}</strong><div class="muted" style="font-size:13px">${tOf(t.at)}${t.site ? " · " + esc(t.site) : ""}${t.pending ? ' · <span class="act-ink">waiting for signal</span>' : ""}</div></div></div>
-      <div class="row" style="gap:10px;flex:none"><span class="num">${t.tons != null ? (+t.tons).toFixed(1) + " t" : ""}</span>${a.status === "onsite" && !t.pending ? `<button class="linkbtn" type="button" data-act="ld-tdel:${t.id}" aria-label="Delete ticket ${esc(t.no)}" style="font-size:13px;color:var(--bad)">✕</button>` : ""}</div></div>`).join("")}</div>` : "";
+  const fix = tkCanFix(r, a);
+  const list = tk.length ? `<div class="list">${numbered.map(t => LIVE.tkEdit === t.id && fix ? tkEditRow(t) : `<div class="row"><div class="row" style="justify-content:flex-start">${tkThumb(t)}<div><strong class="num">Load ${t.n} · #${esc(t.no)}</strong><div class="muted" style="font-size:13px">${tOf(t.at)}${t.site ? " · " + esc(t.site) : ""}${tkLate(a, t) ? " · added after clock-out" : ""}${t.pending ? ' · <span class="act-ink">waiting for signal</span>' : ""}</div></div></div>
+      <div class="row" style="gap:10px;flex:none"><span class="num">${t.tons != null ? (+t.tons).toFixed(1) + " t" : '<span class="act-ink" style="font-size:13px">no tons</span>'}</span>${fix && !t.pending ? `<button class="linkbtn" type="button" data-act="ld-tedit:${t.id}" style="font-size:13.5px">Edit</button><button class="linkbtn" type="button" data-act="ld-tdel:${t.id}" aria-label="Delete ticket ${esc(t.no)}" style="font-size:13px;color:var(--bad)">✕</button>` : ""}</div></div>`).join("")}</div>` : "";
   if (a.status === "done") return `<div class="card"><div class="row"><h2>Day done</h2><span class="pill good">Clocked out</span></div>
       <div class="sum"><div class="row"><span>In</span><span class="num">${tOf(a.check_in)}</span></div><div class="row"><span>Out</span><span class="num">${tOf(a.check_out)}</span></div>
         ${a.break_min ? `<div class="row"><span>Break</span><span class="num">${a.break_min} min</span></div>` : ""}
         <div class="row"><span>Hours</span><span class="num">${a.hours}</span></div><div class="row"><span>Loads</span><span class="num">${tk.length}${tk.length ? ` · ${tkTons(a).toFixed(1)} t` : ""}</span></div></div>
-      ${asgAdjusts(a)}${r.status === "approved" ? '<span class="pill good" style="justify-self:start">✓ Approved by the foreman</span>' : ""}${list}</div>`;
+      ${asgAdjusts(a)}${r.status === "approved" ? '<span class="pill good" style="justify-self:start">✓ Approved by the foreman</span>' : ""}${list}
+      ${r.status === "approved" ? (tk.length ? '<span class="muted" style="font-size:12.5px">Tickets are locked once the day is approved. If one is wrong, ask the foreman to reopen the day.</span>' : "") : `<span class="muted" style="font-size:12.5px">${tk.length ? "Missed one or got the tons wrong? Add or fix tickets here" : "Couldn't get your tickets in at the plant? Add them here"} until the foreman approves the day.</span>`}</div>
+    ${fix ? tkAddBox(r, a, tk, true) : ""}`;
   const onBr = liveOnBreak(a);
   return `<div class="card" style="border:2px solid ${onBr ? "var(--warn)" : "var(--good)"}"><div class="row"><h2>${onBr ? "On break" : "On the clock"}</h2><span class="pill live"><i></i>Since ${tOf(a.check_in)}</span></div>
       <div class="lclock num" data-since="${esc(a.check_in)}" aria-label="Time on the clock">${clockTxt(a.check_in)}</div>
@@ -5370,25 +5400,16 @@ function ldWorkCard(r, a) {
       <div class="grid2">${onBr ? `<button class="btn" type="button" data-act="ld-break:${a.id}:end">End break</button>` : `<button class="btn ghost" type="button" data-act="ld-break:${a.id}:start">Break</button>`}
         <button class="btn ${LIVE.confirm === a.id + ":out" ? "danger" : "ghost"}" type="button" data-act="ld-out:${a.id}">${LIVE.confirm === a.id + ":out" ? "Tap again" : "Clock out"}</button></div></div>
     ${onBr ? "" : ldStatusCard(r, a)}
-    <input id="tk-cam" type="file" accept="image/*" capture="environment" data-aid="${a.id}" hidden>
-    ${LIVE.tkOpen === a.id ? `<div class="card" style="border:2px solid var(--fg)"><div class="row"><h2>Load ${tk.length + 1}</h2><button class="linkbtn" type="button" data-act="tk-close" style="font-size:13.5px">Cancel</button></div>
-        ${LIVE.tkPhoto ? `<div class="row" style="justify-content:flex-start;gap:12px"><img src="${LIVE.tkPhoto.url}" alt="Ticket photo" style="width:64px;height:80px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><span class="muted" style="font-size:13.5px">Photo saved ✓<br><label for="tk-cam" class="linkbtn" style="font-size:13.5px">Retake</label></span></div>`
-          : `<label for="tk-cam" class="btn ghost small" style="justify-self:start"><span><span aria-hidden="true">📷</span>&nbsp; Add the photo</span></label>`}
-        <label class="field">Ticket #<input id="tk-no" class="tkbig" inputmode="numeric" autocomplete="off" placeholder="448812"></label>
-        <label class="field">Tons<input id="tk-tons" class="tkbig" type="number" step="0.01" inputmode="decimal" placeholder="18.92"></label>
-        <button class="btn" type="button" data-act="ld-ticket:${a.id}" ${LIVE.busy ? "disabled" : ""} style="min-height:52px;font-size:17px">${LIVE.busy ? "Saving…" : "Save ticket"}</button>
-        ${(() => { const x = ljDest(r); return x ? `<span class="muted" style="font-size:12.5px;text-align:center">Dump site: ${esc(x.name)}</span>` : ""; })()}</div>`
-      : `<label for="tk-cam" class="btn" style="min-height:52px;font-size:16px"><span><span aria-hidden="true">📷</span>&nbsp; Add a load ticket</span></label>
-         <button class="linkbtn" type="button" data-act="tk-open:${a.id}" style="font-size:13px;justify-self:center">No photo? Type it in</button>`}
+    ${tkAddBox(r, a, tk, false)}
     ${tk.length ? `<div class="card"><div class="row"><h2>Load tickets</h2><span class="muted num" style="font-size:13px">${tk.length} · ${tkTons(a).toFixed(1)} t</span></div>${list}</div>` : ""}`;
 }
 // Every load ticket on the job, for the foreman
 function ljTickets(r) {
-  const tk = liveAsgs(r).flatMap(a => (a.tickets || []).map(t => ({ ...t, unit: (a.trucks && a.trucks.unit) || "" }))).sort((x, y) => String(x.at).localeCompare(String(y.at)));
+  const tk = liveAsgs(r).flatMap(a => (a.tickets || []).map(t => ({ ...t, unit: (a.trucks && a.trucks.unit) || "", late: tkLate(a, t) }))).sort((x, y) => String(x.at).localeCompare(String(y.at)));
   if (!tk.length) return "";
   const tons = tk.reduce((s, t) => s + (+t.tons || 0), 0);
   return `<div class="card"><div class="row"><h2>Load tickets</h2><span class="muted num">${tk.length} · ${tons.toFixed(1)} t</span></div>
-    <div class="list">${tk.map(t => `<div class="row"><div class="row" style="justify-content:flex-start">${tkThumb(t)}<div><strong class="num">#${esc(t.no)}</strong><div class="muted" style="font-size:13px">${esc(t.unit)} · ${tOf(t.at)}${t.site ? " · " + esc(t.site) : ""}</div></div></div><span class="num">${t.tons != null ? (+t.tons).toFixed(1) + " t" : ""}</span></div>`).join("")}</div></div>`;
+    <div class="list">${tk.map(t => `<div class="row"><div class="row" style="justify-content:flex-start">${tkThumb(t)}<div><strong class="num">#${esc(t.no)}</strong><div class="muted" style="font-size:13px">${esc(t.unit)} · ${tOf(t.at)}${t.site ? " · " + esc(t.site) : ""}${t.late ? ' · <span class="act-ink">added after clock-out</span>' : ""}</div></div></div><span class="num">${t.tons != null ? (+t.tons).toFixed(1) + " t" : ""}</span></div>`).join("")}</div></div>`;
 }
 // Today, on the foreman's jobs list: who's on the clock right now
 function liveOnClock() {
@@ -5411,6 +5432,25 @@ async function shrinkPhoto(file) {
 Object.assign(ACTS, {
   "tk-open": aid => { LIVE.tkOpen = aid; LIVE.tkPhoto = null; },
   "tk-close": () => { LIVE.tkOpen = null; LIVE.tkPhoto = null; },
+  "ld-tedit": tid => { LIVE.tkEdit = tid; LIVE.tePhoto = null; LIVE.tkOpen = null; },
+  "ld-tx": () => { LIVE.tkEdit = null; LIVE.tePhoto = null; },
+  "ld-tsave": async tid => {
+    const t = (LIVE.jobs || []).flatMap(r => liveAsgs(r).flatMap(a => (a.tickets || []).map(x => ({ ...x, aid: a.id })))).find(x => x.id === tid); if (!t) return false;
+    const no = ($("#te-no").value || "").trim(), tonsTxt = ($("#te-tons").value || "").trim();
+    if (!no) { toast("Enter the ticket number."); return false; }
+    const tons = tonsTxt ? parseFloat(tonsTxt) : null;
+    if (tonsTxt && (isNaN(tons) || tons <= 0 || tons > 60)) { toast("Check the tons."); return false; }
+    if (!navigator.onLine) { toast("No signal right now. Fix the ticket when you have signal."); return false; }
+    LIVE.busy = true; render(); $("#te-no").value = no; $("#te-tons").value = tonsTxt;
+    try {
+      const v = { no, tons };
+      if (LIVE.tePhoto) { const blob = await shrinkPhoto(LIVE.tePhoto.file), path = `${t.aid}/${Date.now().toString(36)}.jpg`;
+        const up = await LIVE.sb.storage.from("tickets").upload(path, blob, { contentType: "image/jpeg", upsert: false }); if (up.error) throw up.error; v.photo_path = path; }
+      const { error } = await LIVE.sb.from("tickets").update(v).eq("id", tid); if (error) throw error;
+      LIVE.tkEdit = null; if (LIVE.tePhoto) URL.revokeObjectURL(LIVE.tePhoto.url); LIVE.tePhoto = null; await liveData();
+      showUndo(`Ticket #${no} fixed`, async () => { await LIVE.sb.from("tickets").update({ no: t.no, tons: t.tons, photo_path: t.photo_path }).eq("id", tid); await liveData(); render(); });
+    } catch (e) { toast(isNet(e) ? "No signal right now. Fix the ticket when you have signal." : liveErr(e)); }
+    LIVE.busy = false; render(); return false; },
   "ld-in": async aid => { if (LIVE.busy) return false; LIVE.busy = true; render();
     const g = navigator.onLine ? await geoOnce() : null, { error } = navigator.onLine ? await LIVE.sb.rpc("clock_in", { p_asg: aid, p_lat: g ? g.lat : null, p_lng: g ? g.lng : null }) : { error: { message: "Failed to fetch" } };
     if (error && isNet(error)) { LIVE.busy = false; await obAdd({ type: "in", aid, data: { p_lat: g ? g.lat : null, p_lng: g ? g.lng : null } }); toast(`Clocked in at ${tOf(new Date().toISOString())} (saved, no signal).`); render(); return false; }
