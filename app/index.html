@@ -686,6 +686,8 @@ main.office .lnreq { grid-template-columns: 1.2fr 1.2fr 1fr; align-items: end; }
 .jdays button { border: 0; background: none; border-radius: 10px; padding: 10px 2px; font: 800 13.5px/1 var(--body); color: var(--muted); cursor: pointer; }
 .jdays button[aria-selected="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
 .jdays button .num { font-weight: 700; color: var(--muted); }
+.btn.pin:not(.ghost):not(.danger), .btn.good { background: #2f9a64; color: #fff; }
+.jband .rqsteps i { background: rgba(0,0,0,.1); } .jband .rqsteps i.on { background: #2f9a64; }
 .tksaved { background: var(--good-soft); color: var(--good); border-radius: 10px; padding: 9px 12px; font-weight: 800; font-size: 14px; }
 .tkbig { font: 800 26px/1.1 var(--body) !important; text-align: center; min-height: 58px; letter-spacing: .5px; }
 label.btn { display: grid; place-items: center; cursor: pointer; }
@@ -2978,7 +2980,7 @@ function useGooglePlace(d, place, fallbackName, fallbackSub) {
 function reqWhere() {
   const d = ui.req;
   return `<button class="back" type="button" data-act="rq-cancel">‹ Cancel</button>
-    <div class="stack" style="gap:4px"><span class="eyebrow">Request trucks · step 1 of ${LIVE.on ? 3 : 2}</span>${LIVE.on ? '<div class="rqsteps"><i class="on"></i><i></i><i></i></div>' : ""}<h1>Where's the job?</h1></div>
+    <div class="${LIVE.on ? "jband k" : "stack"}" style="gap:4px"><span class="eyebrow">Request trucks · step 1 of ${LIVE.on ? 3 : 2}</span>${LIVE.on ? '<div class="rqsteps"><i class="on"></i><i></i><i></i></div>' : ""}<h1>Where's the job?</h1></div>
     ${LIVE.on ? liveRepeatCards() : ""}
     <div class="card"><label class="field">${LIVE.on ? "Or a new job site" : "Job site address"}<input id="rq-q" type="search" placeholder="Enter the job site address" autocomplete="off" value="${esc(d.q)}"></label>
       <div id="rq-results">${placeList(d.q)}</div></div>`;
@@ -2998,7 +3000,7 @@ function routeSiteCard(d, pt, pl) {
 function reqSite() {
   const d = ui.req;
   return `<button class="back" type="button" data-act="rq-site-back">‹ Back</button>
-    <div class="stack" style="gap:4px"><span class="eyebrow">Request trucks · ${d.kind === 0 ? "dump site" : "load site"}</span><h1>${d.kind === 0 ? "Where does it go?" : "Where do they load?"}</h1></div>
+    <div class="${LIVE.on ? "jband k" : "stack"}" style="gap:4px"><span class="eyebrow">Request trucks · ${d.kind === 0 ? "dump site" : "load site"}</span><h1>${d.kind === 0 ? "Where does it go?" : "Where do they load?"}</h1></div>
     <div class="card"><label class="field">Address<input id="rq-q" type="search" placeholder="Enter the address" autocomplete="off" value="${esc(d.q)}"></label>
       <div id="rq-results">${placeList(d.q)}</div></div>`;
 }
@@ -4964,23 +4966,23 @@ function liveScreen() {
   const st = LIVE.st, me = LIVE.me;
   if (st === "loading") return liveCard(`<div class="card" style="text-align:center"><p class="muted">Opening Trucks2U…</p></div>`);
   if (st === "error") return liveCard(`<h1>Something went wrong</h1>${liveMsg()}<button class="btn" type="button" data-act="live-retry">Try again</button>`);
-  if (st === "signin") return liveCard(`<div class="stack" style="gap:4px"><h1>Sign in</h1><p class="muted">Trucks2U for Lucas Paving</p></div>
+  if (st === "signin") return liveCard(`${pgBand("k", "Lucas Paving", "Sign in", "Trucks2U, our trucks and jobs in one place")}
     ${liveMsg()}
     <form class="card" id="li-form" novalidate>
       <label class="field">Email<input id="li-email" type="email" autocomplete="username" inputmode="email" autocapitalize="off" spellcheck="false" placeholder="you@lucaspaving.com"></label>
       <label class="field">Password<input id="li-pw" type="password" autocomplete="current-password"></label>
-      <button class="btn" type="submit" ${LIVE.busy ? "disabled" : ""}>${LIVE.busy ? "Signing in…" : "Sign in"}</button>
+      <button class="btn jgo" type="submit" ${LIVE.busy ? "disabled" : ""}>${LIVE.busy ? "Signing in…" : "Sign in"}</button>
     </form>
     <div class="note"><strong>First time?</strong> Open the sign-in link Al texted you. It signs you in and lets you set a password.<br><strong>Forgot your password?</strong> Ask Al for a new link.</div>
     <a class="linkbtn" href="../demo/" style="font-size:14px;justify-self:start">Looking for the demo? Open the demo ›</a>`);
-  if (st === "linkin") return liveCard(`<div class="stack" style="gap:4px"><h1>Welcome to Trucks2U</h1><p class="muted">Lucas Paving</p></div>
+  if (st === "linkin") return liveCard(`${pgBand("g", "Lucas Paving", "Welcome to Trucks2U")}
     ${liveMsg()}
     <div class="card stack">
       <p style="margin:0">Tap below to sign in. Next you'll choose a password.</p>
-      <button class="btn" type="button" data-act="live-link" ${LIVE.busy ? "disabled" : ""}>${LIVE.busy ? "Signing in…" : "Sign in"}</button>
+      <button class="btn jgo" type="button" data-act="live-link" ${LIVE.busy ? "disabled" : ""}>${LIVE.busy ? "Signing in…" : "Sign in"}</button>
     </div>
     <div class="note">Open this link in <strong>Safari</strong> (or Chrome) so you stay signed in.</div>`);
-  if (st === "setpw") return liveCard(`<div class="stack" style="gap:4px"><h1>${me ? `Welcome, ${esc(firstName(me.name))}` : "Set a password"}</h1>
+  if (st === "setpw") return liveCard(`<div class="jband g"><h1>${me ? `Welcome, ${esc(firstName(me.name))}` : "Set a password"}</h1>
       <p class="muted">Set a password so you can sign in again on any phone or computer.${me && me.email ? ` Your sign-in name is <strong>${esc(me.email)}</strong>.` : ""}</p></div>
     ${liveMsg()}
     <form class="card" id="pw-form" novalidate>
@@ -5003,7 +5005,7 @@ function liveScreen() {
     if (!LIVE.view && LIVE.ctab === "team") return liveTeamTab();
     if (LIVE.view === "acct") return liveAccountPage();
     if (LIVE.view === "sum:open") return liveOpenSpots();
-    if (LIVE.view === "sum:approve") return `<button class="back" type="button" data-act="lj-back">‹ Jobs</button>${liveWaiting() || '<div class="note">Nothing waiting for your approval.</div>'}`;
+    if (LIVE.view === "sum:approve") return `<button class="back" type="button" data-act="lj-back">‹ Jobs</button>${pgBand((LIVE.jobs || []).some(r => ljReady(r) || ljNeedsTimes(r)) ? "a" : "g", "Approve", "Days to approve", "Check hours and tickets, then approve for payroll.")}${liveWaiting() || '<div class="note">Nothing waiting for your approval.</div>'}`;
     if (LIVE.view === "projects") return liveProjectsAll();
     if (LIVE.view && LIVE.view.startsWith("proj:")) return liveProjectPage(lproj(LIVE.view.slice(5)));
     if (LIVE.view && LIVE.view.startsWith("rep:")) return liveReport((LIVE.jobs || []).find(r => r.id === LIVE.view.slice(4)));
@@ -5157,6 +5159,8 @@ function liveJobPage(r) {
     ${sec}
     ${jpGo(r, g)}`;
 }
+// Every screen opens with a soft band: a = needs you, g = all set, r = a problem, k = information
+const pgBand = (cls, eb, h, sub) => `<div class="jband ${cls || "k"}">${eb ? `<span class="eyebrow">${eb}</span>` : ""}<h1>${h}</h1>${sub ? `<span class="jsub">${sub}</span>` : ""}</div>`;
 /* ---------- The job page: a soft colored band on top, four tiles, one green button at the bottom ---------- */
 // Which tile is open: the one you tapped on this job, else Tickets once the day is worked, else Trucks
 const jpTab = r => LIVE.jtab && LIVE.jtab.id === r.id ? LIVE.jtab.t : r.status === "approved" || ljReady(r) || ljNeedsTimes(r) || (dayOff(r.day) < 0 && r.status !== "cancelled") ? "tickets" : "trucks";
@@ -5236,11 +5240,12 @@ const navLink = (pl, label = "Navigate") => `<a class="btn" href="https://www.go
 function ldCard(r) {
   const a = myAsg(r), x = ljDest(r), n = dayOff(r.day), sp = startPlace(r, a), t = canTake(r);
   const pill = r.status === "cancelled" ? '<span class="pill">Cancelled</span>' : a ? (a.status === "onsite" ? '<span class="pill live"><i></i>On the clock</span>' : a.status === "done" ? '<span class="pill good">Done</span>' : a.confirmed ? '<span class="pill good">Confirmed</span>' : '<span class="pill info">Booked</span>') : '<span class="pill warn">Open</span>';
-  return `<div class="card"><button type="button" class="tap" data-act="lj-open:${r.id}" style="all:unset;cursor:pointer;display:grid;gap:4px">
+  const edge = r.status === "cancelled" ? "r" : a ? (a.confirmed || a.status !== "assigned" ? "g" : ldAsk(r) ? "a" : "") : t ? "g" : "";
+  return `<div class="card jcard ${edge}"><button type="button" class="tap" data-act="lj-open:${r.id}" style="all:unset;cursor:pointer;display:grid;gap:4px">
       <div class="row"><span class="eyebrow">${esc(dayName(n))} · ${esc(a ? to12(asgTime(r, a)) : openStart(r))}</span>${pill}</div>
       <strong style="font-size:16px">${a && a.status === "onsite" ? `On the clock · <span class="lclock-s" data-since="${esc(a.check_in)}">${clockTxt(a.check_in)}</span>` : a ? `Be at ${esc(sp.what)} at ${esc(to12(asgTime(r, a)))}` : esc(r.site_name)}</strong>
       <span class="muted" style="font-size:13px">${a ? esc(r.site_name) + " · " : ""}${esc(ljKind(r))}${x ? ` · ${r.kind === 3 ? "load at" : r.kind === 0 ? "dump at" : ""} ${esc(x.name)}` : ""} · about ${r.hours} hrs</span></button>
-    ${t ? `<button class="btn small" type="button" data-act="ld-accept:${r.id}:${t.id}">Accept with ${esc(t.unit)}</button>` : ""}</div>`;
+    ${t ? `<button class="btn small good" type="button" data-act="ld-accept:${r.id}:${t.id}">Accept with ${esc(t.unit)}</button>` : ""}</div>`;
 }
 // The confirm question for a booked job tomorrow (or today) that isn't confirmed yet
 function ldAsk(r) {
@@ -5264,15 +5269,19 @@ function liveDriverLists(asForeman) {
 }
 function liveDriverHome() {
   const me = LIVE.me, t = LIVE.tab;
-  const head = (h) => `<div class="stack" style="gap:4px"><span class="eyebrow">${esc(me.company)} · ${esc(me.trucks.map(x => x.unit).join(", "))}</span><h1>${h}</h1></div>${liveMsg()}`;
+  const head = (h, cls, sub) => pgBand(cls || "k", `${esc(me.company)} · ${esc(me.trucks.map(x => x.unit).join(", "))}`, h, sub) + liveMsg();
   const refresh = `<button class="linkbtn" type="button" data-act="lj-refresh" style="font-size:14px;justify-self:start">Refresh</button>`;
-  if (t === "jobs") return head("My jobs") + liveDriverJobsTab() + refresh;
+  const asks = (LIVE.jobs || []).filter(r => ldAsk(r)).length;
+  if (t === "jobs") return head("My jobs", asks ? "a" : "k", asks ? `${asks} job${asks === 1 ? "" : "s"} to confirm` : "") + liveDriverJobsTab() + refresh;
   if (t === "hours") return head("Hours") + liveHoursTab();
   if (t === "me") return head(esc(me.name)) + liveMeTab();
   // Today: today's job right here (Dispatch, map, clock, status, tickets, notes); otherwise the next one
   const all = LIVE.jobs || [], mine = all.filter(r => myAsg(r) && r.status !== "cancelled" && dayOff(r.day) >= 0).sort((a, b) => a.day.localeCompare(b.day) || String(a.start_time).localeCompare(String(b.start_time)));
   const today = mine.filter(r => dayOff(r.day) === 0), next = mine.find(r => dayOff(r.day) > 0), open = all.filter(r => canTake(r)).length;
-  return head(`Hi, ${esc(firstName(me.name))}`)
+  const onNow = today.some(r => (myAsg(r) || {}).status === "onsite"), doneNow = today.length && today.every(r => (myAsg(r) || {}).status === "done");
+  const bandC = asks ? "a" : onNow ? "g" : doneNow ? "g" : "k";
+  const bandS = onNow ? "On the clock" : doneNow ? "Day done. Add or fix tickets below until Al approves." : asks ? "Tomorrow's job is waiting for you to confirm." : today.length ? `Today: ${esc(today[0].site_name)} at ${esc(to12(asgTime(today[0], myAsg(today[0]))))}` : "";
+  return head(`Hi, ${esc(firstName(me.name))}`, bandC, bandS)
     + mine.filter(r => dayOff(r.day) === 1).map(ldAsk).join("")
     + (today.length ? today.map(r => liveDriverJob(r, true)).join('<hr style="border:0;border-top:1px solid var(--line);margin:6px 0">') : `<div class="note"><strong>No job today.</strong>${open ? ` ${open} open job${open === 1 ? "" : "s"} you can take in <strong>My jobs</strong>.` : ""}</div>`)
     + (next ? `<p class="eyebrow">Next job</p>${ldCard(next)}` : "")
@@ -5316,7 +5325,7 @@ function liveWeekCal() {
       <div class="row"><strong class="num">${esc(to12(r.start_time))}</strong><span class="pill ${r.status === "approved" ? "good" : got >= need ? "good" : "warn"}">${r.status === "approved" ? "Approved" : `${got}/${need}`}</span></div>
       <strong class="wks">${esc(r.site_name)}</strong><span class="muted" style="font-size:12px">${esc(ljKind(r))}${r.project_id && lproj(r.project_id) ? " · " + esc(lproj(r.project_id).name) : ""}</span>
       <div class="wkts">${rows.join("")}</div></button>`; };
-  return `<div class="row" style="align-items:flex-end"><div class="stack" style="gap:4px"><span class="eyebrow">${esc(LIVE.me.company)}</span><h1>Calendar</h1></div>
+  return `<div class="row" style="align-items:flex-end"><div class="jband k" style="flex:1"><span class="eyebrow">${esc(LIVE.me.company)}</span><h1>Calendar</h1></div>
       <div class="row" style="gap:8px"><button class="btn small ghost" type="button" data-act="wk:-1" aria-label="Previous week">‹</button><button class="btn small ghost" type="button" data-act="wk:0">This week</button><button class="btn small ghost" type="button" data-act="wk:1" aria-label="Next week">›</button></div></div>
     <div class="row"><strong style="font-size:17px">${esc(label)}</strong><span class="muted" style="font-size:13.5px">${all.length} job${all.length === 1 ? "" : "s"} · ${trucks} truck${trucks === 1 ? "" : "s"}${open ? ` · <strong style="color:var(--warn-ink, #a85500)">${open} open spot${open === 1 ? "" : "s"}</strong>` : ""}</span></div>
     <div class="wkgrid">${days.map(d => { const day = iso(d), n = dayOff(day), js = jobsOn(day);
@@ -5394,7 +5403,7 @@ function liveDriverJob(r, inline) {
         ${liveMapBox(r, a)}
         ${navLink(sp)}
         <span class="muted" style="font-size:13px">Your truck: ${esc((a.trucks && a.trucks.unit) || "")}${a.start_at === "plant" ? " · load at the plant first, then come to the job" : ""}</span></div>`
-    : `<div class="stack" style="gap:4px"><span class="eyebrow">${esc(r.ref)} · ${esc(dayName(n))}</span><span class="jobstart">Start ${esc(openStart(r))}</span><h1>${esc(r.site_name)}</h1>${r.site_addr ? `<p class="muted">${esc(r.site_addr)}</p>` : ""}
+    : `<div class="jband ${r.status === "cancelled" ? "r" : t ? "g" : "k"}"><span class="eyebrow">${esc(r.ref)} · ${esc(dayName(n))}</span><span class="jstart">Start ${esc(openStart(r))}</span><h1>${esc(r.site_name)}</h1>${r.site_addr ? `<p class="muted">${esc(r.site_addr)}</p>` : ""}
         ${r.status === "cancelled" ? '<span class="pill" style="justify-self:start">Cancelled by the foreman</span>' : ""}</div>`;
   const info = `<div class="card"><h2>${esc(ljKind(r))}</h2><div class="sum">
       ${a ? `<div class="row"><span>Job site</span><span style="text-align:right">${esc(r.site_name)}</span></div>` : ""}
@@ -5488,7 +5497,7 @@ function ldWorkCard(r, a) {
   if (!a || r.status === "cancelled") return "";
   const n = dayOff(r.day), sp = startPlace(r, a), tk = (a.tickets || []).slice().sort((x, y) => String(x.at).localeCompare(String(y.at)));
   const numbered = tk.map((t, i) => ({ ...t, n: i + 1 })).reverse();
-  if (a.status === "assigned") return n !== 0 ? "" : `<div class="card"><button class="btn" type="button" data-act="ld-in:${a.id}" ${LIVE.busy ? "disabled" : ""} style="min-height:56px;font-size:18px">${LIVE.busy ? "Clocking in…" : "Clock in"}</button>
+  if (a.status === "assigned") return n !== 0 ? "" : `<div class="card"><button class="btn jgo" type="button" data-act="ld-in:${a.id}" ${LIVE.busy ? "disabled" : ""} style="min-height:56px;font-size:18px">${LIVE.busy ? "Clocking in…" : "Clock in"}</button>
       <span class="muted" style="font-size:12.5px">Tap when you get to ${esc(sp.what)}. Allow location if your phone asks.</span></div>`;
   const fix = tkCanFix(r, a);
   const list = tk.length ? `<div class="list">${numbered.map(t => LIVE.tkEdit === t.id && fix ? tkEditRow(t) : `<div class="row"><div class="row" style="justify-content:flex-start">${tkThumb(t)}<div><strong class="num">Load ${t.n} · #${esc(t.no)}</strong><div class="muted" style="font-size:13px">${tOf(t.at)}${t.site ? " · " + esc(t.site) : ""}${tkLate(a, t) ? " · added after clock-out" : ""}${t.pending ? ' · <span class="act-ink">waiting for signal</span>' : ""}</div></div></div>
@@ -5771,7 +5780,7 @@ function liveReport(r) {
   const hrs = as.reduce((s, a) => s + (+a.hours || 0), 0), loads = as.reduce((s, a) => s + (a.tickets || []).length, 0), tons = as.reduce((s, a) => s + tkTons(a), 0);
   const waitAt = x ? x.name.split(/[,(]/)[0].trim() : "the plant";
   return `<button class="back noprint" type="button" data-act="${LIVE.repFrom === "reps" ? "lct:reps" : "lj-open:" + r.id}">‹ ${LIVE.repFrom === "reps" ? "Reports" : "Job"}</button>
-    <div class="stack" style="gap:4px"><span class="eyebrow">Day report · ${esc(dayName(n))} · ${esc(r.ref)}</span><h1>${esc(r.site_name)}</h1>
+    <div class="jband ${r.status === "approved" ? "g" : "a"}"><span class="eyebrow">Day report · ${esc(dayName(n))} · ${esc(r.ref)}</span><h1>${esc(r.site_name)}</h1>
       <p class="muted">${esc(ljKind(r))}${x ? " · " + esc(x.name) : ""} · ${r.status === "approved" ? `approved by ${esc(LIVE.people[r.approved_by] || "the foreman")}` : "not approved yet"}</p></div>
     ${(r.job_updates || []).filter(u => u.kind === "trip").map(u => `<div class="msg"><strong>${tOf(u.created_at)}</strong> · ${esc(u.text)}</div>`).join("")}
     <div class="stats"><div class="stat"><span>Trucks</span><div class="big num">${as.length}</div></div><div class="stat"><span>Truck hours</span><div class="big num">${hrs}</div></div><div class="stat"><span>Loads</span><div class="big num">${loads}</div></div></div>
@@ -5868,7 +5877,8 @@ function liveMapTab() {
   today.forEach(r => { pts.push({ lat: r.site_lat, lng: r.site_lng, k: "site", label: r.site_name }); const x = ljDest(r); if (x && !seenDest.has(x.id)) { seenDest.add(x.id); pts.push({ lat: x.lat, lng: x.lng, k: "dest", label: x.name }); } });
   const located = on.map(w => ({ ...w, seen: lastSeen(w.a) })).filter(w => w.seen);
   located.forEach(({ a, seen }) => { const old = Date.now() - new Date(seen.at) > 20 * 60000; pts.push({ lat: seen.lat, lng: seen.lng, k: old ? "old" : "truck", label: `${(a.trucks && a.trucks.unit) || ""} · ${agoTxt(seen.at).replace(" ago", "")}` }); });
-  return `<div class="stack" style="gap:4px"><span class="eyebrow">${esc(LIVE.me.company)} · today</span><h1>Live map</h1></div>
+  const notIn = liveNotIn(), lateN = notIn.filter(({ r }) => startMs2(r) < Date.now()).length;
+  return `${pgBand(lateN ? "r" : on.length ? "g" : "k", `${esc(LIVE.me.company)} · today`, "Live map", on.length || notIn.length ? `${on.length} on the clock${notIn.length ? ` · ${notIn.length} not in yet${lateN ? ` (${lateN} late)` : ""}` : ""}` : "Nobody on the clock right now.")}
     ${today.length ? `<div class="lmap big" data-pts="${esc(JSON.stringify(pts))}" role="img" aria-label="Map of today's job sites and trucks"></div>
       <div class="row" style="font-size:12.5px;gap:14px;justify-content:flex-start;flex-wrap:wrap"><span><span class="lkey" style="background:#22a454"></span>Truck, seen in the last 20 min</span><span><span class="lkey" style="background:#c98a1b"></span>Seen earlier</span><span><span class="lkey" style="background:#111"></span>Job site</span><span><span class="lkey" style="background:#8a8a8a"></span>Plant or dump</span></div>`
       : '<div class="note">No jobs today. Today\'s job sites and trucks show here.</div>'}
@@ -5880,7 +5890,7 @@ function liveReportsTab() {
   const f = LIVE.repF || "all";
   const days = (LIVE.jobs || []).filter(r => r.status !== "cancelled" && dayOff(r.day) <= 0 && ljActive(r).some(a => a.check_in || a.status === "done"))
     .filter(r => f === "all" || (f === "wait" ? (ljReady(r) || ljNeedsTimes(r) || r.status !== "approved") : r.status === "approved")).sort((a, b) => b.day.localeCompare(a.day));
-  return `<div class="stack" style="gap:4px"><span class="eyebrow">${esc(LIVE.me.company)}</span><h1>Reports</h1></div>
+  return `${pgBand("k", esc(LIVE.me.company), "Reports", "Day reports and hours for payroll")}
     <div class="chips">${[["all", "All days"], ["wait", "Not approved"], ["ok", "Approved"]].map(([k, l]) => `<button class="pick" type="button" data-act="rep-f:${k}" aria-pressed="${f === k}">${l}</button>`).join("")}</div>
     ${days.length ? `<div class="card"><div class="list">${days.map(r => { const as = ljActive(r), hrs = as.reduce((s, a) => s + (+a.hours || 0), 0), loads = as.reduce((s, a) => s + (a.tickets || []).length, 0);
       return `<button type="button" class="rep-row" data-act="lj-rep:${r.id}:reps"><div><strong>${esc(dayName(dayOff(r.day)))} · ${esc(r.site_name)}</strong>
@@ -5899,7 +5909,7 @@ function plantRows() {
   return html || '<div class="note">Nothing matches that.</div>';
 }
 function livePlantsTab() {
-  return `<div class="stack" style="gap:4px"><span class="eyebrow">${esc(LIVE.me.company)}</span><h1>Plants and dump sites</h1></div>
+  return `${pgBand("k", esc(LIVE.me.company), "Plants and dump sites", "Where trucks load and dump")}
     <label class="field">Search<input id="pl-q" type="search" placeholder="Name, city or material" value="${esc(LIVE.plq || "")}" autocomplete="off"></label>
     <div id="pl-list" class="stack" style="gap:10px">${plantRows()}</div>
     <p class="muted" style="font-size:12.5px">Your saved places are the dump and load sites typed in when requesting trucks.</p>`;
@@ -5982,9 +5992,11 @@ function lpTotals(pj) {
   return { days: worked.length, hrs: as.reduce((s, a) => s + (+a.hours || 0), 0), loads: as.reduce((s, a) => s + (a.tickets || []).length, 0), tons: as.reduce((s, a) => s + tkTons(a), 0),
     upcoming, planned, next: upcoming.map(r => r.day).concat(planned).sort()[0] || null, short: upcoming.filter(r => ljBooked(r) < ljNeed(r)).length };
 }
+// A coming day on the project still short on trucks
+const lpShort = pj => pj.status === "active" && lpJobs(pj).some(r => r.status !== "cancelled" && dayOff(r.day) >= 0 && ljBooked(r) < ljNeed(r));
 function lpCard(pj) {
   const t = lpTotals(pj);
-  return `<button type="button" class="card tap" data-act="pj-open:${pj.id}"><div class="row"><strong style="font-size:16px">${esc(pj.name)}</strong>${pj.status === "done" ? '<span class="pill">Finished</span>' : lpReady(pj) ? '<span class="pill good">Ready to finish</span>' : t.short ? `<span class="pill warn">${t.short} day${t.short === 1 ? "" : "s"} short</span>` : t.upcoming.length ? '<span class="pill good">Booked</span>' : ""}</div>
+  return `<button type="button" class="card tap jcard ${pj.status === "done" ? "" : lpReady(pj) || lpShort(pj) ? "a" : "g"}" data-act="pj-open:${pj.id}"><div class="row"><strong style="font-size:16px">${esc(pj.name)}</strong>${pj.status === "done" ? '<span class="pill">Finished</span>' : lpReady(pj) ? '<span class="pill good">Ready to finish</span>' : t.short ? `<span class="pill warn">${t.short} day${t.short === 1 ? "" : "s"} short</span>` : t.upcoming.length ? '<span class="pill good">Booked</span>' : ""}</div>
     <span class="muted" style="font-size:13px">${pj.customer ? esc(pj.customer) + " · " : ""}${t.next ? "Next: " + esc(dayName(dayOff(t.next))) : "Nothing scheduled"} · ${t.days} day${t.days === 1 ? "" : "s"} worked · ${t.loads} load${t.loads === 1 ? "" : "s"}</span></button>`;
 }
 // Approved days: filed by month, searchable by job site, project or job number. Nothing here needs action.
@@ -6019,8 +6031,8 @@ function liveProjectsCard() {
 }
 function liveProjectsAll() {
   const act = LIVE.projects.filter(x => x.status === "active"), done = LIVE.projects.filter(x => x.status === "done");
-  return `<button class="back" type="button" data-act="lj-back">‹ Jobs</button><h1>Projects</h1>
-    ${LIVE.pjNew ? lpForm(null) : `<button class="btn" type="button" data-act="pj-new">+ New project</button>`}
+  return `<button class="back" type="button" data-act="lj-back">‹ Jobs</button>${pgBand("k", esc(LIVE.me.company), "Projects", `${act.length} active${done.length ? ` · ${done.length} finished` : ""}`)}
+    ${LIVE.pjNew ? lpForm(null) : `<button class="btn jgo" type="button" data-act="pj-new">+ New project</button>`}
     ${act.map(lpCard).join("") || '<div class="note">No active projects.</div>'}
     ${done.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">Finished (${done.length})</summary><div class="stack" style="gap:8px;margin-top:8px">${done.map(lpCard).join("")}</div></details>` : ""}`;
 }
@@ -6053,7 +6065,7 @@ function liveProjectPage(pj) {
   if (!pj) { LIVE.view = null; return liveJobsHome(); }
   const t = lpTotals(pj), js = lpJobs(pj).slice().sort((a, b) => b.day.localeCompare(a.day));
   return `<button class="back" type="button" data-act="pj-all">‹ Projects</button>
-    ${LIVE.pjEdit ? lpForm(pj) : `<div class="stack" style="gap:4px"><span class="eyebrow">Project${pj.status === "done" ? " · finished" : ""}</span><h1>${esc(pj.name)}</h1>
+    ${LIVE.pjEdit ? lpForm(pj) : `<div class="jband ${pj.status === "done" ? "k" : lpReady(pj) || lpShort(pj) ? "a" : "g"}"><span class="eyebrow">Project${pj.status === "done" ? " · finished" : lpReady(pj) ? " · every day approved" : lpShort(pj) ? " · a day is short on trucks" : ""}</span><h1>${esc(pj.name)}</h1>
       <p class="muted">${[pj.customer, pj.contract ? "Contract " + pj.contract : ""].filter(Boolean).map(esc).join(" · ") || "No customer yet"} · <button class="linkbtn" type="button" data-act="pj-edit" style="font-size:14px">Edit</button></p>
       ${pj.notes ? `<div class="msg">${esc(pj.notes)}</div>` : ""}</div>`}
     ${liveMsg()}
@@ -6066,7 +6078,9 @@ function liveProjectPage(pj) {
     <div class="card"><div class="row"><h2>Days</h2><span class="muted num">${js.length}</span></div>
       ${js.length ? `<div class="list">${js.map(r => { const as = ljActive(r), hrs = as.reduce((s, a) => s + (+a.hours || 0), 0), loads = as.reduce((s, a) => s + (a.tickets || []).length, 0);
         return `<button type="button" class="rep-row" data-act="lj-open:${r.id}:${pj.id}"><div><strong>${esc(dayName(dayOff(r.day)))} · ${esc(to12(r.start_time))}</strong><div class="muted" style="font-size:13px">${ljBooked(r)} of ${ljNeed(r)} trucks${hrs ? ` · ${hrs} hrs` : ""}${loads ? ` · ${loads} load${loads === 1 ? "" : "s"}` : ""}</div></div>${ljStatus(r)}</button>`; }).join("")}</div>` : '<span class="muted">No days yet. Tap a day above to request trucks.</span>'}</div>
-    <div class="grid2"><button class="btn ghost" type="button" data-act="pj-csv:${pj.id}">Download days (CSV)</button><button class="btn ghost" type="button" data-act="pj-done:${pj.id}">${pj.status === "done" ? "Reopen project" : LIVE.confirm === "pd:" + pj.id ? "Tap again: mark finished" : "Mark finished"}</button></div>`;
+    <div class="grid2"><button class="btn ghost" type="button" data-act="pj-csv:${pj.id}">Download days (CSV)</button><button class="btn ghost" type="button" data-act="pj-done:${pj.id}">${pj.status === "done" ? "Reopen project" : LIVE.confirm === "pd:" + pj.id ? "Tap again: mark finished" : "Mark finished"}</button></div>
+    ${pj.status === "active" && !LIVE.pjEdit ? (() => { const sel = LIVE.pday && dayOff(LIVE.pday) >= 0 ? LIVE.pday : null, off = sel ? dayOff(sel) : 0;
+      return `<button class="btn jgo pin" type="button" data-act="pj-req:${pj.id}:${off}">+ Add ${off === 0 ? "today" : off === 1 ? "tomorrow" : esc(new Date(sel + "T12:00").toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }))} to this project</button>`; })() : ""}`;
 }
 function lprojPicker(d) {
   const act = LIVE.projects.filter(x => x.status === "active"), v = d.lproj || "new";
@@ -6177,7 +6191,7 @@ function liveTeamTab() {
       <div class="grid2"><button class="btn small" type="button" data-act="tk-save:${t ? t.id : "new"}">Save</button><button class="btn small ghost" type="button" data-act="tk-x">Cancel</button></div>
       ${t ? `<button class="linkbtn" type="button" data-act="tk-off:${t.id}" style="font-size:13.5px;color:var(--bad);justify-self:start">${LIVE.confirm === "tk:" + t.id ? "Tap again to take it out of service" : "Take out of service"}</button>` : ""}</div>`;
   const trucks = LIVE.trucks.filter(t => t.active);
-  return `<div class="stack" style="gap:4px"><span class="eyebrow">${esc(me.company)}</span><h1>Team</h1></div>
+  return `${pgBand("k", esc(me.company), "Team", "People, trucks and invites")}
     ${liveMsg()}
     ${LIVE.newInv ? `<div class="card" style="border:2px solid var(--good)"><h2>Invite link for ${esc(LIVE.newInv.full_name)}</h2>
         <p class="muted" style="font-size:13.5px">Text this to ${esc(firstName(LIVE.newInv.full_name))}. They open it, choose a password and they're in${LIVE.newInv.truck_id ? ", on " + esc((LIVE.trucks.find(t => t.id === LIVE.newInv.truck_id) || {}).unit || "their truck") : ""}. It works once, for 7 days.</p>
@@ -6191,7 +6205,7 @@ function liveTeamTab() {
           <label class="field">Truck<select id="iv-truck"><option value="">No truck</option>${trucks.map(t => `<option value="${t.id}">${esc(t.unit)} · ${esc(TYPES[t.type] ? TYPES[t.type].name : t.type)}${t.driver_id ? " (now " + esc(firstName(nameOf(t.driver_id))) + ")" : ""}</option>`).join("")}</select></label></div>
         <span class="muted" style="font-size:12.5px">No truck in the list? Add it under Trucks first.</span>
         <div class="grid2"><button class="btn small" type="button" data-act="inv-make">Make invite link</button><button class="btn small ghost" type="button" data-act="inv-x">Cancel</button></div></div>`
-      : `<button class="btn" type="button" data-act="inv-form">+ Invite someone</button>`}
+      : `<button class="btn jgo" type="button" data-act="inv-form">+ Invite someone</button>`}
     ${LIVE.invites.length ? `<div class="card"><h2>Waiting to join</h2><div class="list">${LIVE.invites.map(i => `<div class="row"><div><strong>${esc(i.full_name)}</strong><div class="muted" style="font-size:13px">${roleName(i.role)} · link works until ${new Date(i.expires_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</div></div>
       <div class="row" style="gap:8px;flex:none"><button class="linkbtn" type="button" data-act="inv-show:${i.code}" style="font-size:13.5px">Link</button><button class="linkbtn" type="button" data-act="inv-del:${i.code}" style="font-size:13.5px;color:var(--bad)">${LIVE.confirm === "iv:" + i.code ? "Delete?" : "✕"}</button></div></div>`).join("")}</div></div>` : ""}
     <div class="card"><h2>People</h2><div class="list">${people.map(personRow).join("")}</div></div>
@@ -6372,7 +6386,7 @@ function groupSms(people, body) {
 function liveOpenSpots() {
   const short = (LIVE.jobs || []).filter(r => r.status !== "cancelled" && dayOff(r.day) >= 0 && ljBooked(r) < ljNeed(r)).sort((a, b) => a.day.localeCompare(b.day));
   const n = short.reduce((t, r) => t + ljNeed(r) - ljBooked(r), 0);
-  return `<button class="back" type="button" data-act="lj-back">‹ Jobs</button><h1>${n} spot${n === 1 ? "" : "s"} still open</h1>
+  return `<button class="back" type="button" data-act="lj-back">‹ Jobs</button>${pgBand(n ? "a" : "g", "Open spots", `${n} spot${n === 1 ? "" : "s"} still open`, n ? "Text free drivers, or open the job to name a truck." : "")}
     ${short.length ? short.map(r => { const left = ljNeed(r) - ljBooked(r), ppl = freeDriversFor(r), when = `${dayName(dayOff(r.day))} ${to12(r.start_time)}`;
       const body = `New job in Trucks2U: ${when}, ${r.site_name}. ${left} truck${left === 1 ? "" : "s"} still needed. Open the app to accept.`;
       return `<div class="card" style="border:2px solid var(--act)"><div class="row"><strong style="font-size:16px">${esc(when)} · ${esc(r.site_name)}</strong>${ljStatus(r)}</div>
@@ -6469,7 +6483,7 @@ function liveReqSteps(d, html) {
   const n = reqTotal(), pt = d.place, pj = lproj(d.lproj), step = d.step === "when" ? 3 : d.step === "review" ? 4 : 2;
   const bar = `<div class="rqsteps">${[1, 2, 3].map(k => `<i class="${k <= Math.min(step, 3) ? "on" : ""}"></i>`).join("")}</div>`;
   const head = (eb, back, act) => `<button class="back" type="button" data-act="${act}">‹ ${back}</button>
-    <div class="stack" style="gap:4px"><span class="eyebrow">${eb}</span>${bar}<h1>${esc(pj ? pj.name : pt.name)}</h1><p class="muted">${esc(pj ? pt.name + (pt.sub ? ", " + pt.sub : "") : pt.sub)}</p></div>`;
+    <div class="jband k"><span class="eyebrow">${eb}</span>${bar}<h1>${esc(pj ? pj.name : pt.name)}</h1><p class="muted">${esc(pj ? pt.name + (pt.sub ? ", " + pt.sub : "") : pt.sub)}</p></div>`;
   if (step === 2) return head("Request trucks · step 2 of 3 · trucks and trip", "Job site", "rq-back") + part.B + part.C + part.D + part.E
     + `<button class="btn pin" type="button" data-act="rq-step:when" ${n ? "" : "disabled"}>${n ? `Next: when and on site` : "Pick at least one truck"}</button>`;
   if (step === 3) return head("Request trucks · step 3 of 3 · when and on site", "Trucks and trip", "rq-step:opt") + part.G + liveLinesCard(d) + part.H + part.I
@@ -6667,7 +6681,7 @@ const nameOk = pre => !!String(($("#" + pre + "-first") || {}).value || "").trim
 function liveAccountPage() {
   const me = LIVE.me;
   return `<button class="back" type="button" data-act="acct-back">‹ Back</button>
-    <div class="stack" style="gap:4px"><span class="eyebrow">${esc(me.company || "Trucks2U")}</span><h1>${esc(me.name)}</h1></div>
+    ${pgBand("k", esc(me.company || "Trucks2U"), esc(me.name), "Your account")}
     ${liveMsg()}
     ${liveAlertsCard(true)}
     <div class="card"><h2>Your details</h2><div class="sum">
