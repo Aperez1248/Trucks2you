@@ -677,6 +677,15 @@ main.office .lnreq { grid-template-columns: 1.2fr 1.2fr 1fr; align-items: end; }
 .jmore button { background: none; border: 0; text-align: left; padding: 12px; font: 700 15px/1.2 var(--body); color: var(--fg); border-radius: 10px; cursor: pointer; }
 .jmore button + button { border-top: 1px solid var(--line); border-radius: 0; }
 .jmore button.bad { color: var(--bad); }
+.jband .jsub { font-size: 14px; line-height: 1.4; color: #3d3d3d; }
+.jtiles.three { grid-template-columns: repeat(3, 1fr); }
+.jcard { border-left: 5px solid #d9d9d9 !important; }
+.jcard.g { border-left-color: #8fd0ac !important; } .jcard.a { border-left-color: #f3cd84 !important; } .jcard.r { border-left-color: #eba79f !important; }
+.jgroup.a { color: #96600f; }
+.jdays { display: grid; grid-template-columns: repeat(4, 1fr); background: #e9e9e9; border-radius: 12px; padding: 3px; gap: 2px; }
+.jdays button { border: 0; background: none; border-radius: 10px; padding: 10px 2px; font: 800 13.5px/1 var(--body); color: var(--muted); cursor: pointer; }
+.jdays button[aria-selected="true"] { background: var(--surface); color: var(--fg); box-shadow: 0 1px 3px rgba(0,0,0,.15); }
+.jdays button .num { font-weight: 700; color: var(--muted); }
 .tksaved { background: var(--good-soft); color: var(--good); border-radius: 10px; padding: 9px 12px; font-weight: 800; font-size: 14px; }
 .tkbig { font: 800 26px/1.1 var(--body) !important; text-align: center; min-height: 58px; letter-spacing: .5px; }
 label.btn { display: grid; place-items: center; cursor: pointer; }
@@ -5070,39 +5079,53 @@ function ljGlance(r) {
   return `<div class="card glance ${g.cls}"><div class="row"><span class="gline ${g.cls}" style="font-size:15px">${esc(g.text)}</span><span class="muted num" style="font-size:13px">${g.ok} of ${g.need} confirmed</span></div>
     ${tbar(g, true)}<div class="grows">${rows.join("")}</div>${texts.length ? `<div class="row" style="justify-content:flex-start;gap:8px">${texts.join("")}</div>` : ""}</div>`;
 }
+// A job card's colored edge: red a problem, amber waiting on someone, green set, gray past or cancelled
+const jEdge = (r, g) => r.status === "cancelled" || r.status === "approved" ? "" : g.cls === "red" ? "r" : g.cls === "amber" ? "a" : g.cls === "good" && dayOff(r.day) >= 0 ? "g" : "";
 function ljCard(r) {
   const x = ljDest(r), n = dayOff(r.day);
   const g = jobGlance(r), live = r.status !== "cancelled" && r.status !== "approved" && n >= 0;
-  return `<button type="button" class="card tap${g.urgent ? " needs" : ""}" data-act="lj-open:${r.id}"><div class="row"><strong class="num" style="font-size:14.5px">${esc(dayName(n))} ${esc(to12(r.start_time))}</strong>${live ? "" : ljStatus(r)}</div>
+  return `<button type="button" class="card tap jcard ${jEdge(r, g)}" data-act="lj-open:${r.id}"><div class="row"><strong class="num" style="font-size:14.5px">${esc(dayName(n))} ${esc(to12(r.start_time))}</strong>${live ? "" : ljStatus(r)}</div>
     <strong style="font-size:16px">${esc(r.site_name)}</strong>
     ${live ? tbar(g) + gline(g) : `<span class="muted" style="font-size:13px">${esc(ljKind(r))}${x ? " · " + esc(shortPlace(x.name)) : ""}</span>`}</button>`;
 }
 function liveJobsHome() {
   const me = LIVE.me, all = LIVE.jobs || [];
   const up = all.filter(r => r.status !== "cancelled" && r.status !== "approved" && dayOff(r.day) >= 0).sort((a, b) => a.day.localeCompare(b.day) || String(a.start_time).localeCompare(String(b.start_time)));
-  const past = all.filter(r => r.status === "cancelled" || (r.status !== "approved" && dayOff(r.day) < 0)).slice(0, 15);
-  const urgent = up.filter(r => jobGlance(r).urgent), calm = up.filter(r => !urgent.includes(r));
-  const today = calm.filter(r => dayOff(r.day) === 0), later = calm.filter(r => dayOff(r.day) > 0);
-  const working = liveWorking().length, open = up.reduce((t, r) => t + Math.max(0, ljNeed(r) - ljBooked(r)), 0), wait = all.filter(r => ljReady(r) || ljNeedsTimes(r)).length;
-  return `<div class="row" style="align-items:flex-end"><div class="stack" style="gap:4px"><span class="eyebrow">${esc(me.company)}</span><h1>Jobs</h1></div><span class="muted" style="font-size:13px">${esc(new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }))}</span></div>
+  const toApprove = all.filter(r => ljReady(r) || ljNeedsTimes(r)).sort((a, b) => b.day.localeCompare(a.day));
+  const past = all.filter(r => !toApprove.includes(r) && (r.status === "cancelled" || (r.status !== "approved" && dayOff(r.day) < 0))).slice(0, 15);
+  const urgent = toApprove.concat(up.filter(r => jobGlance(r).urgent && !toApprove.includes(r))), calm = up.filter(r => !urgent.includes(r));
+  const working = liveWorking().length, open = up.reduce((t, r) => t + Math.max(0, ljNeed(r) - ljBooked(r)), 0), wait = toApprove.length;
+  // The band: how things stand, in one line
+  const red = urgent.some(r => jobGlance(r).cls === "red");
+  const bandCls = urgent.length ? (red ? "r" : "a") : up.length ? "g" : "k";
+  const head = urgent.length ? `${urgent.length} job${urgent.length === 1 ? " needs" : "s need"} you` : up.length ? "All set" : "No jobs coming up";
+  const sub = urgent.length ? urgent.slice(0, 2).map(r => `${esc(r.site_name)}: ${esc(jobGlance(r).text.replace(/^✓ /, ""))}`).join("<br>")
+    : up.length ? `${up.length} job${up.length === 1 ? "" : "s"} coming up, every truck confirmed so far.` : "Tap Request trucks to add a day.";
+  // Today · Tomorrow · Later · Calendar
+  const groups = { today: calm.filter(r => dayOff(r.day) === 0), tom: calm.filter(r => dayOff(r.day) === 1), later: calm.filter(r => dayOff(r.day) > 1) };
+  const jd = LIVE.jv === "cal" ? "cal" : LIVE.jd && groups[LIVE.jd] ? LIVE.jd : groups.today.length ? "today" : groups.tom.length ? "tom" : "later";
+  const list = jd === "cal" ? liveJobsCal() : groups[jd].length ? groups[jd].map(r => dayOff(r.day) === 0 ? liveTodayCard(r) : ljCard(r)).join("")
+    : `<div class="note">${jd === "today" ? "Nothing else today." : jd === "tom" ? "Nothing else booked for tomorrow." : "Nothing booked after tomorrow."} Tap <strong>+ Request trucks</strong> to add a day.</div>`;
+  return `<div class="jband ${bandCls}"><span class="eyebrow">${esc(me.company)} · ${esc(new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }))}</span>
+      <h1>${head}</h1><span class="jsub">${sub}</span></div>
     ${liveMsg()}
-    <div class="sumtiles">
-      <button type="button" class="sumtile ${working ? "good" : ""}" data-act="lct:live"><b class="num">${working}</b><span>Truck${working === 1 ? "" : "s"} working</span></button>
-      <button type="button" class="sumtile ${open ? "act" : ""}" data-act="sum:open"><b class="num">${open}</b><span>Spot${open === 1 ? "" : "s"} still open</span></button>
-      <button type="button" class="sumtile ${wait ? "act" : ""}" data-act="sum:approve"><b class="num">${wait}</b><span>Day${wait === 1 ? "" : "s"} to approve</span></button></div>
-    <button class="btn" type="button" data-act="live-req">+ Request trucks</button>
+    <div class="jtiles three">
+      <button type="button" class="jtile ${working ? "g" : ""}" data-act="lct:live"><b class="num">${working}</b><span>Truck${working === 1 ? "" : "s"} working</span></button>
+      <button type="button" class="jtile ${open ? "a" : ""}" data-act="sum:open"><b class="num">${open}</b><span>Spot${open === 1 ? "" : "s"} open</span></button>
+      <button type="button" class="jtile ${wait ? "a" : ""}" data-act="sum:approve"><b class="num">${wait}</b><span>Day${wait === 1 ? "" : "s"} to approve</span></button></div>
     ${me.trucks.length ? liveDriverLists(true) : ""}
-    ${urgent.length ? `<p class="eyebrow" style="color:var(--bad, #c0392b)">Needs you (${urgent.length})</p>${urgent.map(r => dayOff(r.day) === 0 ? liveTodayCard(r) : ljCard(r)).join("")}` : ""}
-    ${today.length ? `<p class="eyebrow">Today</p>${today.map(liveTodayCard).join("")}` : ""}
-    <div class="row"><p class="eyebrow">${LIVE.jv === "cal" ? "Calendar" : "Coming up"}</p><div class="chips" role="group" aria-label="Show jobs as">${[["list", "List"], ["cal", "Calendar"]].map(([k, l]) => `<button class="pick" type="button" data-act="jv:${k}" aria-pressed="${(LIVE.jv || "list") === k}" style="padding:6px 12px;font-size:13px">${l}</button>`).join("")}</div></div>
-    ${LIVE.jv === "cal" ? liveJobsCal() : later.length ? later.map(ljCard).join("") : `<div class="note">Nothing booked after today. Tap <strong>+ Request trucks</strong> to add a day.</div>`}
+    ${urgent.length ? `<p class="eyebrow jgroup a">Needs you (${urgent.length})</p>${urgent.map(r => dayOff(r.day) === 0 ? liveTodayCard(r) : ljCard(r)).join("")}` : ""}
+    <div class="jdays" role="tablist">${[["today", "Today"], ["tom", "Tomorrow"], ["later", "Later"], ["cal", "Calendar"]].map(([k, l]) => `<button type="button" role="tab" aria-selected="${jd === k}" data-act="jd:${k}">${l}${groups[k] && groups[k].length ? ` <span class="num">${groups[k].length}</span>` : ""}</button>`).join("")}</div>
+    ${list}
     ${liveProjectsCard()}
     ${liveApprovedCard()}
     ${past.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">Past and cancelled (${past.length})</summary><div class="stack" style="gap:10px;margin-top:10px">${past.map(ljCard).join("")}</div></details>` : ""}
     <button class="linkbtn" type="button" data-act="lj-refresh" style="font-size:14px;justify-self:start">Refresh</button>
     ${liveAlertsCard(false)}
-    ${installCard()}`;
+    ${installCard()}
+    ${liveOffice() ? "" : `<button class="btn jgo pin" type="button" data-act="live-req">+ Request trucks</button>`}`;
 }
+Object.assign(ACTS, { "jd": k => { if (k === "cal") LIVE.jv = "cal"; else { LIVE.jv = "list"; LIVE.jd = k; } } });
 function liveJobPage(r) {
   if (!r) { LIVE.view = null; return liveJobsHome(); }
   const x = ljDest(r), n = dayOff(r.day), open = r.status !== "cancelled" && n >= 0, g = jobGlance(r), tab = jpTab(r);
@@ -6331,7 +6354,7 @@ function liveTodayCard(r) {
     if (a.status === "onsite") return br ? `${u} · on break <span class="lclock-s" data-since="${esc(br.at)}">${clockTxt(br.at)}</span>` : e ? `${u} · ${esc(e.note)} · ${agoTxt(e.at)}` : `${u} · on the clock`;
     return `${u} · <span class="${startMs2(r) < now ? "act-ink" : "muted"}">${startMs2(r) < now ? "late, " : ""}not in yet</span>`; };
   const g = jobGlance(r);
-  return `<button type="button" class="card tap${g.urgent ? " needs" : ""}" data-act="lj-open:${r.id}"><div class="row"><strong style="font-size:16px">${esc(r.project_id && lproj(r.project_id) ? lproj(r.project_id).name : r.site_name)}</strong>${g.urgent && !ljReady(r) && !ljNeedsTimes(r) ? "" : ljStatus(r)}</div>
+  return `<button type="button" class="card tap jcard ${jEdge(r, g)}" data-act="lj-open:${r.id}"><div class="row"><strong style="font-size:16px">${esc(r.project_id && lproj(r.project_id) ? lproj(r.project_id).name : r.site_name)}</strong>${g.urgent && !ljReady(r) && !ljNeedsTimes(r) ? "" : ljStatus(r)}</div>
     <span class="muted" style="font-size:13px">Today ${esc(to12(r.start_time))} · ${esc(ljKind(r))}</span>
     ${tbar(g)}${g.urgent ? gline(g) : ""}
     ${as.length ? `<span style="font-size:13.5px;line-height:1.5">${as.map(line).join("<br>")}</span>` : '<span class="act-ink" style="font-size:13.5px">No trucks yet</span>'}</button>`;
