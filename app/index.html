@@ -653,6 +653,7 @@ main.office .lnreq { grid-template-columns: 1.2fr 1.2fr 1fr; align-items: end; }
 .stopchips { display: flex; flex-wrap: wrap; gap: 6px; justify-content: center; }
 .chip-s { border: 0; border-radius: 999px; background: var(--surface-2); font: 700 13px/1 var(--body); color: var(--fg); padding: 9px 12px; cursor: pointer; }
 .chip-s.done { background: var(--good-soft); color: var(--good); }
+.tksaved { background: var(--good-soft); color: var(--good); border-radius: 10px; padding: 9px 12px; font-weight: 800; font-size: 14px; }
 .tkbig { font: 800 26px/1.1 var(--body) !important; text-align: center; min-height: 58px; letter-spacing: .5px; }
 label.btn { display: grid; place-items: center; cursor: pointer; }
 .netbar { display: grid; gap: 2px; background: #111; color: #fff; border-radius: 14px; padding: 10px 14px; font-size: 13.5px; line-height: 1.35; margin-bottom: 4px; }
@@ -5355,16 +5356,19 @@ const tkCanFix = (r, a) => !!a && a.status !== "assigned" && r.status !== "appro
 const tkLate = (a, t) => !!(a.check_out && t.at && new Date(t.at) > new Date(a.check_out));
 function tkAddBox(r, a, tk, late) {
   const x = ljDest(r);
-  return `<input id="tk-cam" type="file" accept="image/*" capture="environment" data-aid="${a.id}" hidden>
-    ${LIVE.tkOpen === a.id ? `<div class="card" style="border:2px solid var(--fg)"><div class="row"><h2>${late ? "Missed ticket" : "Load " + (tk.length + 1)}</h2><button class="linkbtn" type="button" data-act="tk-close" style="font-size:13.5px">Cancel</button></div>
-        ${LIVE.tkPhoto ? `<div class="row" style="justify-content:flex-start;gap:12px"><img src="${LIVE.tkPhoto.url}" alt="Ticket photo" style="width:64px;height:80px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><span class="muted" style="font-size:13.5px">Photo saved ✓<br><label for="tk-cam" class="linkbtn" style="font-size:13.5px">Retake</label></span></div>`
+  // After clock-out the photo button doesn't force the camera, so the phone offers Photo Library (pictures taken at the plant)
+  const sv = late && LIVE.tkSaved && LIVE.tkSaved.aid === a.id ? LIVE.tkSaved : null;
+  return `<input id="tk-cam" type="file" accept="image/*" ${late ? "" : 'capture="environment"'} data-aid="${a.id}" hidden>
+    ${LIVE.tkOpen === a.id ? `<div class="card" style="border:2px solid var(--fg)"><div class="row"><h2>Load ${tk.length + 1}</h2>${late && sv ? `<button class="btn small ghost" type="button" data-act="tk-close">Done</button>` : `<button class="linkbtn" type="button" data-act="tk-close" style="font-size:13.5px">Cancel</button>`}</div>
+        ${sv ? `<div class="tksaved">✓ Load ${sv.n} saved · #${esc(sv.no)}${sv.tons != null ? ` · ${(+sv.tons).toFixed(1)} t` : ""}</div>` : ""}
+        ${LIVE.tkPhoto ? `<div class="row" style="justify-content:flex-start;gap:12px"><img src="${LIVE.tkPhoto.url}" alt="Ticket photo" style="width:64px;height:80px;object-fit:cover;border-radius:8px;border:1px solid var(--line)"><span class="muted" style="font-size:13.5px">Photo saved ✓<br><label for="tk-cam" class="linkbtn" style="font-size:13.5px">${late ? "Change photo" : "Retake"}</label></span></div>`
           : `<label for="tk-cam" class="btn ghost small" style="justify-self:start"><span><span aria-hidden="true">📷</span>&nbsp; Add the photo</span></label>`}
         <label class="field">Ticket #<input id="tk-no" class="tkbig" inputmode="numeric" autocomplete="off" placeholder="448812"></label>
         <label class="field">Tons<input id="tk-tons" class="tkbig" type="number" step="0.01" inputmode="decimal" placeholder="18.92"></label>
-        <button class="btn" type="button" data-act="ld-ticket:${a.id}" ${LIVE.busy ? "disabled" : ""} style="min-height:52px;font-size:17px">${LIVE.busy ? "Saving…" : "Save ticket"}</button>
-        ${late ? `<span class="muted" style="font-size:12.5px;text-align:center">Saved as a ticket added after clock-out. The foreman sees it on the job.</span>` : x ? `<span class="muted" style="font-size:12.5px;text-align:center">Dump site: ${esc(x.name)}</span>` : ""}</div>`
-      : `<label for="tk-cam" class="btn${late ? " ghost" : ""}" style="min-height:52px;font-size:16px"><span><span aria-hidden="true">📷</span>&nbsp; ${late ? "Add a missed ticket" : "Add a load ticket"}</span></label>
-         <button class="linkbtn" type="button" data-act="tk-open:${a.id}" style="font-size:13px;justify-self:center">No photo? Type it in</button>`}`;
+        <button class="btn" type="button" data-act="ld-ticket:${a.id}" ${LIVE.busy ? "disabled" : ""} style="min-height:52px;font-size:17px">${LIVE.busy ? "Saving…" : late ? "Save, add the next one" : "Save ticket"}</button>
+        ${late ? `<span class="muted" style="font-size:12.5px;text-align:center">Marked as added after clock-out. The foreman sees it on the job.</span>` : x ? `<span class="muted" style="font-size:12.5px;text-align:center">Dump site: ${esc(x.name)}</span>` : ""}</div>`
+      : `<label for="tk-cam" class="btn${late && tk.length ? " ghost" : ""}" style="min-height:52px;font-size:16px"><span><span aria-hidden="true">📷</span>&nbsp; ${late ? (tk.length ? "Add a missed ticket" : "Add today's tickets") : "Add a load ticket"}</span></label>
+         <button class="linkbtn" type="button" data-act="tk-open:${a.id}" style="font-size:13px;justify-self:center">No photo? Type ${late && !tk.length ? "them" : "it"} in</button>`}`;
 }
 // Fixing one ticket: its number, tons, and a photo if it doesn't have one
 function tkEditRow(t) {
@@ -5430,8 +5434,8 @@ async function shrinkPhoto(file) {
     return await new Promise(res => c.toBlob(b => res(b || file), "image/jpeg", 0.72)); } catch (e) { return file; }
 }
 Object.assign(ACTS, {
-  "tk-open": aid => { LIVE.tkOpen = aid; LIVE.tkPhoto = null; },
-  "tk-close": () => { LIVE.tkOpen = null; LIVE.tkPhoto = null; },
+  "tk-open": aid => { LIVE.tkOpen = aid; LIVE.tkPhoto = null; LIVE.tkSaved = null; },
+  "tk-close": () => { LIVE.tkOpen = null; LIVE.tkPhoto = null; LIVE.tkSaved = null; },
   "ld-tedit": tid => { LIVE.tkEdit = tid; LIVE.tePhoto = null; LIVE.tkOpen = null; },
   "ld-tx": () => { LIVE.tkEdit = null; LIVE.tePhoto = null; },
   "ld-tsave": async tid => {
@@ -5468,6 +5472,8 @@ Object.assign(ACTS, {
     if (!no) { toast("Enter the ticket number."); return false; }
     const tons = tonsTxt ? parseFloat(tonsTxt) : null;
     if (tonsTxt && (isNaN(tons) || tons <= 0 || tons > 60)) { toast("Check the tons."); return false; }
+    const a0 = (LIVE.jobs || []).flatMap(r => liveAsgs(r)).find(x => x.id === aid), late = !!(a0 && a0.status === "done"), n0 = ((a0 && a0.tickets) || []).length + 1;
+    const next = () => { LIVE.tkPhoto = null; if (late) { LIVE.tkOpen = aid; LIVE.tkSaved = { aid, n: n0, no, tons }; } else LIVE.tkOpen = null; };   // after clock-out: straight on to the next load
     LIVE.busy = true; render(); $("#tk-no").value = no; $("#tk-tons").value = tonsTxt;
     let blob = null; const site0 = (() => { const r0 = (LIVE.jobs || []).find(x => liveAsgs(x).some(a => a.id === aid)), x0 = r0 && ljDest(r0); return x0 ? x0.name : null; })();
     try {
@@ -5479,14 +5485,16 @@ Object.assign(ACTS, {
       const r = (LIVE.jobs || []).find(x => liveAsgs(x).some(a => a.id === aid)), x = r && ljDest(r);
       const { data: tkRow, error } = await LIVE.sb.from("tickets").insert({ assignment_id: aid, no, tons, photo_path: path, site: x ? x.name : null }).select("id").single();
       if (error) throw error;
-      LIVE.tkOpen = null; LIVE.tkPhoto = null; await liveData();
+      next(); await liveData();
       showUndo(`Ticket #${no} saved`, async () => { await LIVE.sb.from("tickets").delete().eq("id", tkRow.id); await liveData(); render(); });
     } catch (e) {
       if (isNet(e)) { await obAdd({ type: "ticket", aid, data: { no, tons, site: site0 }, blob });
-        LIVE.tkOpen = null; LIVE.tkPhoto = null; toast(`No signal: ticket #${no} is saved on your phone. It sends by itself when you have signal.`); }
+        next(); toast(`No signal: ticket #${no} is saved on your phone. It sends by itself when you have signal.`); }
       else toast("Couldn't save the ticket: " + (e.message || e) + ".");
     }
-    LIVE.busy = false; render(); return false; },
+    LIVE.busy = false; render();
+    if (late && LIVE.tkOpen === aid) setTimeout(() => { const f = $("#tk-no"); if (f) f.closest(".card").scrollIntoView({ block: "start" }); }, 60);   // the next load's form, ready
+    return false; },
   "ld-tdel": async tid => {
     const t = (LIVE.jobs || []).flatMap(r => liveAsgs(r).flatMap(a => (a.tickets || []).map(x => ({ ...x, aid: a.id })))).find(x => x.id === tid); if (!t) return false;
     const { error } = await LIVE.sb.from("tickets").delete().eq("id", tid);
