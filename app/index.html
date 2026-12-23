@@ -5364,8 +5364,8 @@ function liveTabs() {
   }
   if (LIVE.st !== "home" || !me || !me.role || (me.role === "contractor" && !asDrv()) || !me.trucks || !me.trucks.length || ui.req) return "";
   const unread = (LIVE.jobs || []).filter(r => myAsg(r) && dayOff(r.day) >= 0).reduce((s, r) => s + liveUnread(r).length, 0);
-  const asks = (LIVE.jobs || []).filter(r => ldAsk(r)).length;
-  return [["today", "Today", "today", unread + asks], ["jobs", "My jobs", "cal", 0], ["hours", "Hours", "clock", 0], ["me", "Me", "me", 0]].map(([k, l, ic, n]) =>
+  const asks = (LIVE.jobs || []).filter(r => ldAsk(r)).length, avail = (LIVE.jobs || []).filter(r => canTake(r)).length;   // open jobs this driver's truck can take
+  return [["today", "Today", "today", unread + asks], ["jobs", "My jobs", "cal", avail], ["hours", "Hours", "clock", 0], ["me", "Me", "me", 0]].map(([k, l, ic, n]) =>
     `<button type="button" data-act="lt:${k}" ${LIVE.tab === k && !LIVE.view ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[ic]}</svg><span>${l}</span>${n ? `<span class="dot">${n}</span>` : ""}</button>`).join("");
 }
 function liveDriverJobsTab() {
