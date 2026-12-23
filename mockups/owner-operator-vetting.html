@@ -1,0 +1,223 @@
+<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Trucks2U owner-operator setup</title><link href="https://fonts.googleapis.com/css2?family=Figtree:wght@400;500;600;700;800&display=swap" rel="stylesheet"><style>
+@page { size: 11in 8.5in; margin: 0.4in 0.45in; }
+* { box-sizing: border-box; margin: 0; }
+body { font-family: Figtree, "Helvetica Neue", Arial, sans-serif; color: #000; background: #fff; -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+.page { page-break-after: always; min-height: 7.6in; display: flex; flex-direction: column; gap: 12px; padding: 4px 0 24px; }
+.page:last-child { page-break-after: auto; }
+.kicker { font: 700 11px/1 Figtree; letter-spacing: 1.2px; color: #5e5e5e; text-transform: uppercase; }
+h1 { font: 800 28px/1.1 Figtree; }
+.lead { font-size: 13.5px; color: #333; max-width: 9.8in; line-height: 1.45; }
+.row { display: flex; gap: 26px; align-items: flex-start; }
+.cap { width: 250px; font-size: 11.5px; color: #333; line-height: 1.4; margin-top: 8px; }
+.cap b { color: #000; }
+.label { font: 800 11px/1 Figtree; letter-spacing: 1px; text-transform: uppercase; margin-bottom: 6px; color: #5e5e5e; }
+.label.new { color: #06a35a; }
+
+.phone { width: 250px; height: 520px; border: 7px solid #111; border-radius: 30px; overflow: hidden; background: #fff; display: flex; flex-direction: column; flex: none; }
+.pbar { height: 40px; border-bottom: 1px solid #e8e8e8; display: flex; align-items: center; justify-content: space-between; padding: 0 12px; flex: none; }
+.logo { font: 800 14px/1 Figtree; } .logo span { color: #06a35a; }
+.av { width: 24px; height: 24px; border-radius: 50%; background: #000; color: #fff; font: 800 9.5px/24px Figtree; text-align: center; }
+.sc { flex: 1; padding: 10px; display: flex; flex-direction: column; gap: 7px; overflow: hidden; }
+.tabs { height: 42px; border-top: 1px solid #e8e8e8; display: grid; grid-auto-flow: column; grid-auto-columns: 1fr; flex: none; }
+.tabs span { font: 600 8px/1 Figtree; color: #5e5e5e; display: grid; place-items: center; padding-top: 18px; position: relative; }
+.tabs span::before { content: ""; position: absolute; top: 8px; width: 13px; height: 10px; border: 1.8px solid currentColor; border-radius: 3px; }
+.tabs span.on { color: #000; }
+.eb { font: 700 7.5px/1 Figtree; letter-spacing: .8px; color: #5e5e5e; text-transform: uppercase; }
+.h1 { font: 800 19px/1 Figtree; }
+.tiles { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.tile { background: #f3f3f3; border-radius: 10px; padding: 6px 4px; text-align: center; font: 600 7.5px/1.2 Figtree; color: #444; }
+.tile b { display: block; font: 800 18px/1 Figtree; color: #000; }
+.tile.act { background: #fff1de; } .tile.act b { color: #a85500; }
+.btn { border-radius: 10px; background: #000; color: #fff; font: 800 10px/1 Figtree; text-align: center; padding: 9px 8px; }
+.btn.sm { font-size: 9px; padding: 6px 8px; border-radius: 8px; display: inline-block; }
+.btn.ghost { background: #fff; color: #000; border: 1.5px solid #e1e1e1; }
+.card { background: #f3f3f3; border-radius: 12px; padding: 9px; display: flex; flex-direction: column; gap: 4px; }
+.card.warn { background: #fff; border: 2px solid #e8890c; }
+.card.line { background: #fff; border: 1.5px solid #e8e8e8; }
+.t { font: 800 12px/1.2 Figtree; }
+.s { font-size: 9px; color: #5e5e5e; line-height: 1.35; }
+.pill { font: 800 7.5px/1 Figtree; letter-spacing: .5px; border-radius: 999px; padding: 4px 6px; display: inline-block; white-space: nowrap; background: #fff1de; color: #a85500; }
+.rowx { display: flex; justify-content: space-between; align-items: center; gap: 6px; }
+.sec { font: 800 8px/1 Figtree; letter-spacing: .9px; color: #5e5e5e; text-transform: uppercase; margin-top: 3px; }
+.sec.red { color: #c0392b; }
+
+/* truck blocks */
+.blocks { display: flex; gap: 3px; }
+.blocks i { width: 18px; height: 11px; border-radius: 3px; display: block; }
+.blocks.big i { width: 30px; height: 16px; border-radius: 4px; }
+i.ok { background: #06a35a; } i.wait { background: #f2b234; } i.open { border: 1.6px dashed #c96a00; background: #fff; }
+.need { font: 800 9.5px/1.2 Figtree; }
+.need.red { color: #c0392b; } .need.amber { color: #a85500; } .need.good { color: #06a35a; }
+.tm { font: 800 12px/1 Figtree; }
+.who { display: grid; gap: 5px; }
+.who div { display: flex; align-items: center; gap: 6px; font-size: 10px; }
+.who i { width: 14px; height: 14px; border-radius: 4px; flex: none; }
+.who span { color: #5e5e5e; margin-left: auto; font-size: 9px; }
+.arrow { align-self: center; font: 800 26px/1 Figtree; color: #c9c9c9; }
+
+/* computer */
+.mac { width: 9.9in; border: 8px solid #1b1b1b; border-radius: 14px; background: #fff; overflow: hidden; flex: none; }
+.mbar { height: 38px; border-bottom: 1px solid #e8e8e8; display: flex; align-items: center; justify-content: space-between; padding: 0 14px; }
+.desk { display: grid; grid-template-columns: 140px 300px 1fr; height: 5.2in; }
+.side { border-right: 1px solid #ececec; padding: 10px 8px; display: flex; flex-direction: column; gap: 2px; }
+.side span { font: 700 11px/1 Figtree; color: #444; padding: 8px 9px; border-radius: 8px; }
+.side span.on { background: #f1f1f1; color: #000; }
+.side .btn { margin-top: 8px; background: #06a35a; }
+.list { border-right: 1px solid #ececec; padding: 10px; display: flex; flex-direction: column; gap: 6px; overflow: hidden; }
+.detail { padding: 12px 16px; display: flex; flex-direction: column; gap: 10px; overflow: hidden; }
+.sel { outline: 2px solid #000; outline-offset: -2px; }
+
+.tk { display:flex; align-items:center; gap:6px; padding:5px 0; border-top:1px solid #e4e4e4; }
+.tk:first-child { border-top:0; }
+.th { width:26px; height:26px; border-radius:6px; background:#e9e9e9; border:1px solid #ddd; font:600 6px/1.1 Figtree; color:#777; display:grid; place-items:center; text-align:center; flex:none; }
+.th.ph { background:linear-gradient(135deg,#d9d2c3,#f4efe4); }
+.tk .n { font:800 9.5px/1.2 Figtree; } .tk .m { font-size:8px; color:#5e5e5e; }
+.tk .tn { margin-left:auto; font:700 9.5px/1 Figtree; white-space:nowrap; }
+.lk { font:700 8.5px/1 Figtree; text-decoration:underline; } .x { color:#c0392b; font:800 9px/1 Figtree; }
+.orange { color:#a85500; font-weight:800; }
+.edit { border:2px solid #000; border-radius:10px; padding:7px; display:flex; flex-direction:column; gap:6px; background:#fff; }
+.f { display:flex; flex-direction:column; gap:3px; font:600 8px/1 Figtree; color:#444; }
+.in { border:1.5px solid #ddd; border-radius:8px; padding:7px; font:700 11px/1 Figtree; color:#000; background:#fff; }
+.in.big { font:800 17px/1 Figtree; text-align:center; padding:9px; }
+.in.ph { color:#aaa; font-weight:600; }
+.g2 { display:grid; grid-template-columns:1fr 1fr; gap:6px; }
+.sum div { display:flex; justify-content:space-between; font-size:10px; padding:2px 0; }
+.pg { background:#e6f6ee; color:#06a35a; }
+.hl { outline:2.5px solid #06a35a; outline-offset:2px; border-radius:8px; }
+.toast { background:#111; color:#fff; border-radius:10px; padding:8px 10px; font:700 9px/1 Figtree; display:flex; justify-content:space-between; }
+.toast span { color:#7be0a8; }
+.note { font-size:8.5px; color:#5e5e5e; line-height:1.35; }
+.foot { font-size:11.5px; color:#333; line-height:1.45; max-width:9.8in; border-top:1px solid #e8e8e8; padding-top:10px; margin-top:auto; }
+
+.clk { font:800 30px/1 Figtree; letter-spacing:.5px; text-align:center; }
+.btn.green { background:#06a35a; } .btn.xl { padding:13px 8px; font-size:12px; border-radius:12px; }
+.chips { display:flex; flex-wrap:wrap; gap:4px; justify-content:center; } .chips span { font:700 7.5px/1 Figtree; border:1px solid #ddd; border-radius:999px; padding:4px 6px; background:#fff; }
+.chips span.d { background:#e6f6ee; border-color:#bfe8d2; color:#06a35a; }
+.wait { background:#fff1de; border:1.5px solid #f2b234; border-radius:10px; padding:7px 9px; display:flex; align-items:center; gap:7px; font:800 9.5px/1.25 Figtree; color:#7a4a00; }
+.wait i { width:9px; height:9px; border-radius:50%; background:#e8890c; flex:none; }
+.wait.ok { background:#e6f6ee; border-color:#9fdcbc; color:#06a35a; } .wait.ok i { background:#06a35a; }
+.quiet { display:flex; justify-content:space-around; font:700 9px/1 Figtree; color:#444; padding:4px 0; border-top:1px solid #e8e8e8; }
+.quiet span { text-decoration:underline; } .quiet .r { color:#c0392b; }
+.ptag { font:800 7px/1 Figtree; letter-spacing:.6px; background:#06a35a; color:#fff; border-radius:5px; padding:3px 5px; }
+.seg { display:grid; grid-template-columns:1fr 1fr; background:#ececec; border-radius:9px; padding:3px; font:800 10px/1 Figtree; text-align:center; }
+.seg span { padding:8px; border-radius:7px; } .seg span.on { background:#fff; box-shadow:0 1px 3px rgba(0,0,0,.15); }
+
+.jh { border-bottom:1px solid #e8e8e8; padding:0 0 7px; display:flex; flex-direction:column; gap:4px; background:#fff; }
+.jh.pin { box-shadow:0 4px 8px -6px rgba(0,0,0,.35); }
+.jh .nm { font:800 15px/1.1 Figtree; } .jh .st { font:800 11px/1 Figtree; }
+.tb2 { height:7px; border-radius:4px; background:#e6e6e6; display:flex; overflow:hidden; } .tb2 i { display:block; height:100%; }
+.tabs2 { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; border-bottom:1.5px solid #e8e8e8; }
+.tabs2 span { font:800 9px/1 Figtree; color:#777; text-align:center; padding:7px 0; position:relative; }
+.tabs2 span.on { color:#000; } .tabs2 span.on::after { content:""; position:absolute; left:15%; right:15%; bottom:-1.5px; height:2.5px; background:#000; border-radius:2px; }
+.tabs2 b { background:#e8890c; color:#fff; border-radius:999px; font:800 7px/1 Figtree; padding:2px 4px; margin-left:2px; }
+.tr { display:flex; align-items:center; gap:7px; padding:7px 0; border-top:1px solid #eee; } .tr:first-child{border-top:0}
+.dot { width:10px; height:10px; border-radius:3px; flex:none; } .dot.g{background:#06a35a} .dot.a{background:#f2b234} .dot.o{border:1.5px dashed #c96a00}
+.tr .n { font:800 10px/1.2 Figtree; } .tr .m { font-size:8px; color:#5e5e5e; } .tr .r { margin-left:auto; text-align:right; font:800 8.5px/1.2 Figtree; }
+.r.g{color:#06a35a} .r.a{color:#a85500} .tr .lk2 { font:700 8px/1 Figtree; text-decoration:underline; color:#000; display:block; margin-top:3px; }
+.sh { display:flex; align-items:center; gap:5px; font:800 11px/1 Figtree; } .sh em { font-style:normal; width:16px; height:16px; border-radius:5px; background:#f1f1f1; display:grid; place-items:center; font-size:9px; }
+.det { display:flex; justify-content:space-between; font-size:9px; padding:5px 0; border-top:1px solid #eee; } .det:first-child{border-top:0} .det span:first-child{color:#5e5e5e}
+.map { height:70px; border-radius:8px; background:linear-gradient(135deg,#dfe9e2,#eef3ef); position:relative; } .map::after{content:"";position:absolute;left:48%;top:40%;width:9px;height:9px;border-radius:50%;background:#06a35a;border:2px solid #fff}
+.more { position:absolute; right:10px; top:44px; width:150px; background:#fff; border-radius:10px; box-shadow:0 8px 24px rgba(0,0,0,.25); padding:4px; display:flex; flex-direction:column; z-index:2; }
+.more span { font:700 9.5px/1 Figtree; padding:9px 8px; border-radius:6px; } .more span.r { color:#c0392b; }
+.dots { font:800 13px/1 Figtree; letter-spacing:1px; }
+.long { position:relative; } .long::after { content:"… and 2 more screens"; position:absolute; bottom:0; left:0; right:0; height:46px; background:linear-gradient(transparent,#fff 70%); font:700 8.5px/1 Figtree; color:#777; display:flex; align-items:flex-end; justify-content:center; padding-bottom:6px; }
+.msgb { background:#f3f3f3; border-radius:9px; padding:7px; font-size:9px; } .msgb .s { font-size:7.5px; }
+.inp { border:1.5px solid #ddd; border-radius:8px; padding:8px; font-size:9px; color:#aaa; background:#fff; }
+.row.four { gap:12px; } .row.four > div { zoom:.9; }
+
+.slim { background:#111; color:#fff; border-radius:10px; padding:7px 9px; display:flex; flex-direction:column; gap:4px; }
+.slim .nm { font:800 11px/1.15 Figtree; } .slim .ad { font-size:8px; color:#cfcfcf; } .slim .st { font:800 9.5px/1 Figtree; color:#7be0a8; }
+.slim .tb2 { height:5px; background:#444; }
+.hero { display:flex; flex-direction:column; gap:3px; }
+.hero .nm { font:800 17px/1.1 Figtree; } .hero .ad { font-size:9.5px; color:#333; text-decoration:underline; }
+.hero .st { font:800 13px/1 Figtree; }
+.acc { border:1.5px solid #e8e8e8; border-radius:11px; background:#fff; }
+.acc .hd { display:flex; align-items:center; gap:7px; padding:9px; }
+.acc .hd .ic { width:20px; height:20px; border-radius:6px; background:#f1f1f1; display:grid; place-items:center; font-size:10px; flex:none; }
+.acc .hd b { font:800 11px/1 Figtree; } .acc .hd .cv { margin-left:auto; display:flex; align-items:center; gap:6px; font:800 8.5px/1 Figtree; }
+.acc .bd { padding:0 9px 8px; border-top:1px solid #eee; }
+.acc.open { border-color:#000; }
+.chip { border-radius:999px; padding:3px 6px; font:800 7.5px/1 Figtree; } .chip.a { background:#fff1de; color:#a85500; } .chip.g { background:#e6f6ee; color:#06a35a; } .chip.n { background:#f1f1f1; color:#555; }
+.vs { display:flex; flex-direction:column; gap:6px; font-size:11px; line-height:1.4; width:175px; flex:none; }
+.vs b { font-size:12px; }
+
+.row.four { gap:12px; } .row.four > div { zoom:.9; }
+.grp { font:800 8px/1 Figtree; letter-spacing:.9px; text-transform:uppercase; color:#5e5e5e; margin-top:4px; display:flex; justify-content:space-between; }
+.grp.red { color:#c0392b; } .grp.amb { color:#a85500; }
+.jr { border:1.5px solid #e8e8e8; border-radius:11px; background:#fff; padding:8px 9px; display:flex; flex-direction:column; gap:4px; }
+.jr.need { border-color:#f2b234; } .jr.bad { border-color:#e46b5e; }
+.jr .top { display:flex; justify-content:space-between; align-items:baseline; gap:6px; } .jr .tm { font:800 11px/1 Figtree; } .jr .nm { font:800 10.5px/1.15 Figtree; } .jr .ad { font-size:8px; color:#5e5e5e; }
+.jr .ln { font:800 8.5px/1.2 Figtree; } .ln.g{color:#06a35a} .ln.a{color:#a85500} .ln.r{color:#c0392b}
+.tb3 { height:5px; border-radius:3px; background:#e6e6e6; display:flex; overflow:hidden; } .tb3 i { display:block; height:100%; }
+.pinb { background:#111; color:#fff; border-radius:10px; padding:7px 9px; display:flex; justify-content:space-between; align-items:center; gap:6px; }
+.pinb b { font:800 11px/1.1 Figtree; } .pinb span { font-size:8px; color:#cfcfcf; } .pinb .g { color:#7be0a8; font:800 9px/1 Figtree; }
+.ttl { display:flex; flex-direction:column; gap:3px; } .ttl .h1 { font-size:17px; }
+.steps { display:flex; gap:3px; } .steps i { flex:1; height:4px; border-radius:2px; background:#e6e6e6; } .steps i.on { background:#06a35a; }
+.pick { border:1.5px solid #e1e1e1; border-radius:10px; padding:8px; font:700 10px/1.2 Figtree; background:#fff; display:flex; justify-content:space-between; align-items:center; }
+.pick.sel { border:2px solid #06a35a; background:#f3fbf6; } .pick .s { font-weight:500; }
+.ln2 { border:1.5px solid #e8e8e8; border-radius:10px; padding:7px; display:grid; grid-template-columns:1fr 1fr 1fr; gap:4px; background:#fff; }
+.ln2 .f { font-size:7px; } .ln2 .in { font-size:9px; padding:5px; }
+.stat3 { display:grid; grid-template-columns:repeat(3,1fr); gap:5px; } .stat3 div { background:#f3f3f3; border-radius:9px; padding:6px; text-align:center; font:600 7.5px/1.2 Figtree; color:#555; } .stat3 b { display:block; font:800 14px/1.1 Figtree; color:#000; }
+.mapbig { flex:1; min-height:180px; border-radius:10px; background:linear-gradient(135deg,#dfe9e2,#eef3ef); position:relative; overflow:hidden; }
+.mapbig .pin { position:absolute; width:22px; height:22px; border-radius:50%; background:#06a35a; color:#fff; font:800 7px/22px Figtree; text-align:center; border:2px solid #fff; box-shadow:0 1px 4px rgba(0,0,0,.3); }
+.mapbig .pin.a { background:#e8890c; } .mapbig .road { position:absolute; background:#fff; } 
+.av2 { width:22px; height:22px; border-radius:50%; background:#000; color:#fff; font:800 8px/22px Figtree; text-align:center; flex:none; }
+.search { border:1.5px solid #e1e1e1; border-radius:9px; padding:7px 9px; font-size:9px; color:#999; background:#fff; }
+.rules { display:grid; grid-template-columns:repeat(4,1fr); gap:10px; }
+.rules div { background:#f6f6f6; border-radius:12px; padding:10px 12px; font-size:11.5px; line-height:1.4; } .rules b { display:block; font:800 13px/1.2 Figtree; margin-bottom:3px; }
+.legend { display:flex; gap:14px; font-size:11px; align-items:center; } .legend i { display:inline-block; width:12px; height:12px; border-radius:3px; margin-right:4px; vertical-align:-2px; }
+.mac .desk2 { display:grid; grid-template-columns:130px 300px 1fr; height:4.9in; }
+.wk { display:grid; grid-template-columns:repeat(5,1fr); gap:6px; }
+.wk .d { background:#f6f6f6; border-radius:9px; padding:6px; display:flex; flex-direction:column; gap:5px; min-height:3.6in; } .wk .d.t { outline:2px solid #06a35a; }
+.wk .dh { font:800 10px/1 Figtree; display:flex; justify-content:space-between; } .wk .jb { background:#fff; border-radius:8px; padding:6px; border:1.5px solid #e8e8e8; display:flex; flex-direction:column; gap:3px; } .wk .jb.need { border-color:#f2b234; }
+.wk .jb b { font:800 9px/1.15 Figtree; } .wk .jb span { font-size:7.5px; color:#5e5e5e; }
+
+.phone .sc { padding:0; gap:0; }
+.band { padding:9px 11px 10px; display:flex; flex-direction:column; gap:3px; color:#1d1d1d; border-bottom:3px solid #ddd; background:#f6f6f6; }
+.band.a { background:#fdf3e4; border-color:#f0c27a; } .band.g { background:#ecf7f0; border-color:#9fd4b6; } .band.k { background:#f2f3f5; border-color:#c9ccd3; } .band.r { background:#fbecea; border-color:#e9a59c; }
+.band .e { font:800 7.5px/1 Figtree; letter-spacing:.9px; text-transform:uppercase; color:#6b6b6b; } .band .h { font:800 19px/1.1 Figtree; }
+.band.a .h { color:#8a5208; } .band.g .h { color:#1d6e45; } .band.r .h { color:#9b3328; } .band .x { font:600 9.5px/1.25 Figtree; color:#444; }
+.body { flex:1; padding:9px 10px; display:flex; flex-direction:column; gap:7px; overflow:hidden; background:#fafafa; }
+.dock { padding:7px 10px; background:#fff; border-top:1px solid #e6e6e6; }
+.dock .btn { padding:12px 8px; font-size:12px; border-radius:12px; }
+.cc { background:#fff; border-radius:11px; padding:8px 9px 8px 12px; display:flex; flex-direction:column; gap:3px; position:relative; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+.cc::before { content:""; position:absolute; left:0; top:0; bottom:0; width:4px; border-radius:11px 0 0 11px; background:#cfcfcf; }
+.cc.g::before { background:#8fd0ac; } .cc.a::before { background:#f3cd84; } .cc.r::before { background:#eba79f; } .cc.o::before { background:repeating-linear-gradient(#c96a00 0 4px,#fff 4px 7px); }
+.cc .t1 { display:flex; justify-content:space-between; align-items:baseline; gap:6px; } .cc .bt { font:800 12px/1.15 Figtree; } .cc .tm { font:800 12px/1 Figtree; } .cc .sm { font-size:9px; color:#555; line-height:1.3; }
+.cc .st { font:800 9px/1.2 Figtree; } .st.g{color:#2b7a50} .st.a{color:#96600f} .st.r{color:#a8433a}
+.seg3 { display:grid; grid-auto-flow:column; grid-auto-columns:1fr; background:#e4e4e4; border-radius:10px; padding:3px; } .seg3 span { font:800 9.5px/1 Figtree; text-align:center; padding:8px 0; border-radius:8px; color:#555; } .seg3 span.on { background:#fff; color:#000; box-shadow:0 1px 3px rgba(0,0,0,.15); }
+.tiles3 { display:grid; grid-template-columns:repeat(3,1fr); gap:6px; } .tiles3 div { background:#fff; border-radius:10px; padding:7px 5px; text-align:center; font:700 8px/1.2 Figtree; color:#555; box-shadow:0 1px 2px rgba(0,0,0,.08); border:2px solid transparent; }
+.tiles3 b { display:block; font:800 17px/1.05 Figtree; color:#000; } .tiles3 div.on { border-color:#000; } .tiles3 div.a b { color:#96600f; } .tiles3 div.g b { color:#2b7a50; }
+.lbl { font:800 8px/1 Figtree; letter-spacing:.9px; text-transform:uppercase; color:#666; margin-top:3px; }
+.mini { display:flex; gap:5px; } .mini span { font:800 8px/1 Figtree; background:#fff; border:1.5px solid #000; border-radius:999px; padding:5px 8px; }
+.calm { display:grid; grid-template-columns:repeat(7,1fr); gap:3px; background:#fff; border-radius:11px; padding:7px; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+.calm span { font:700 8.5px/1 Figtree; text-align:center; padding:6px 0; border-radius:6px; } .calm .w { color:#888; font-size:7px; padding:2px 0; } .calm .d { background:#ecf7f0; color:#2b7a50; } .calm .p { border:1.5px dashed #bbb; } .calm .t { background:#3a3f47; color:#fff; } .calm .q { background:#fdf3e4; color:#96600f; }
+.btn.green { background:#2f9a64; } .side .btn { background:#2f9a64 !important; }
+.tb3 i[style*="06a35a"] { background:#7cc79f !important; } .tb3 i[style*="f2b234"] { background:#f3cd84 !important; }
+.wait { background:#fdf6ea; border-color:#f0d29c; color:#7a5310; } .wait i { background:#e6a64a; }
+.chips span.d { background:#ecf7f0; border-color:#cbe9d7; color:#2b7a50; }
+.logo span { color:#2f9a64; }
+
+.ck { display:flex; align-items:center; gap:7px; padding:6px 0; border-top:1px solid #eee; font-size:9px; } .ck:first-child { border-top:0; }
+.ck i { width:15px; height:15px; border-radius:50%; font:800 9px/15px Figtree; text-align:center; color:#fff; flex:none; font-style:normal; background:#8fd0ac; } .ck i.a { background:#f0c27a; } .ck i.r { background:#e08a80; } .ck i.o { background:#fff; border:1.5px solid #bbb; }
+.ck b { font:800 9.5px/1.2 Figtree; display:block; } .ck span { color:#5e5e5e; font-size:8px; } .ck em { margin-left:auto; font:700 8.5px/1 Figtree; text-decoration:underline; font-style:normal; white-space:nowrap; }
+.box { background:#fff; border-radius:11px; padding:4px 10px; box-shadow:0 1px 2px rgba(0,0,0,.08); }
+.tick { display:flex; gap:7px; font-size:8.5px; line-height:1.35; align-items:flex-start; } .tick i { width:13px; height:13px; border-radius:4px; background:#2f9a64; color:#fff; font:800 9px/13px Figtree; text-align:center; flex:none; font-style:normal; }
+table.who { border-collapse:collapse; font-size:12px; width:100%; } .who th { text-align:left; font:800 11px/1.2 Figtree; padding:7px 9px; border-bottom:2px solid #000; } .who td { padding:7px 9px; border-bottom:1px solid #e6e6e6; vertical-align:top; line-height:1.35; } .who td:first-child { font-weight:800; }
+.flow { display:grid; grid-template-columns:repeat(5,1fr); gap:10px; } .flow div { background:#f6f6f6; border-radius:12px; padding:11px 12px; font-size:11.5px; line-height:1.4; } .flow b { display:block; font:800 13px/1.2 Figtree; margin-bottom:3px; } .flow small { font:800 9px/1 Figtree; color:#2f9a64; letter-spacing:.6px; text-transform:uppercase; display:block; margin-bottom:5px; }
+.two { display:grid; grid-template-columns:1fr 1fr; gap:14px; } .two > div { border:1.5px solid #e4e4e4; border-radius:12px; padding:12px 14px; font-size:12px; line-height:1.5; } .two b.h { font:800 14px/1.2 Figtree; display:block; margin-bottom:4px; }
+</style></head><body><section class="page"><div class="kicker">1 of 5 · The idea</div><h1>Each driver is their own company, in your friend's group</h1>
+<p class="lead">The drivers own their trucks, so <b>each one brings their own insurance and permits</b> and you approve each one. Your friend gets a group: they invite the drivers, see who's ready, and ask them to take jobs.</p>
+<div class="flow"><div><small>You</small><b>1 · Invite your friend</b>Their company becomes a group in Trucks2U.</div><div><small>Your friend</small><b>2 · Invite the drivers</b>Name and cell phone. Each driver gets a text link.</div><div><small>Each driver</small><b>3 · Set up their truck</b>Truck, paperwork and dates, from their phone.</div><div><small>You</small><b>4 · Review and approve</b>One checklist for each driver. No jobs until you say yes.</div><div><small>Drivers</small><b>5 · Start working</b>They see jobs that fit their truck and get alerts.</div></div>
+<div class="two" style="margin-top:6px"><div><b class="h">What each driver provides</b>• Insurance certificate, with the amount you require<br>• California motor carrier permit, and USDOT number<br>• Workers' comp, or that they don't need it<br>• W-9, for whoever pays them<br>• License, medical card and registration dates<br>• Drug testing program</div>
+<div><b class="h">What your friend provides</b>• Their own company details and insurance<br>• The list of drivers in the group<br>• A broker bond, if they line up and pay these drivers (ask your insurance broker or attorney)</div></div>
+<div class="foot">The checklist is a starting point; your insurance broker should confirm it and set the insurance amount. Mockup only, with made-up names. Nothing in the app has changed.</div></section><section class="page"><div class="kicker">2 of 5 · What you see</div><h1>Your side: approve each driver and truck</h1><p class="lead">Team gets an <b>Outside trucks</b> tab. Drivers who need you are first, and one checklist covers the driver, the truck and the business.</p><div class="row"><div><div class="label new">Who needs you</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AP</span></div><div class="sc"><div class="band a"><span class="e">Lucas Paving · Team</span><span class="h">2 drivers to review</span><span class=x>Delgado Hauling group</span></div><div class="body"><div class="seg3"><span>Our team</span><span class="on">Outside trucks</span></div><div class="tiles3"><div class="g"><b>5</b>Approved</div><div class="a"><b>2</b>To review</div><div class=""><b>1</b>Not finished</div></div><div class="cc a"><div class="t1"><span class="bt">Sam Diaz</span></div><div class="sm">Diaz Trucking · T-14 super dump</div><div class="st a">Ready to approve</div></div><div class="cc a"><div class="t1"><span class="bt">Marco Ruiz</span></div><div class="sm">Ruiz Trucking · T-22 dump truck</div><div class="st a">Insurance is below your minimum</div></div><div class="cc "><div class="t1"><span class="bt">Eddie Soto</span></div><div class="sm">T-31 dump truck</div><div class="st ">4 of 7 done</div></div></div><div class=dock><div class="btn green">Review Sam Diaz</div></div></div><div class=tabs><span class="">Jobs</span><span class="">Live map</span><span class="">Reports</span><span class="">Plants</span><span class="on">Team</span></div></div></div><div><div class="label new">Review one driver</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AP</span></div><div class="sc"><div class="band a"><span class="e">Review · Delgado Hauling group</span><span class="h">Sam Diaz</span><span class=x>Diaz Trucking · T-14 super dump</span></div><div class="body"><div class="box"><div class="ck"><i class="">✓</i><div><b>Insurance certificate</b><span>Meets your minimum · to Aug 1, 2027</span></div><em>View</em></div><div class="ck"><i class="">✓</i><div><b>Motor carrier permit</b><span>To May 31, 2027</span></div><em>View</em></div><div class="ck"><i class="">✓</i><div><b>USDOT number</b><span>Entered by Sam</span></div><em>Look up</em></div><div class="ck"><i class="">✓</i><div><b>Workers' comp</b><span>Says no employees</span></div><em>View</em></div><div class="ck"><i class="">✓</i><div><b>W-9</b><span>Uploaded</span></div><em>View</em></div><div class="ck"><i class="">✓</i><div><b>License and medical card</b><span>To Apr 2028 · to Nov 2027</span></div></div><div class="ck"><i class="">✓</i><div><b>Registration and drug testing</b><span>To Sep 2027 · in a program</span></div></div></div></div><div class=dock><div class="btn green">✓ Approve Sam and T-14</div></div></div><div class=tabs><span class="">Jobs</span><span class="">Live map</span><span class="">Reports</span><span class="">Plants</span><span class="on">Team</span></div></div></div><div><div class="label new">When something expires</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">AP</span></div><div class="sc"><div class="band a"><span class="e">Lucas Paving · Team</span><span class="h">1 driver on hold</span><span class=x>Tony's insurance expired yesterday</span></div><div class="body"><div class="cc r"><div class="t1"><span class="bt">Tony Reyes</span></div><div class="sm">T-08 dump truck</div><div class="st r">Can't take new jobs · insurance expired</div></div><div class="cc a"><div class="t1"><span class="bt">Luis Ortega</span></div><div class="sm">T-11 dump truck</div><div class="st a">Medical card expires in 21 days</div></div><div class="cc g"><div class="t1"><span class="bt">Sam Diaz</span></div><div class="sm">T-14 super dump</div><div class="st g">✓ Good until Nov 2, 2027</div></div><div class="s">Tony is still on one job tomorrow. Decide whether to keep the truck or replace it.</div></div><div class=dock><div class="btn green">Text Tony about insurance</div></div></div><div class=tabs><span class="">Jobs</span><span class="">Live map</span><span class="">Reports</span><span class="">Plants</span><span class="on">Team</span></div></div></div></div><div class="foot">You and the driver get a reminder 30 days before a date runs out. <b>Look up</b> opens the government's public USDOT page so you can check it yourself. The app keeps the list and dates; it doesn't verify the paperwork.</div></section><section class="page"><div class="kicker">3 of 5 · What a driver sees</div><h1>Drivers set themselves up from a text link</h1><p class="lead">They can stop and come back; the green button always says what is next. Until you approve them they see <b>no jobs</b>.</p><div class="row"><div><div class="label new">Set up</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">SD</span></div><div class="sc"><div class="band k"><span class="e">Delgado Hauling · T-14</span><span class="h">Set up your truck</span><span class=x>5 of 7 done</span></div><div class="body"><div class="box"><div class="ck"><i class="">✓</i><div><b>Your truck</b><span>T-14 · super dump · plate</span></div><em>Change</em></div><div class="ck"><i class="">✓</i><div><b>Insurance certificate</b><span>To Aug 1, 2027</span></div><em>Change</em></div><div class="ck"><i class="">✓</i><div><b>Permit and USDOT numbers</b><span>Entered</span></div><em>Change</em></div><div class="ck"><i class="">✓</i><div><b>Workers' comp</b><span>I have no employees</span></div><em>Change</em></div><div class="ck"><i class="">✓</i><div><b>License and medical dates</b><span>Entered</span></div><em>Change</em></div><div class="ck"><i class="o"></i><div><b>W-9</b><span>Take a photo or pick a file</span></div><em>Add</em></div><div class="ck"><i class="o"></i><div><b>Drug testing program</b><span>Name of the program</span></div><em>Add</em></div></div></div><div class=dock><div class="btn green">Next: add your W-9</div></div></div></div></div><div><div class="label new">Waiting for you</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">SD</span></div><div class="sc"><div class="band a"><span class="e">Diaz Trucking · T-14</span><span class="h">Almost ready</span><span class=x>Lucas Paving is checking your setup</span></div><div class="body"><div class="box"><div class="ck"><i class="">✓</i><div><b>Paperwork sent</b><span>Today, 2:10 PM</span></div></div><div class="ck"><i class="a">!</i><div><b>Lucas Paving approval</b><span>Waiting</span></div></div><div class="ck"><i class="o"></i><div><b>Your first job</b><span>After approval</span></div></div></div><div class="box" style="padding:9px 10px"><div class="tick"><i>✓</i>My location is shared with Lucas Paving while I'm clocked in and the app is open.</div></div><div class="s">Turn on alerts so you hear when you're approved.</div></div><div class=dock><div class="btn green">Turn on alerts</div></div></div><div class=tabs><span class="on">Today</span><span class="">My jobs</span><span class="">Hours</span><span class="">Me</span></div></div></div><div><div class="label new">Approved</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">SD</span></div><div class="sc"><div class="band g"><span class="e">Diaz Trucking · T-14</span><span class="h">You're approved</span><span class=x>1 open job fits your truck</span></div><div class="body"><div class="cc g"><div class="t1"><span class="bt">Pleasant Hill Rd</span><span class="tm">6:30 AM</span></div><div class="sm">Lucas Paving · job site · about 8 hrs</div><div class="st a">Open</div></div><div class="cc "><div class="t1"><span class="bt">Your paperwork</span></div><div class="sm">Next date: medical card, Nov 2, 2027</div><div class="st g">All current</div></div></div><div class=dock><div class="btn green">Accept with T-14</div></div></div><div class=tabs><span class="">Today</span><span class="on">My jobs</span><span class="">Hours</span><span class="">Me</span></div></div></div></div><div class="foot">License and medical card are entered as dates, so no license photos are stored in Trucks2U. Ask your insurance broker whether you need copies on file; if so, keep them outside the app for this test.</div></section><section class="page"><div class="kicker">4 of 5 · What your friend sees</div><h1>Your friend asks, the driver says yes</h1><p class="lead">Your friend sees the group and who is ready. Because the drivers run their own businesses, your friend <b>asks</b> and the driver <b>accepts</b>.</p><div class="row"><div><div class="label new">Jobs</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">RD</span></div><div class="sc"><div class="band a"><span class="e">Delgado Hauling</span><span class="h">1 job needs a truck</span><span class=x>Tomorrow · Mt Diablo Blvd</span></div><div class="body"><div class="cc a"><div class="t1"><span class="bt">Mt Diablo Blvd &amp; 1st St</span><span class="tm">6:00 AM</span></div><div class="sm">Lucas Paving · dump truck</div><div class="mini" style="margin-top:3px"><span>Ask Luis · T-11</span><span>Ask Rosa · T-19</span></div><div class="st a">1 spot open</div></div><div class="lbl">Your group today</div><div class="cc g"><div class="t1"><span class="bt">T-22 · Marco</span></div><div class="sm">Main St overlay · 3 loads</div><div class="st g">On the clock</div></div><div class="cc "><div class="t1"><span class="bt">T-14 · Sam</span></div><div class="st ">Free today</div></div></div><div class=dock><div class="btn green">Ask a driver</div></div></div><div class=tabs><span class="on">Jobs</span><span class="">Drivers</span><span class="">Company</span></div></div></div><div><div class="label new">The group</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">RD</span></div><div class="sc"><div class="band k"><span class="e">Delgado Hauling</span><span class="h">Your drivers</span><span class=x>5 of 8 ready to work</span></div><div class="body"><div class="cc g"><div class="t1"><span class="bt">Luis Ortega</span></div><div class="sm">T-11 dump truck</div><div class="st g">✓ Ready to work</div></div><div class="cc a"><div class="t1"><span class="bt">Sam Diaz</span></div><div class="sm">T-14 super dump</div><div class="st a">Waiting for Lucas Paving</div></div><div class="cc "><div class="t1"><span class="bt">Eddie Soto</span></div><div class="sm">T-31 dump truck</div><div class="st ">Still needs: insurance, W-9, permit</div></div><div class="cc r"><div class="t1"><span class="bt">Tony Reyes</span></div><div class="sm">T-08 dump truck</div><div class="st r">On hold · insurance expired</div></div></div><div class=dock><div class="btn green">+ Invite a driver</div></div></div><div class=tabs><span class="">Jobs</span><span class="on">Drivers</span><span class="">Company</span></div></div></div><div><div class="label new">What the driver gets</div><div class="phone"><div class="pbar"><span class="logo">Trucks<span>2U</span></span><span class="av">SD</span></div><div class="sc"><div class="band a"><span class="e">Diaz Trucking · T-14</span><span class="h">Ray asked you to take a job</span><span class=x>Tomorrow 6:00 AM</span></div><div class="body"><div class="cc a"><div class="t1"><span class="bt">Mt Diablo Blvd &amp; 1st St</span><span class="tm">6:00 AM</span></div><div class="sm">Lucas Paving · job site · about 9 hrs</div><div class="map" style="height:70px"></div><div class="st a">Waiting for your answer</div></div><div class="btn ghost">Can't make it</div></div><div class=dock><div class="btn green">Yes, I'll take it</div></div></div><div class=tabs><span class="on">Today</span><span class="">My jobs</span><span class="">Hours</span><span class="">Me</span></div></div></div></div><div class="foot">Your friend sees what a driver is still missing, but not the paperwork itself. Drivers can also accept open jobs on their own.</div></section><section class="page"><div class="kicker">5 of 5 · Who sees what, and what to settle first</div><h1>Everyone sees only their own side</h1>
+<table class="who"><tr><th style="width:23%"></th><th>You (Lucas Paving)</th><th>Your friend (group)</th><th>Each driver</th></tr>
+<tr><td>Open jobs</td><td>All of yours</td><td>Yes</td><td>Ones that fit their truck, once approved</td></tr>
+<tr><td>Booked jobs, hours, tickets</td><td>Every truck on your jobs</td><td>Trucks in the group</td><td>Their own</td></tr>
+<tr><td>Projects and totals</td><td>Yes</td><td>No</td><td>No</td></tr>
+<tr><td>Paperwork</td><td>Yes, to review</td><td>Only what is missing</td><td>Their own</td></tr>
+<tr><td>Phone numbers</td><td>Everyone on your jobs</td><td>Drivers in the group</td><td>The job's contact</td></tr></table>
+<div class="two" style="margin-top:4px"><div><b class="h">Settle before the first job</b>1. <b>Who pays the drivers?</b> You, or your friend. That decides who needs the W-9s and who signs with whom.<br>2. <b>Does your friend need a broker bond?</b> California requires one for brokers of construction trucking.<br>3. <b>Can they work as independent contractors?</b> California's rules (AB5) are strict and changed recently. Ask an attorney.<br>4. <b>What insurance amount do you require?</b> Ask your insurance broker.</div>
+<div><b class="h">Not in the app yet</b>• Pay, rates and invoices<br>• Truck types besides dump truck and super dump<br>• Automatic checks of licenses, records or insurance<br><br><b class="h">Suggested test</b>Your friend and one driver for a day, then 2 or 3 drivers for a week, then the rest.</div></div>
+<div class="foot">This is a plain-language list of things to ask about, not legal or insurance advice.</div></section></body></html>

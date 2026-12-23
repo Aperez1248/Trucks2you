@@ -697,6 +697,13 @@ main.office .lnreq { grid-template-columns: 1.2fr 1.2fr 1fr; align-items: end; }
 .jrow { border-left: 4px solid #d9d9d9 !important; padding-left: 12px !important; border-top: 0 !important; margin-top: 6px; border-radius: 2px; }
 .jrow.g { border-left-color: #8fd0ac !important; } .jrow.a { border-left-color: #f3cd84 !important; } .jrow.r { border-left-color: #eba79f !important; }
 .tav { width: 36px; height: 36px; border-radius: 50%; background: var(--fg); color: var(--surface); font: 800 13px/36px var(--body); text-align: center; flex: none; }
+.jdays.two { grid-template-columns: 1fr 1fr; }
+.vck { display: grid; grid-template-columns: 26px 1fr auto; gap: 11px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); } .vck:first-child { border-top: 0; }
+.vck i { width: 26px; height: 26px; border-radius: 50%; font: 800 14px/26px var(--body); text-align: center; color: #fff; background: #5fae84; } .vck i.a { background: #d9973a; } .vck i.o { background: var(--surface); box-shadow: inset 0 0 0 2px #b9b9b9; }
+.vck div { display: grid; gap: 2px; min-width: 0; } .vck div .muted { font-size: 13px; overflow-wrap: anywhere; } .vck .linkbtn { font-size: 14px; }
+.vform { background: var(--surface); border-radius: 12px; padding: 14px; margin-bottom: 8px; } .vform [hidden] { display: none; }
+.vtick { display: flex; gap: 11px; align-items: flex-start; font-size: 14.5px; line-height: 1.4; } .vtick input { width: 22px; height: 22px; flex: none; margin: 0; }
+.bad-ink { color: var(--bad); font-weight: 700; }
 .tksaved { background: var(--good-soft); color: var(--good); border-radius: 10px; padding: 9px 12px; font-weight: 800; font-size: 14px; }
 .tkbig { font: 800 26px/1.1 var(--body) !important; text-align: center; min-height: 58px; letter-spacing: .5px; }
 label.btn { display: grid; place-items: center; cursor: pointer; }
@@ -5015,6 +5022,7 @@ function liveScreen() {
     if (!LIVE.view && LIVE.ctab === "plants") return livePlantsTab();
     if (!LIVE.view && LIVE.ctab === "team") return liveTeamTab();
     if (LIVE.view === "acct") return liveAccountPage();
+    if (LIVE.view && LIVE.view.startsWith("out:")) return liveOutPage(LIVE.view.slice(4));
     if (LIVE.view === "sum:open") return liveOpenSpots();
     if (LIVE.view === "sum:approve") return `<button class="back" type="button" data-act="lj-back">‹ Jobs</button>${pgBand((LIVE.jobs || []).some(r => ljReady(r) || ljNeedsTimes(r)) ? "a" : "g", "Approve", "Days to approve", "Check hours and tickets, then approve for payroll.")}${liveWaiting() || '<div class="note">Nothing waiting for your approval.</div>'}`;
     if (LIVE.view === "projects") return liveProjectsAll();
@@ -5023,6 +5031,9 @@ function liveScreen() {
     if (LIVE.view && LIVE.view.startsWith("job:")) return liveJobPage((LIVE.jobs || []).find(r => r.id === LIVE.view.slice(4)));   // the foreman's page (with their own truck's Accept, if they drive)
     return liveJobsHome();
   }
+  if (LIVE.view === "acct") return liveAccountPage();
+  if (isGroup()) return liveGroup();
+  if (inSetup()) return liveSetup();
   if (me.trucks.length) return LIVE.view && LIVE.view.startsWith("job:") ? liveDriverJob((LIVE.jobs || []).find(r => r.id === LIVE.view.slice(4))) : liveDriverHome();
   // Signed in without a truck: their setup page
   const tr = me.trucks.map(t => `${esc(t.unit)} · ${esc((TYPES[t.type] || {}).name || t.type)}${t.plate ? " · " + esc(t.plate) : ""}`).join("<br>");
@@ -5233,7 +5244,7 @@ Object.assign(ACTS, {
 const myTruckIds = () => (LIVE.me ? LIVE.me.trucks.map(t => t.id) : []);
 const liveAsgs = r => (r.assignments || []).filter(a => a.status !== "cancelled");
 const myAsg = r => liveAsgs(r).find(a => myTruckIds().includes(a.truck_id));
-const openSpots = (r, type) => ((r.job_needs || []).find(n => n.truck_type === type) || { count: 0 }).count - liveAsgs(r).filter(a => a.truck_type === type).length
+const openSpots = (r, type) => LIVE.me && LIVE.me.companyId !== r.company_id && r.company_id ? ((LIVE.spots || {})[r.id + type] || 0) : ((r.job_needs || []).find(n => n.truck_type === type) || { count: 0 }).count - liveAsgs(r).filter(a => a.truck_type === type).length
   - jobLines(r).filter(l => l.truck_type === type && l.truck_id && !lineAsg(r, l) && !myTruckIds().includes(l.truck_id)).length;   // spots held for a named truck
 // Who starts where: each line of a job (job_starts) is one truck with its own start place and time
 const asgTime = (r, a) => (a && a.start_time) || r.start_time;
@@ -5284,7 +5295,7 @@ function liveDriverHome() {
   const head = (h, cls, sub) => pgBand(cls || "k", `${esc(me.company)} · ${esc(me.trucks.map(x => x.unit).join(", "))}`, h, sub) + liveMsg();
   const refresh = `<button class="linkbtn" type="button" data-act="lj-refresh" style="font-size:14px;justify-self:start">Refresh</button>`;
   const asks = (LIVE.jobs || []).filter(r => ldAsk(r)).length;
-  if (t === "jobs") return head("My jobs", asks ? "a" : "k", asks ? `${asks} job${asks === 1 ? "" : "s"} to confirm` : "") + liveDriverJobsTab() + refresh;
+  if (t === "jobs") return head("My jobs", asks ? "a" : "k", asks ? `${asks} job${asks === 1 ? "" : "s"} to confirm` : "") + askCards() + hlNotice() + liveDriverJobsTab() + refresh;
   if (t === "hours") return head("Hours") + liveHoursTab();
   if (t === "me") return head(esc(me.name)) + liveMeTab();
   // Today: today's job right here (Dispatch, map, clock, status, tickets, notes); otherwise the next one
@@ -5292,8 +5303,9 @@ function liveDriverHome() {
   const today = mine.filter(r => dayOff(r.day) === 0), next = mine.find(r => dayOff(r.day) > 0), open = all.filter(r => canTake(r)).length;
   const onNow = today.some(r => (myAsg(r) || {}).status === "onsite"), doneNow = today.length && today.every(r => (myAsg(r) || {}).status === "done");
   const bandC = asks ? "a" : onNow ? "g" : doneNow ? "g" : "k";
-  const bandS = onNow ? "On the clock" : doneNow ? "Day done. Add or fix tickets below until Al approves." : asks ? "Tomorrow's job is waiting for you to confirm." : today.length ? `Today: ${esc(today[0].site_name)} at ${esc(to12(asgTime(today[0], myAsg(today[0]))))}` : "";
+  const bandS = onNow ? "On the clock" : doneNow ? "Day done. Add or fix tickets below until the foreman approves." : asks ? "Tomorrow's job is waiting for you to confirm." : today.length ? `Today: ${esc(today[0].site_name)} at ${esc(to12(asgTime(today[0], myAsg(today[0]))))}` : "";
   return head(`Hi, ${esc(firstName(me.name))}`, bandC, bandS)
+    + askCards() + hlNotice()
     + mine.filter(r => dayOff(r.day) === 1).map(ldAsk).join("")
     + (today.length ? today.map(r => liveDriverJob(r, true)).join('<hr style="border:0;border-top:1px solid var(--line);margin:6px 0">') : `<div class="note"><strong>No job today.</strong>${open ? ` ${open} open job${open === 1 ? "" : "s"} you can take in <strong>My jobs</strong>.` : ""}</div>`)
     + (next ? `<p class="eyebrow">Next job</p>${ldCard(next)}` : "")
@@ -5358,14 +5370,17 @@ function liveTabs() {
   const me = LIVE.me;
   if (LIVE.st === "home" && me && me.role === "contractor" && !asDrv() && (!ui.req || liveOffice())) {
     const wait = (LIVE.jobs || []).filter(r => ljReady(r) || ljNeedsTimes(r)).length, on = liveWorking().length;
-    return [["jobs", "Jobs", "jobs", wait]].concat(liveOffice() ? [["cal", "Calendar", "cal", 0]] : []).concat([["live", "Live map", "live", on], ["reps", "Reports", "reps", 0], ["plants", "Plants", "plants", 0], ["team", "Team", "fleet", 0]]).map(([k, l, ic, n]) =>
+    return [["jobs", "Jobs", "jobs", wait]].concat(liveOffice() ? [["cal", "Calendar", "cal", 0]] : []).concat([["live", "Live map", "live", on], ["reps", "Reports", "reps", 0], ["plants", "Plants", "plants", 0], ["team", "Team", "fleet", outReview()]]).map(([k, l, ic, n]) =>
       `<button type="button" data-act="lct:${k}" ${(LIVE.ctab || "jobs") === k && (!LIVE.view || (k === "jobs" && liveOffice() && liveSplitOK())) && !ui.req ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[ic]}</svg><span>${l}</span>${n ? `<span class="dot${k === "live" ? " live" : ""}">${n}</span>` : ""}</button>`).join("")
       + `<button type="button" class="side-req" data-act="live-req">+ Request trucks</button>`;
   }
+  if (LIVE.st === "home" && isGroup()) return [["jobs", "Jobs", "jobs", grpOpen().length], ["drivers", "Drivers", "fleet", 0], ["co", "Company", "me", 0]].map(([k, l, ic, n]) =>
+    `<button type="button" data-act="gt:${k}" ${(LIVE.gtab || "jobs") === k && !LIVE.view ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[ic]}</svg><span>${l}</span>${n ? `<span class="dot">${n}</span>` : ""}</button>`).join("");
+  if (LIVE.st === "home" && me && inSetup()) return "";
   if (LIVE.st !== "home" || !me || !me.role || (me.role === "contractor" && !asDrv()) || !me.trucks || !me.trucks.length || ui.req) return "";
   const unread = (LIVE.jobs || []).filter(r => myAsg(r) && dayOff(r.day) >= 0).reduce((s, r) => s + liveUnread(r).length, 0);
   const asks = (LIVE.jobs || []).filter(r => ldAsk(r)).length, avail = (LIVE.jobs || []).filter(r => canTake(r)).length;   // open jobs this driver's truck can take
-  return [["today", "Today", "today", unread + asks], ["jobs", "My jobs", "cal", avail], ["hours", "Hours", "clock", 0], ["me", "Me", "me", 0]].map(([k, l, ic, n]) =>
+  return [["today", "Today", "today", unread + asks + myAsks().length], ["jobs", "My jobs", "cal", avail], ["hours", "Hours", "clock", 0], ["me", "Me", "me", 0]].map(([k, l, ic, n]) =>
     `<button type="button" data-act="lt:${k}" ${LIVE.tab === k && !LIVE.view ? 'aria-current="page"' : ""}><svg viewBox="0 0 24 24" aria-hidden="true">${ICONS[ic]}</svg><span>${l}</span>${n ? `<span class="dot">${n}</span>` : ""}</button>`).join("");
 }
 function liveDriverJobsTab() {
@@ -5400,7 +5415,7 @@ function liveHoursTab() {
 }
 function liveMeTab() {
   const me = LIVE.me;
-  return `${liveAlertsCard(true)}<div class="card"><div class="sum">
+  return `${hlNotice() || (myLink() ? `<div class="card jcard g"><strong>Your paperwork</strong><span class="muted" style="font-size:13.5px">All current${(myLink() || {}).next_date ? `. Next: ${esc((VNAME[myLink().next_kind] || "").toLowerCase())}, ${vDate(myLink().next_date)}` : ""}</span><button class="btn small ghost" type="button" data-act="vt-open" style="justify-self:start">Open my paperwork</button></div>` : "")}${liveAlertsCard(true)}<div class="card"><div class="sum">
       <div class="row"><span>Company</span><span style="text-align:right">${esc(me.company)}</span></div>
       <div class="row"><span>Truck</span><span style="text-align:right">${me.trucks.map(t => `${esc(t.unit)} · ${esc((TYPES[t.type] || {}).name || t.type)}${t.plate ? " · " + esc(t.plate) : ""}`).join("<br>")}</span></div>
       ${me.phone ? `<div class="row"><span>Phone</span><span class="num" style="text-align:right">${esc(me.phone)}</span></div>` : ""}
@@ -5740,7 +5755,7 @@ Object.assign(ACTS, {
     await liveData(); toast("Dispatch can see you've read it."); render(); return false; }
 });
 // Foremen watching the day: refresh every minute while the app is open (not while someone is typing)
-setInterval(() => { if (LIVE.on && LIVE.me && LIVE.me.role && !document.hidden && !LIVE.busy && !ui.req && !LIVE.tkOpen && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "")) liveData().then(render); }, 60000);
+setInterval(() => { if (LIVE.on && LIVE.me && LIVE.me.role && !document.hidden && !LIVE.busy && !ui.req && !LIVE.tkOpen && !formOpen() && !/INPUT|TEXTAREA|SELECT/.test((document.activeElement || {}).tagName || "")) liveData().then(render); }, 60000);
 /* ---------- Live: approve the day, fix times, the day report, payroll ---------- */
 const ljActive = r => liveAsgs(r);
 const ljReady = r => r.status !== "approved" && r.status !== "cancelled" && dayOff(r.day) <= 0 && ljActive(r).length > 0 && ljActive(r).every(a => a.status === "done");
@@ -6200,6 +6215,8 @@ function liveWatchUpdates() {
 const inviteLink = code => `${location.origin}${location.pathname}#join=${code}`;
 const roleName = r => r === "contractor" ? "Foreman" : "Driver";
 function liveTeamTab() {
+  if (LIVE.oteam) return liveOutsideTab();
+  const tinv = LIVE.invites.filter(i => !i.kind || i.kind === "team");
   const me = LIVE.me, people = LIVE.team.filter(x => x.status === "approved").sort((a, b) => a.full_name.localeCompare(b.full_name)), gone = LIVE.team.filter(x => x.status === "suspended");
   const trucksOf = uid => LIVE.trucks.filter(t => t.driver_id === uid && t.active).map(t => t.unit).join(", ");
   const nameOf = uid => (LIVE.team.find(x => x.user_id === uid) || {}).full_name || "";
@@ -6217,9 +6234,9 @@ function liveTeamTab() {
       ${t ? `<button class="linkbtn" type="button" data-act="tk-off:${t.id}" style="font-size:13.5px;color:var(--bad);justify-self:start">${LIVE.confirm === "tk:" + t.id ? "Tap again to take it out of service" : "Take out of service"}</button>` : ""}</div>`;
   const trucks = LIVE.trucks.filter(t => t.active);
   const noPlate = trucks.filter(t => !t.plate || !t.driver_id).length;
-  return `${pgBand(LIVE.invites.length || noPlate ? "a" : "k", esc(me.company), "Team", LIVE.invites.length ? `${LIVE.invites.length} invite${LIVE.invites.length === 1 ? "" : "s"} not used yet` : noPlate ? `${noPlate} truck${noPlate === 1 ? " needs" : "s need"} a plate or a driver` : "People, trucks and invites")}
-    ${liveMsg()}
-    <div class="jtiles three"><div class="jtile"><b class="num">${people.length}</b><span>People</span></div><div class="jtile"><b class="num">${trucks.length}</b><span>Trucks</span></div><div class="jtile ${LIVE.invites.length ? "a" : ""}"><b class="num">${LIVE.invites.length}</b><span>Waiting to join</span></div></div>
+  return `${pgBand(tinv.length || noPlate ? "a" : "k", esc(me.company), "Team", tinv.length ? `${tinv.length} invite${tinv.length === 1 ? "" : "s"} not used yet` : noPlate ? `${noPlate} truck${noPlate === 1 ? " needs" : "s need"} a plate or a driver` : "People, trucks and invites")}
+    ${liveMsg()}${teamSeg()}
+    <div class="jtiles three"><div class="jtile"><b class="num">${people.length}</b><span>People</span></div><div class="jtile"><b class="num">${trucks.length}</b><span>Trucks</span></div><div class="jtile ${tinv.length ? "a" : ""}"><b class="num">${tinv.length}</b><span>Waiting to join</span></div></div>
     ${LIVE.newInv ? `<div class="card" style="border:2px solid var(--good)"><h2>Invite link for ${esc(LIVE.newInv.full_name)}</h2>
         <p class="muted" style="font-size:13.5px">Text this to ${esc(firstName(LIVE.newInv.full_name))}. They open it, choose a password and they're in${LIVE.newInv.truck_id ? ", on " + esc((LIVE.trucks.find(t => t.id === LIVE.newInv.truck_id) || {}).unit || "their truck") : ""}. It works once, for 7 days.</p>
         <input readonly value="${esc(inviteLink(LIVE.newInv.code))}" onclick="this.select()" style="font-size:13px">
@@ -6233,7 +6250,7 @@ function liveTeamTab() {
         <span class="muted" style="font-size:12.5px">No truck in the list? Add it under Trucks first.</span>
         <div class="grid2"><button class="btn small" type="button" data-act="inv-make">Make invite link</button><button class="btn small ghost" type="button" data-act="inv-x">Cancel</button></div></div>`
       : `<button class="btn jgo" type="button" data-act="inv-form">+ Invite someone</button>`}
-    ${LIVE.invites.length ? `<div class="card"><h2>Waiting to join</h2><div class="list">${LIVE.invites.map(i => `<div class="row jrow a"><div><strong>${esc(i.full_name)}</strong><div class="muted" style="font-size:13px">${roleName(i.role)} · link works until ${new Date(i.expires_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</div></div>
+    ${tinv.length ? `<div class="card"><h2>Waiting to join</h2><div class="list">${tinv.map(i => `<div class="row jrow a"><div><strong>${esc(i.full_name)}</strong><div class="muted" style="font-size:13px">${roleName(i.role)} · link works until ${new Date(i.expires_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</div></div>
       <div class="row" style="gap:8px;flex:none"><button class="linkbtn" type="button" data-act="inv-show:${i.code}" style="font-size:13.5px">Link</button><button class="linkbtn" type="button" data-act="inv-del:${i.code}" style="font-size:13.5px;color:var(--bad)">${LIVE.confirm === "iv:" + i.code ? "Delete?" : "✕"}</button></div></div>`).join("")}</div></div>` : ""}
     <div class="card"><h2>People</h2><div class="list">${people.map(personRow).join("")}</div></div>
     <div class="card"><div class="row"><h2>Trucks</h2>${LIVE.tkedit === "new" ? "" : '<button class="btn small ghost" type="button" data-act="tk-ed:new">+ Add truck</button>'}</div>
@@ -6241,6 +6258,295 @@ function liveTeamTab() {
       <div class="list">${trucks.map(t => LIVE.tkedit === t.id ? truckForm(t) : `<button type="button" class="rep-row jrow ${t.plate && t.driver_id ? "g" : "a"}" data-act="tk-ed:${t.id}"><div><strong>${esc(t.unit)} · ${esc(TYPES[t.type] ? TYPES[t.type].name : t.type)}</strong><div class="muted" style="font-size:13px">${t.plate ? esc(t.plate) + " · " : '<span class="act-ink">No plate yet</span> · '}${t.driver_id ? esc(nameOf(t.driver_id)) : "No driver"}</div></div><span aria-hidden="true">›</span></button>`).join("") || '<span class="muted">No trucks yet.</span>'}</div></div>
     ${gone.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">Removed (${gone.length})</summary><div class="list" style="margin-top:8px">${gone.map(x => `<div class="muted">${esc(x.full_name)} · ${roleName(x.role)}</div>`).join("")}</div></details>` : ""}`;
 }
+/* ---------- Live: outside trucks (owner-operators), the groups they work through, and vetting ----------
+   LIVE.links: one line per outside company from hauler_list() (mine, my group's, or my contractor's).
+   LIVE.out: { docs, people, trucks } by company, as far as this person may see them. */
+const VSTEPS = [["truck", "Your truck"], ["insurance", "Insurance certificate"], ["permit", "Permit and USDOT numbers"], ["wcomp", "Workers' comp"], ["license", "License and medical dates"], ["w9", "W-9"], ["drug", "Drug testing program"]];
+const VNAME = { registration: "Registration", insurance: "Insurance", permit: "Motor carrier permit", wcomp: "Workers' comp", license: "License", medical: "Medical card" };
+const VSHORT = { truck: "truck and registration", insurance: "insurance", permit: "permit numbers", wcomp: "workers' comp", license: "license and medical dates", w9: "W-9", drug: "drug testing program" };
+const vDate = d => d ? new Date(d + "T12:00").toLocaleDateString("en-US", { month: "short", day: "numeric", year: "numeric" }) : "";
+const vMoney = n => n ? "$" + Number(n).toLocaleString("en-US") : "";
+const vOld = d => !!d && dayOff(d) < 0;
+const isGroup = () => !!(LIVE.me && LIVE.me.role === "broker");
+const myLinks = () => (LIVE.links || []).filter(l => LIVE.me && l.company_id === LIVE.me.companyId && l.kind === "truck");
+const myLink = () => ["approved", "review", "setup", "stopped"].map(s => myLinks().find(l => l.status === s)).find(Boolean) || null;   // with more than one contractor, the furthest along
+const linkSoon = l => l && l.next_date && !vOld(l.next_date) && dayOff(l.next_date) <= 30;
+const linkOk = l => l.status === "approved" && !(l.expired || []).length;
+// Setup or waiting fills the screen, unless they still have a job to work
+const inSetup = () => { const l = myLink(); if (!l || LIVE.me.role !== "driver") return false;
+  if (LIVE.view === "setup" || !LIVE.me.trucks.length) return true;
+  return l.status !== "approved" && !(LIVE.jobs || []).some(r => r.status !== "cancelled" && dayOff(r.day) >= 0 && myAsg(r)); };
+const formOpen = () => !!(LIVE.vs || LIVE.invForm || LIVE.oform || LIVE.minEd);   // a half-filled form stays put when the app refreshes itself
+const contractorName = () => (myLink() || {}).contractor || "the contractor";
+const list2 = a => a.length < 2 ? a.join("") : a.slice(0, -1).join(", ") + " and " + a[a.length - 1];
+const ckRow = (st, t, sub, act) => `<div class="vck"><i class="${st}" aria-hidden="true">${st === "ok" ? "✓" : st === "o" ? "" : "!"}</i><div><strong>${t}</strong><span class="muted">${sub}</span></div>${act || ""}</div>`;
+
+async function liveOutside() {
+  const sb = LIVE.sb, me = LIVE.me; if (!me || !me.companyId) return;
+  const own = me.role === "contractor" ? null : me.companyId;
+  const { data: ln, error } = await sb.rpc("hauler_list"); if (error) return;      // keep what we had
+  LIVE.links = ln || [];
+  const mine = LIVE.links.filter(l => l.company_id === me.companyId);
+  if (!LIVE.links.length) { LIVE.out = { docs: {}, people: {}, trucks: {} }; LIVE.asks = []; LIVE.spots = {}; }
+  const ids = [...new Set(LIVE.links.map(l => l.company_id))].filter(id => id !== me.companyId), none = { data: [] };
+  const [dc, pp, tk, ak, os, mr, iv] = await Promise.all([
+    LIVE.links.length && me.role !== "broker" ? sb.from("hauler_docs").select("*") : none,
+    ids.length ? sb.from("profiles").select("user_id, full_name, phone, company_id").in("company_id", ids) : none,
+    ids.length ? sb.from("trucks").select("id, unit, type, plate, driver_id, company_id").in("company_id", ids).eq("active", true) : none,
+    own && mine.length ? sb.from("job_asks").select("*").order("created_at", { ascending: false }).limit(100) : none,
+    own ? sb.rpc("open_spots") : none,
+    me.role === "contractor" || mine.length ? sb.from("vet_rules").select("*") : none,
+    me.role === "broker" ? sb.from("invites").select("*").is("used_by", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false }) : none]);
+  const by = (rows, k) => Object.fromEntries((rows || []).map(x => [x[k], x])), docs = {};
+  (dc.data || []).forEach(d => { (docs[d.company_id] ||= {})[d.kind] = d; });
+  LIVE.out = { docs, people: by(pp.data, "company_id"), trucks: by(tk.data, "company_id") };
+  LIVE.asks = ak.data || []; LIVE.spots = {}; (os.data || []).forEach(x => { LIVE.spots[x.job_id + x.truck_type] = x.spots; });
+  LIVE.rules = mr.data || [];
+  if (me.role === "broker") LIVE.invites = iv.data || [];
+  if (mine.some(l => l.kind === "truck")) { const { data } = await sb.from("trucks").select("id, unit, type, plate").eq("driver_id", me.id).eq("active", true); if (data) me.trucks = data;
+    const { data: c } = await sb.from("companies").select("name").eq("id", me.companyId).maybeSingle(); if (c) me.company = c.name; }
+}
+
+/* ----- The driver: setup, then waiting ----- */
+function vStep(k) {   // [done, line under it]
+  const d = (LIVE.out && LIVE.out.docs[LIVE.me.companyId]) || {}, t = LIVE.me.trucks[0], miss = ((myLink() || {}).missing || []).includes(k);
+  const old = { truck: ["registration"], insurance: ["insurance"], permit: ["permit"], wcomp: ["wcomp"], license: ["license", "medical"] }[k] || [];
+  const ran = old.filter(x => d[x] && vOld(d[x].expires_on)); if (ran.length) return [false, `<span class="act-ink">${list2(ran.map(x => VNAME[x]))} ran out ${vDate(d[ran[0]].expires_on)}</span>`];
+  if (miss) return [false, { truck: "Number, type, plate and registration", insurance: "A photo or PDF, the amount and the date", permit: "California motor carrier permit and USDOT", wcomp: "Your policy, or that you have no employees", license: "Just the dates, no photos", w9: "Goes to whoever pays you, not in the app", drug: "The name of your program" }[k]];
+  return [true, { truck: () => `${esc(t.unit)} · ${esc(TYPES[t.type].name)} · ${esc(t.plate)}`, insurance: () => `${vMoney(d.insurance.amount)} · to ${vDate(d.insurance.expires_on)}`, permit: () => `To ${vDate(d.permit.expires_on)}`,
+    wcomp: () => d.wcomp.value === "none" ? "No employees" : `To ${vDate(d.wcomp.expires_on)}`, license: () => `License ${vDate(d.license.expires_on)} · medical ${vDate(d.medical.expires_on)}`, w9: () => "Given to whoever pays you", drug: () => esc(d.drug.value) }[k]()];
+}
+function vForm(k) {
+  const d = (LIVE.out && LIVE.out.docs[LIVE.me.companyId]) || {}, t = LIVE.me.trucks[0], v = x => d[x] || {}, exp = (id, l, x) => `<label class="field">${l}<input id="${id}" type="date" value="${esc(v(x).expires_on || "")}"></label>`;
+  const file = x => `<div class="stack" style="gap:6px"><input id="vt-file" type="file" accept="image/*,application/pdf" hidden><label for="vt-file" class="btn small ghost" style="justify-self:start"><span><span aria-hidden="true">📷</span>&nbsp; ${v(x).file_path ? "Replace the photo or PDF" : "Add a photo or PDF"}</span></label><span class="muted" id="vt-name" style="font-size:13px">${v(x).file_path ? "One is on file ✓" : ""}</span></div>`;
+  const min = (LIVE.rules || []).map(r => r.min_insurance).filter(Boolean)[0];
+  const f = {
+    truck: () => `<label class="field">Business name<input id="vt-biz" value="${esc(LIVE.me.company || "")}" placeholder="Diaz Trucking"></label>
+      <div class="grid2"><label class="field">Truck number<input id="vt-unit" value="${esc(t ? t.unit : "")}" placeholder="T-14" autocapitalize="characters"></label><label class="field">Type<select id="vt-type">${["w10", "sd"].map(x => `<option value="${x}" ${t && t.type === x ? "selected" : ""}>${esc(TYPES[x].name)}</option>`).join("")}</select></label></div>
+      <div class="grid2"><label class="field">Plate<input id="vt-plate" value="${esc(t ? t.plate || "" : "")}" autocapitalize="characters"></label>${exp("vt-exp", "Registration runs out", "registration")}</div>`,
+    insurance: () => `${file("insurance")}<div class="grid2"><label class="field">Liability amount<input id="vt-amt" inputmode="numeric" value="${v("insurance").amount ? Number(v("insurance").amount).toLocaleString("en-US") : ""}" placeholder="1,000,000"></label>${exp("vt-exp", "Runs out", "insurance")}</div>${min ? `<span class="muted" style="font-size:13px">${esc(contractorName())} asks for at least ${vMoney(min)}.</span>` : ""}`,
+    permit: () => `<label class="field">California motor carrier permit (CA number)<input id="vt-val" value="${esc(v("permit").value || "")}"></label><div class="grid2">${exp("vt-exp", "Permit runs out", "permit")}<label class="field">USDOT number<input id="vt-dot" inputmode="numeric" value="${esc(v("usdot").value || "")}"></label></div>`,
+    wcomp: () => `<label class="field">Workers' comp<select id="vt-wc"><option value="none" ${v("wcomp").value === "none" ? "selected" : ""}>I have no employees</option><option value="policy" ${v("wcomp").file_path && v("wcomp").value !== "none" ? "selected" : ""}>I have a policy</option></select></label>
+      <div id="vt-pol" class="stack" style="gap:10px" ${v("wcomp").file_path && v("wcomp").value !== "none" ? "" : "hidden"}>${file("wcomp")}${exp("vt-exp", "Runs out", "wcomp")}</div>`,
+    license: () => `<div class="grid2">${exp("vt-exp", "License runs out", "license")}${exp("vt-exp2", "Medical card runs out", "medical")}</div><span class="muted" style="font-size:13px">Only the dates are kept. Don't send license photos here.</span>`,
+    w9: () => `<label class="vtick"><input type="checkbox" id="vt-w9" ${v("w9").value === "yes" ? "checked" : ""}><span>I gave my W-9 to whoever pays me.</span></label><span class="muted" style="font-size:13px">It has your tax ID on it, so it doesn't go in the app.</span>`,
+    drug: () => `<label class="field">Name of your program or consortium<input id="vt-val" value="${esc(v("drug").value || "")}"></label>` }[k]();
+  return `<div class="stack vform" style="gap:12px">${f}<div class="grid2"><button class="btn small good" type="button" id="vt-save" data-act="vt-save:${k}">Save</button><button class="btn small ghost" type="button" data-act="vt-x">Cancel</button></div></div>`;
+}
+function liveSetup() {
+  const me = LIVE.me, l = myLink(), steps = VSTEPS.map(([k, n]) => [k, n, ...vStep(k)]), done = steps.filter(s => s[2]).length, next = steps.find(s => !s[2]);
+  const eb = `${esc(me.company || me.name)}${me.trucks[0] ? " · " + esc(me.trucks[0].unit) : ""}`, foot = `<div class="grid2"><button class="btn ghost" type="button" data-act="live-pw">Change password</button><button class="btn ghost" type="button" data-act="live-signout">Sign out</button></div>`;
+  if (l.status === "stopped") return pgBand("r", eb, "On hold", `${esc(l.contractor)} has paused your account. Call them if that's a mistake.`) + foot;
+  if (l.status === "review" && LIVE.view !== "setup") return `${pgBand("a", eb, "Almost ready", `${esc(l.contractor)} is checking your setup`)}${liveMsg()}
+    <div class="card">${ckRow("ok", "Paperwork sent", l.submitted_at ? new Date(l.submitted_at).toLocaleString("en-US", { month: "short", day: "numeric", hour: "numeric", minute: "2-digit" }) : "")}${ckRow("a", esc(l.contractor) + " approval", "Waiting")}${ckRow("o", "Open jobs", "They show here once you're approved")}</div>
+    ${liveAlertsCard(true)}${installCard()}
+    <button class="linkbtn" type="button" data-act="vt-open" style="font-size:14px;justify-self:start">See or change my paperwork</button>
+    <button class="linkbtn" type="button" data-act="lj-refresh" style="font-size:14px;justify-self:start">Refresh</button>${foot}`;
+  const first = l.status === "setup";
+  return `${LIVE.view === "setup" ? `<button class="back" type="button" data-act="vt-back">‹ Back</button>` : ""}${pgBand(next ? (first ? "k" : "a") : "g", eb, first ? "Set up your truck" : "Your paperwork", next ? `${done} of ${steps.length} done` : first ? "All done. Send it in below." : l.status === "review" ? `${esc(l.contractor)} is checking it.` : "All current")}${liveMsg()}
+    ${l.status === "approved" ? `<div class="note">If you change something, ${esc(l.contractor)} checks it again before you can take new jobs. Jobs you already have stay yours.</div>` : ""}
+    <div class="card">${steps.map(([k, n, ok, sub]) => ckRow(ok ? "ok" : "o", n, sub, LIVE.vs === k ? "" : `<button class="linkbtn" type="button" data-act="vt-ed:${k}" aria-label="${ok ? "Change" : "Add"} ${esc(n)}">${ok ? "Change" : "Add"}</button>`) + (LIVE.vs === k ? vForm(k) : "")).join("")}</div>
+    ${first && !next ? `<label class="vtick card"><input type="checkbox" id="vt-ok"><span>My location is shared with ${esc(l.contractor)}${l.group_name ? " and " + esc(l.group_name) : ""} while I'm clocked in and the app is open. What I entered here is true and current.</span></label>` : ""}
+    ${LIVE.view === "setup" ? "" : foot}
+    ${LIVE.vs ? "" : next ? `<button class="btn jgo pin" type="button" data-act="vt-ed:${next[0]}">Next: ${esc(next[1].replace(/^Your /, "your ").replace(/^(?=[A-Z][a-z])/, "").toLowerCase().replace("w-9", "W-9").replace("usdot", "USDOT"))}</button>` : first ? `<button class="btn jgo pin" type="button" data-act="vt-send">Send to ${esc(l.contractor)}</button>` : ""}`;
+}
+// On the driver's own screens: paperwork that needs them, and a group asking them to take a job
+function hlNotice() {
+  const l = myLink(); if (!l || LIVE.me.role !== "driver") return "";
+  const box = (c, t, s) => `<div class="card jcard ${c}"><strong>${t}</strong><span class="muted" style="font-size:13.5px">${s}</span><button class="btn small ghost" type="button" data-act="vt-open" style="justify-self:start">Open my paperwork</button></div>`;
+  if (l.status === "stopped") return `<div class="card jcard r"><strong>${esc(l.contractor)} paused your account</strong><span class="muted" style="font-size:13.5px">Finish the jobs you have. You can't take new ones for now.</span></div>`;
+  if ((l.expired || []).length) return box("r", `${list2(l.expired.map(x => VNAME[x] || x))} ran out`, "Update it to see open jobs again. Jobs you already have stay yours.");
+  if (l.status !== "approved") return box("a", l.status === "review" ? `${esc(l.contractor)} is checking your paperwork` : "Finish your paperwork", "You can't take new jobs until it's approved. Jobs you already have stay yours.");
+  return linkSoon(l) ? box("a", `${VNAME[l.next_kind] || "Something"} runs out ${vDate(l.next_date)}`, "Update it before then so you don't miss jobs.") : "";
+}
+const myAsks = () => (LIVE.asks || []).filter(k => k.status === "asked" && LIVE.me && k.company_id === LIVE.me.companyId).map(k => ({ k, r: (LIVE.jobs || []).find(r => r.id === k.job_id) })).filter(x => x.r && canTake(x.r));
+const askCards = () => myAsks().map(({ k, r }) => `<div class="card jcard a"><span class="eyebrow">${esc(dayName(dayOff(r.day)))} · ${esc(openStart(r))}</span><strong style="font-size:17px">${esc(firstName(k.asked_by) || "Your group")} asked you to take a job</strong>
+    <span class="muted" style="font-size:13.5px">${esc(r.site_name)} · ${esc(ljKind(r))} · about ${r.hours} hrs</span>
+    <button class="btn jgo" type="button" data-act="ask-yes:${k.id}">Yes, I'll take it</button>
+    <div class="grid2"><button class="btn small ghost" type="button" data-act="lj-open:${r.id}">See the job</button><button class="btn small ghost" type="button" data-act="ask-no:${k.id}">Can't make it</button></div></div>`).join("");
+document.addEventListener("change", e => { const el = e.target;
+  if (el.id === "vt-file") { const f = el.files && el.files[0], n = $("#vt-name"); if (f && f.size > 12e6 && !/^image\//.test(f.type)) { el.value = ""; toast("That file is too big. Use one under 12 MB."); } else if (f) { LIVE.vtFile = f; if (n) n.textContent = `${f.name || "Photo"} ready to save ✓`; } }
+  if (el.id === "vt-wc") { const p = $("#vt-pol"); if (p) p.hidden = el.value !== "policy"; }
+  if (el.id === "of-kind") { const g = $("#of-grp"); if (g) g.hidden = el.value !== "group"; } });
+Object.assign(ACTS, {
+  "vt-open": () => { LIVE.view = "setup"; LIVE.vs = null; LIVE.vtFile = null; LIVE.msg = ""; window.scrollTo(0, 0); },
+  "vt-back": () => { LIVE.view = null; LIVE.vs = null; LIVE.vtFile = null; window.scrollTo(0, 0); },
+  "vt-ed": k => { LIVE.vs = k; LIVE.vtFile = null; setTimeout(() => { const f = document.querySelector(".vform"); if (f) f.scrollIntoView({ block: "center" }); }, 60); },
+  "vt-x": () => { LIVE.vs = null; LIVE.vtFile = null; },
+  "vt-save": async k => {
+    if (LIVE.busy) return false;
+    const val = id => (($("#" + id) || {}).value || "").trim(), bad = m => { toast(m); return false; }, d = ((LIVE.out && LIVE.out.docs[LIVE.me.companyId]) || {})[k] || {};
+    const need = id => { const x = val(id); return !x ? "Pick the date it runs out." : dayOff(x) < 0 ? "That date has already passed." : ""; };
+    const calls = [], doc = (kind, o = {}) => calls.push(["save_vet", { p_kind: kind, p_value: o.v || null, p_amount: o.amt || null, p_expires: o.exp || null, p_file: null }]);
+    let wantFile = false, e;
+    if (k === "truck") { if (!val("vt-biz") || !val("vt-unit") || !val("vt-plate")) return bad("Fill in the business name, truck number and plate."); if ((e = need("vt-exp"))) return bad(e);
+      calls.push(["save_my_truck", { p_business: val("vt-biz"), p_unit: val("vt-unit"), p_type: val("vt-type"), p_plate: val("vt-plate") }]); doc("registration", { exp: val("vt-exp") }); }
+    else if (k === "insurance") { const amt = Math.round(+val("vt-amt").replace(/[$,\s]/g, "")); if (!(amt >= 1000 && amt <= 1e8)) return bad("Enter the full amount, like 1,000,000."); if ((e = need("vt-exp"))) return bad(e); wantFile = true; doc("insurance", { amt, exp: val("vt-exp") }); }
+    else if (k === "permit") { if (!val("vt-val") || !val("vt-dot")) return bad("Enter both numbers."); if ((e = need("vt-exp"))) return bad(e); doc("permit", { v: val("vt-val"), exp: val("vt-exp") }); doc("usdot", { v: val("vt-dot") }); }
+    else if (k === "wcomp") { if (val("vt-wc") === "none") { LIVE.vtFile = null; doc("wcomp", { v: "none" }); } else { if ((e = need("vt-exp"))) return bad(e); wantFile = true; doc("wcomp", { v: "policy", exp: val("vt-exp") }); } }
+    else if (k === "license") { if ((e = need("vt-exp") || need("vt-exp2"))) return bad(e); doc("license", { exp: val("vt-exp") }); doc("medical", { exp: val("vt-exp2") }); }
+    else if (k === "w9") { if (!$("#vt-w9").checked) return bad("Check the box once you've handed it in."); doc("w9", { v: "yes" }); }
+    else if (k === "drug") { if (!val("vt-val")) return bad("Enter the name of your program."); doc("drug", { v: val("vt-val") }); }
+    if (wantFile && !LIVE.vtFile && !d.file_path) return bad("Add a photo or PDF of it.");
+    const was = (myLink() || {}).status, btn = $("#vt-save"); LIVE.busy = true; if (btn) { btn.disabled = true; btn.textContent = "Saving…"; }
+    try {
+      if (wantFile && LIVE.vtFile) { const img = /^image\//.test(LIVE.vtFile.type), blob = img ? await shrinkPhoto(LIVE.vtFile) : LIVE.vtFile, path = `${LIVE.me.companyId}/${k}-${Date.now().toString(36)}.${img ? "jpg" : "pdf"}`;
+        const up = await LIVE.sb.storage.from("vetting").upload(path, blob, { contentType: img ? "image/jpeg" : "application/pdf", upsert: false }); if (up.error) throw up.error;
+        calls[0][1].p_file = path; }
+      for (const [fn, a] of calls) { const { error } = await LIVE.sb.rpc(fn, a); if (error) throw error; }
+      LIVE.vs = null; LIVE.vtFile = null; await liveData();
+      const now = (myLink() || {}).status; if (now === "review" && was !== "review") liveNotify("setup", null, LIVE.me.companyId);
+      toast(now === "review" && was !== "review" ? `Saved. ${contractorName()} will check it.` : "Saved.");
+    } catch (x) { toast(isNet(x) ? "No signal right now. Try again when you have signal." : liveErr(x)); if (btn) { btn.disabled = false; btn.textContent = "Save"; } LIVE.busy = false; return false; }
+    LIVE.busy = false; render(); return false; },
+  "vt-send": async () => {
+    if (LIVE.busy) return false; if (!$("#vt-ok").checked) { toast("Check the box first."); return false; }
+    LIVE.busy = true; const { error } = await LIVE.sb.rpc("send_setup", { p_consent: true }); LIVE.busy = false;
+    if (error) { toast(liveErr(error)); return false; }
+    LIVE.view = null; liveNotify("setup", null, LIVE.me.companyId); await liveData(); window.scrollTo(0, 0); render(); return false; },
+  "ask-yes": async id => { if (LIVE.busy) return false; const k = (LIVE.asks || []).find(x => x.id === id); LIVE.busy = true;
+    const { error } = await LIVE.sb.rpc("answer_ask", { p_ask: id, p_yes: true }); LIVE.busy = false;
+    if (!error && k) liveNotify("accepted", k.job_id);
+    await liveData(); toast(error ? liveErr(error) : "You're on it. It's under Coming up."); render(); return false; },
+  "ask-no": async id => { const { error } = await LIVE.sb.rpc("answer_ask", { p_ask: id, p_yes: false }); await liveData(); toast(error ? liveErr(error) : "OK, they'll see you can't make it."); render(); return false; }
+});
+
+/* ----- The foreman: Team → Outside trucks ----- */
+const outTrucks = () => (LIVE.links || []).filter(l => l.kind === "truck" && l.contractor_id === LIVE.me.companyId);
+const outGroups = () => (LIVE.links || []).filter(l => l.kind === "group" && l.contractor_id === LIVE.me.companyId);
+const outReview = () => LIVE.me && LIVE.me.role === "contractor" ? outTrucks().filter(l => l.status === "review").length : 0;
+const outPer = l => (LIVE.out && LIVE.out.people[l.company_id]) || {}, outTk = l => (LIVE.out && LIVE.out.trucks[l.company_id]) || null;
+const minIns = () => { const r = (LIVE.rules || []).find(x => x.contractor_id === LIVE.me.companyId); return r ? r.min_insurance : null; };
+const lowIns = l => { const d = ((LIVE.out && LIVE.out.docs[l.company_id]) || {}).insurance, m = minIns(); return !!(d && d.amount && m && d.amount < m); };
+function outState(l, theirs) {   // [edge, line]; theirs: the group's wording
+  if (l.status === "stopped") return ["r", "Stopped"];
+  if ((l.expired || []).length) return ["r", `On hold · ${list2(l.expired.map(x => (VNAME[x] || x).toLowerCase()))} ran out`];
+  if (l.status === "setup") return ["", (l.missing || []).length ? `Still needs: ${l.missing.map(x => VSHORT[x]).join(", ")}` : "Hasn't sent it in yet"];
+  if (l.status === "review") return ["a", theirs ? `Waiting for ${esc(l.contractor)}` : lowIns(l) ? "Insurance is below your minimum" : "Ready for you to review"];
+  return linkSoon(l) ? ["a", `${VNAME[l.next_kind]} runs out ${vDate(l.next_date)}`] : ["g", "✓ Approved"];
+}
+const outOrder = l => l.status === "review" ? 0 : (l.expired || []).length ? 1 : l.status === "setup" ? 2 : linkSoon(l) ? 3 : l.status === "stopped" ? 5 : 4;
+const outName = l => outPer(l).full_name || l.company;
+const outSub = l => { const t = outTk(l); return [l.company !== outName(l) ? esc(l.company) : "", t ? `${esc(t.unit)} ${esc(TYPES[t.type].name.toLowerCase())}` : "No truck yet"].filter(Boolean).join(" · "); };
+const teamSeg = () => `<div class="jdays two" role="tablist"><button type="button" role="tab" aria-selected="${!LIVE.oteam}" data-act="ot:0">Our team</button><button type="button" role="tab" aria-selected="${!!LIVE.oteam}" data-act="ot:1">Outside trucks${outReview() ? ` <span class="num">${outReview()}</span>` : ""}</button></div>`;
+const newInvCard = (i, who) => `<div class="card" style="border:2px solid var(--good)"><h2>Invite link for ${esc(i.full_name)}</h2>
+    <p class="muted" style="font-size:13.5px">Text this to ${esc(firstName(i.full_name))}. ${i.kind === "group" ? "They pick a password, then invite their drivers." : `They pick a password and fill in their truck and paperwork. They see no jobs until ${esc(who)} approves them.`} It works once, for 7 days.</p>
+    <input readonly value="${esc(inviteLink(i.code))}" onclick="this.select()" style="font-size:13px" aria-label="Invite link">
+    <div class="grid2"><button class="btn small ghost" type="button" data-act="inv-copy:${i.code}">Copy link</button>${digits10(i.phone || "").length === 10 ? `<a class="btn small good" href="${esc(smsHref(i.phone, `Hi ${firstName(i.full_name)}, here's your Trucks2U link from ${LIVE.me.company}. Open it on your phone, pick a password and follow the steps: ${inviteLink(i.code)}`))}">Text it</a>` : ""}</div>
+    <button class="linkbtn" type="button" data-act="inv-done" style="font-size:13.5px;justify-self:start">Done</button></div>`;
+const outForm = grp => `<div class="card"><h2>${grp ? "Invite a driver" : "Invite outside trucks"}</h2>
+    ${grp ? "" : `<label class="field">Who is it?<select id="of-kind"><option value="group">A trucking company with its own group of drivers</option><option value="truck">One driver who owns their truck</option></select></label><div id="of-grp"><label class="field">Company name<input id="of-co" placeholder="Delgado Hauling"></label></div>`}
+    ${nameBoxes("of", "")}<label class="field">Cell phone<input id="of-phone" inputmode="tel" placeholder="(925) 555-0101"></label>
+    <div class="grid2"><button class="btn small good" type="button" data-act="of-make">Make invite link</button><button class="btn small ghost" type="button" data-act="of-x">Cancel</button></div></div>`;
+const outInvs = l => l.length ? `<div class="card"><h2>Invited, not joined yet</h2><div class="list">${l.map(i => `<div class="row jrow a"><div><strong>${esc(i.company_name || i.full_name)}</strong><div class="muted" style="font-size:13px">${i.kind === "group" ? "Trucking company · " + esc(i.full_name) : "Driver"} · link works until ${new Date(i.expires_at).toLocaleDateString("en-US", { month: "short", day: "numeric" })}</div></div>
+    <div class="row" style="gap:8px;flex:none"><button class="linkbtn" type="button" data-act="inv-show:${i.code}" style="font-size:13.5px">Link</button><button class="linkbtn" type="button" data-act="inv-del:${i.code}" aria-label="Delete the invite for ${esc(i.full_name)}" style="font-size:13.5px;color:var(--bad)">${LIVE.confirm === "iv:" + i.code ? "Delete?" : "✕"}</button></div></div>`).join("")}</div></div>` : "";
+function liveOutsideTab() {
+  const tr = outTrucks().sort((a, b) => outOrder(a) - outOrder(b) || outName(a).localeCompare(outName(b))), gr = outGroups(), rv = tr.filter(l => l.status === "review"), hold = tr.filter(l => l.status === "approved" && l.expired.length), inv = LIVE.invites.filter(i => i.kind && i.kind !== "team"), m = minIns();
+  const first = rv.find(l => !lowIns(l) && !l.expired.length) || rv[0];
+  return `${pgBand(rv.length || hold.length ? "a" : "k", `${esc(LIVE.me.company)} · Team`, rv.length ? `${rv.length} driver${rv.length === 1 ? "" : "s"} to review` : hold.length ? `${hold.length} driver${hold.length === 1 ? "" : "s"} on hold` : "Outside trucks", rv.length ? "They see no jobs until you approve them." : hold.length ? "Something ran out. They can't take new jobs." : "Trucking companies and drivers who own their trucks")}${liveMsg()}${teamSeg()}
+    ${tr.length ? `<div class="jtiles three"><div class="jtile g"><b class="num">${tr.filter(linkOk).length}</b><span>Approved</span></div><div class="jtile ${rv.length ? "a" : ""}"><b class="num">${rv.length}</b><span>To review</span></div><div class="jtile"><b class="num">${tr.filter(l => l.status === "setup").length}</b><span>Not finished</span></div></div>` : ""}
+    ${LIVE.newInv && LIVE.newInv.kind !== "team" ? newInvCard(LIVE.newInv, "you") : ""}${LIVE.oform ? outForm(false) : ""}
+    ${tr.map(l => { const [c, t] = outState(l); return `<button type="button" class="card tap jcard ${c}" data-act="out:${l.company_id}"><strong style="font-size:16px">${esc(outName(l))}</strong><span class="muted" style="font-size:13px">${outSub(l)}${l.group_name ? " · " + esc(l.group_name) : ""}</span><span class="gline ${c === "r" ? "red" : c === "a" ? "amber" : c === "g" ? "good" : ""}">${t}</span></button>`; }).join("") || (gr.length || inv.length ? "" : `<div class="note"><strong>No outside trucks yet.</strong> Invite a trucking company, or one driver who owns their truck. You check their paperwork before they see any jobs.</div>`)}
+    ${gr.length ? `<div class="card"><h2>Trucking companies</h2><div class="list">${gr.map(l => { const p = outPer(l), n = tr.filter(x => x.group_id === l.company_id).length; return `<div class="row jrow ${l.status === "stopped" ? "r" : "g"}"><div><strong>${esc(l.company)}</strong><div class="muted" style="font-size:13px">${esc(p.full_name || "")}${p.phone ? " · " + esc(p.phone) : ""} · ${n} driver${n === 1 ? "" : "s"}${l.status === "stopped" ? " · stopped" : ""}</div></div>${stopBtn(l)}</div>`; }).join("")}</div></div>` : ""}
+    ${outInvs(inv)}
+    <div class="card"><div class="row"><div><strong>Insurance you require</strong><div class="muted" style="font-size:13px">${m ? `At least ${vMoney(m)}` : '<span class="act-ink">Not set yet. Ask your insurance broker, then set it before you approve anyone.</span>'}</div></div>${LIVE.minEd ? "" : `<button class="btn small ghost" type="button" data-act="min-ed">${m ? "Change" : "Set"}</button>`}</div>
+      ${LIVE.minEd ? `<label class="field">Lowest amount you accept<input id="min-amt" inputmode="numeric" value="${m ? m.toLocaleString("en-US") : ""}" placeholder="1,000,000"></label><div class="grid2"><button class="btn small good" type="button" data-act="min-save">Save</button><button class="btn small ghost" type="button" data-act="min-x">Cancel</button></div>` : ""}</div>
+    ${LIVE.oform ? "" : first ? `<button class="btn ghost" type="button" data-act="of-open">+ Invite outside trucks</button><button class="btn jgo pin" type="button" data-act="out:${first.company_id}">Review ${esc(outName(first))}</button>` : `<button class="btn jgo pin" type="button" data-act="of-open">+ Invite outside trucks</button>`}`;
+}
+const stopBtn = l => l.status === "stopped" ? `<button class="linkbtn" type="button" data-act="out-go:${l.company_id}" style="font-size:13.5px;flex:none">Let back in</button>` : `<button class="linkbtn" type="button" data-act="out-stop:${l.company_id}" style="font-size:13.5px;color:var(--bad);flex:none">${LIVE.confirm === "os:" + l.company_id ? "Tap again to stop" : "Stop"}</button>`;
+function liveOutPage(id) {
+  const l = outTrucks().find(x => x.company_id === id); if (!l) { LIVE.view = null; return liveOutsideTab(); }
+  const d = (LIVE.out.docs[id]) || {}, p = outPer(l), t = outTk(l), miss = l.missing || [], m = minIns(), low = lowIns(l), ph = p.phone || "", first = firstName(outName(l));
+  const see = x => d[x] && d[x].file_path ? (LIVE.vurls || {})[d[x].file_path] ? `<a class="linkbtn" href="${esc(LIVE.vurls[d[x].file_path])}" target="_blank" rel="noopener">View</a>` : '<span class="muted" style="font-size:13px">…</span>' : "";
+  const dt = x => d[x] && d[x].expires_on ? `${vOld(d[x].expires_on) ? '<span class="bad-ink">ran out' : "to"} ${vDate(d[x].expires_on)}${vOld(d[x].expires_on) ? "</span>" : ""}` : "no date yet", row = (k, n, sub, a, warn) => ckRow(miss.includes(k) ? "o" : warn ? "a" : "ok", n, sub, a);
+  const [c, line] = outState(l), ok = l.status === "review" && !miss.length && !low && m;
+  const up = (LIVE.jobs || []).filter(r => r.status !== "cancelled" && dayOff(r.day) >= 0 && liveAsgs(r).some(a => t && a.truck_id === t.id && a.status !== "done"));
+  const fixTxt = miss.length ? `your ${list2(miss.map(x => VSHORT[x]))}` : low ? `insurance of at least ${vMoney(m)}` : "";
+  return `<button class="back" type="button" data-act="out-back">‹ Outside trucks</button>${pgBand(c || "k", `${l.group_name ? esc(l.group_name) + " · " : ""}Outside truck`, esc(outName(l)), `${outSub(l)}<br><strong>${line}</strong>`)}${liveMsg()}
+    ${up.length && (l.expired.length || l.status !== "approved") ? `<div class="card jcard r"><strong>Still booked</strong><span class="muted" style="font-size:13.5px">${up.map(r => `${esc(dayName(dayOff(r.day)))} · ${esc(r.site_name)}`).join("<br>")}</span><span style="font-size:13.5px">Keep the truck, or open the job to take it off.</span></div>` : ""}
+    <div class="card">
+      ${row("insurance", "Insurance certificate", d.insurance ? `${d.insurance.amount ? vMoney(d.insurance.amount) : "No amount"}${low ? ' · <span class="act-ink">below your minimum</span>' : ""} · ${dt("insurance")}` : "Not added", see("insurance"), low)}
+      ${row("permit", "Motor carrier permit", d.permit && d.permit.value ? `${esc(d.permit.value)} · ${dt("permit")}` : "Not added")}
+      ${row("permit", "USDOT number", d.usdot && d.usdot.value ? esc(d.usdot.value) : "Not added", d.usdot && /^\d+$/.test(d.usdot.value || "") ? `<a class="linkbtn" href="https://safer.fmcsa.dot.gov/query.asp?searchtype=ANY&query_type=queryCarrierSnapshot&query_param=USDOT&query_string=${encodeURIComponent(d.usdot.value)}" target="_blank" rel="noopener">Look up</a>` : "")}
+      ${row("wcomp", "Workers' comp", !d.wcomp ? "Not added" : d.wcomp.value === "none" ? "Says they have no employees" : dt("wcomp"), d.wcomp && d.wcomp.value !== "none" ? see("wcomp") : "")}
+      ${row("license", "License and medical card", d.license || d.medical ? `License ${dt("license")} · medical ${dt("medical")}` : "Not added")}
+      ${row("truck", "Truck and registration", t ? `${esc(t.unit)} · plate ${esc(t.plate || "missing")} · ${dt("registration")}` : "Not added")}
+      ${row("w9", "W-9", d.w9 ? "Says it went to whoever pays them" : "Not yet")}
+      ${row("drug", "Drug testing program", d.drug ? esc(d.drug.value || "") : "Not added")}</div>
+    <span class="muted" style="font-size:12.5px">The driver entered this. The app keeps the dates; it doesn't check the paperwork for you.</span>
+    ${l.status === "review" && !m ? `<div class="card jcard a"><strong>Set your insurance minimum first</strong><span class="muted" style="font-size:13.5px">You can't approve anyone until it's set.</span></div>` : ""}
+    ${ph ? talk(ph, `Hi ${first}, this is ${firstName(LIVE.me.name)} at ${LIVE.me.company}${fixTxt ? `. For Trucks2U I still need ${fixTxt}` : ""}. `, outName(l)) : ""}
+    <div class="row">${stopBtn(l)}</div>
+    ${ok ? `<button class="btn jgo pin" type="button" data-act="out-ok:${id}">✓ Approve ${esc(first)}${t ? " and " + esc(t.unit) : ""}</button>` : l.status === "review" && !m ? `<button class="btn jgo pin" type="button" data-act="min-go">Set your insurance minimum</button>`
+      : fixTxt && l.status !== "stopped" && digits10(ph).length === 10 ? `<a class="btn jgo pin" href="${esc(smsHref(ph, `Hi ${first}, for Trucks2U I still need ${fixTxt}. Open the app and tap your paperwork to update it.`))}">💬 Text ${esc(first)} what's missing</a>` : ""}`;
+}
+Object.assign(ACTS, {
+  "ot": k => { LIVE.oteam = k === "1"; LIVE.newInv = null; LIVE.invForm = LIVE.oform = LIVE.minEd = false; LIVE.confirm = null; window.scrollTo(0, 0); },
+  "of-open": () => { LIVE.oform = true; LIVE.newInv = null; window.scrollTo(0, 0); }, "of-x": () => { LIVE.oform = false; },
+  "of-make": async () => { const grp = isGroup(), kind = grp ? "truck" : $("#of-kind").value, co = grp ? "" : ($("#of-co").value || "").trim();
+    if (kind === "group" && !co) { toast("Enter the company name."); return false; } if (!nameOk("of")) { toast("Enter their first and last name."); return false; }
+    const { data, error } = await LIVE.sb.from("invites").insert({ full_name: readName("of"), phone: ($("#of-phone").value || "").trim() || null, kind, role: kind === "group" ? "broker" : "driver", company_name: kind === "group" ? co : null, company_id: LIVE.me.companyId, created_by: LIVE.me.id }).select("*").single();
+    if (error) { toast(liveErr(error)); return false; }
+    LIVE.oform = false; LIVE.newInv = data; await liveData(); window.scrollTo(0, 0); render(); return false; },
+  "out": async id => { LIVE.view = "out:" + id; LIVE.confirm = null; LIVE.msg = ""; render(); window.scrollTo(0, 0);
+    const paths = Object.values((LIVE.out.docs[id]) || {}).map(x => x.file_path).filter(Boolean);
+    if (paths.length) { const { data } = await LIVE.sb.storage.from("vetting").createSignedUrls(paths, 3600); LIVE.vurls = Object.fromEntries((data || []).filter(u => u.signedUrl).map(u => [u.path, u.signedUrl])); render(); } return false; },
+  "out-back": () => { LIVE.view = null; LIVE.ctab = "team"; LIVE.oteam = true; LIVE.confirm = null; window.scrollTo(0, 0); },
+  "out-ok": async id => { if (LIVE.busy) return false; LIVE.busy = true; const { error } = await LIVE.sb.rpc("approve_hauler", { p_company: id }); LIVE.busy = false;
+    if (error) { toast(liveErr(error)); return false; } liveNotify("approved", null, id); await liveData(); toast("Approved. They can take your open jobs now."); LIVE.view = null; LIVE.oteam = true; LIVE.ctab = "team"; window.scrollTo(0, 0); render(); return false; },
+  "out-stop": async id => { if (LIVE.confirm !== "os:" + id) { LIVE.confirm = "os:" + id; render(); return false; } LIVE.confirm = null;
+    const { error } = await LIVE.sb.rpc("stop_hauler", { p_company: id, p_stop: true }); await liveData(); toast(error ? liveErr(error) : "Stopped. They can't take new jobs. Jobs they already have stay booked."); render(); return false; },
+  "out-go": async id => { const { error } = await LIVE.sb.rpc("stop_hauler", { p_company: id, p_stop: false }); await liveData(); toast(error ? liveErr(error) : "They're back. A driver needs your approval again."); render(); return false; },
+  "min-ed": () => { LIVE.minEd = true; }, "min-x": () => { LIVE.minEd = false; },
+  "min-go": () => { LIVE.view = null; LIVE.ctab = "team"; LIVE.oteam = true; LIVE.minEd = true; setTimeout(() => { const f = $("#min-amt"); if (f) { f.scrollIntoView({ block: "center" }); f.focus(); } }, 60); },
+  "min-save": async () => { const a = Math.round(+($("#min-amt").value || "").replace(/[$,\s]/g, "")); if (!(a >= 1000 && a <= 1e8)) { toast("Enter the full amount, like 1,000,000."); return false; }
+    const { error } = await LIVE.sb.rpc("set_min_insurance", { p_amount: a }); if (error) { toast(liveErr(error)); return false; } LIVE.minEd = false; await liveData(); render(); return false; }
+});
+
+/* ----- The group: a trucking company with its own owner-operators ----- */
+const grpTrucks = () => (LIVE.links || []).filter(l => l.kind === "truck" && l.group_id === LIVE.me.companyId);
+const grpOpen = () => (LIVE.jobs || []).filter(r => r.status === "searching" && dayOff(r.day) >= 0 && (r.job_needs || []).some(n => LIVE.spots[r.id + n.truck_type] > 0)).sort((a, b) => a.day.localeCompare(b.day) || String(a.start_time).localeCompare(String(b.start_time)));
+const grpTruckIds = () => grpTrucks().map(outTk).filter(Boolean).map(t => t.id);
+function grpFree(r) {   // approved drivers with the right truck, free that day, not already asked
+  const busy = new Set((LIVE.jobs || []).filter(j => j.day === r.day && j.status !== "cancelled").flatMap(j => liveAsgs(j).map(a => a.truck_id)));
+  return grpTrucks().filter(l => l.contractor_id === r.company_id && linkOk(l)).filter(l => { const t = outTk(l); return t && LIVE.spots[r.id + t.type] > 0 && !busy.has(t.id) && !LIVE.asks.some(k => k.job_id === r.id && k.truck_id === t.id && k.status !== "accepted"); });
+}
+function grpJob(r) {
+  const left = (r.job_needs || []).map(n => [LIVE.spots[r.id + n.truck_type] || 0, TYPES[n.truck_type].name.toLowerCase()]).filter(x => x[0]), free = grpFree(r), asked = LIVE.asks.filter(k => k.job_id === r.id && k.status !== "accepted");
+  return `<div class="card jcard a"><div class="row"><span class="eyebrow">${esc(dayName(dayOff(r.day)))} · ${esc(openStart(r))}</span><span class="pill warn">Open</span></div><strong style="font-size:17px">${esc(r.site_name)}</strong>
+    <span class="muted" style="font-size:13.5px">${esc(ljKind(r))} · ${left.map(([n, t]) => `${n} ${t}${n === 1 ? "" : "s"} needed`).join(", ")} · about ${r.hours} hrs</span>
+    ${asked.map(k => { const l = grpTrucks().find(x => x.company_id === k.company_id); return l ? `<span class="gline ${k.status === "declined" ? "" : "amber"}">${esc(outName(l))}: ${k.status === "declined" ? "can't make it" : "asked, no answer yet"}</span>` : ""; }).join("")}
+    ${free.length ? `<div class="row" style="justify-content:flex-start;flex-wrap:wrap;gap:8px">${free.map(l => `<button class="btn small good" type="button" data-act="ask:${r.id}:${l.company_id}">Ask ${esc(firstName(outName(l)))} · ${esc(outTk(l).unit)}</button>`).join("")}</div>` : asked.length ? "" : '<span class="muted" style="font-size:13.5px">No approved driver with the right truck is free that day.</span>'}
+    <button class="linkbtn" type="button" data-act="lj-open:${r.id}" style="font-size:14px;justify-self:start">See the job</button></div>`;
+}
+function liveGroup() {
+  const me = LIVE.me, tab = LIVE.gtab || "jobs", links = (LIVE.links || []).filter(l => l.company_id === me.companyId), on = links.find(l => l.status === "approved"), tr = grpTrucks().sort((a, b) => outOrder(a) - outOrder(b) || outName(a).localeCompare(outName(b)));
+  if (LIVE.view && LIVE.view.startsWith("job:")) { const r = (LIVE.jobs || []).find(x => x.id === LIVE.view.slice(4)); if (!r) LIVE.view = null; else { const as = liveAsgs(r).filter(a => grpTruckIds().includes(a.truck_id));
+    return liveDriverJob(r) + (as.length ? `<div class="card"><h2>Your group on this job</h2><div class="list">${as.map(a => `<div class="jrow ${a.confirmed || a.status !== "assigned" ? "g" : "a"}"><div class="row"><strong>${esc((a.trucks || {}).unit || "")} · ${esc((a.profiles || {}).full_name || "")}</strong>${asgPillLive(a)}</div>${a.check_in ? `<span class="muted num" style="font-size:13px">${asgTimes(a)}</span>` : ""}</div>`).join("")}</div></div>` : ""); } }
+  if (tab === "drivers") { const ready = tr.filter(linkOk).length;
+    return `${pgBand("k", esc(me.company), "Your drivers", tr.length ? `${ready} of ${tr.length} ready to work` : "Invite the drivers you work with")}${liveMsg()}
+      ${LIVE.newInv ? newInvCard(LIVE.newInv, (on || links[0] || {}).contractor || "the contractor") : ""}${LIVE.oform ? outForm(true) : ""}
+      ${tr.map(l => { const [c, t] = outState(l, true), p = outPer(l); return `<div class="card jcard ${c}"><strong style="font-size:16px">${esc(outName(l))}</strong><span class="muted" style="font-size:13px">${outSub(l)}</span><span class="gline ${c === "r" ? "red" : c === "a" ? "amber" : c === "g" ? "good" : ""}">${t === "✓ Approved" ? "✓ Ready to work" : t}</span>${p.phone ? talk(p.phone, `Hi ${firstName(outName(l))}, this is ${firstName(me.name)}. `, outName(l)) : ""}</div>`; }).join("") || (LIVE.invites.length ? "" : '<div class="note">Each driver gets a link, fills in their own truck and paperwork, and waits for approval.</div>')}
+      ${outInvs(LIVE.invites)}
+      ${LIVE.oform || !on ? "" : `<button class="btn jgo pin" type="button" data-act="of-open">+ Invite a driver</button>`}`; }
+  if (tab === "co") return `${pgBand("k", "Your company", esc(me.company), links.map(l => `${esc(l.contractor)}: ${l.status === "approved" ? "working together" : "stopped"}`).join("<br>"))}${liveMsg()}${liveAlertsCard(true)}
+      <div class="card"><div class="sum"><div class="row"><span>Name</span><span>${esc(me.name)}</span></div>${me.phone ? `<div class="row"><span>Phone</span><span class="num">${esc(me.phone)}</span></div>` : ""}<div class="row"><span>Sign-in name</span><span style="text-align:right">${esc(me.email)}</span></div></div></div>
+      <div class="grid2"><button class="btn ghost" type="button" data-act="live-pw">Change password</button><button class="btn ghost" type="button" data-act="live-signout">Sign out</button></div>`;
+  const open = grpOpen(), ids = grpTruckIds(), mine = (LIVE.jobs || []).filter(r => r.status !== "cancelled").flatMap(r => liveAsgs(r).filter(a => ids.includes(a.truck_id)).map(a => ({ r, a }))), td = mine.filter(x => dayOff(x.r.day) === 0), next = mine.filter(x => dayOff(x.r.day) > 0).sort((a, b) => a.r.day.localeCompare(b.r.day)), past = mine.filter(x => dayOff(x.r.day) < 0).slice(0, 20);
+  const line = ({ r, a }, d) => `<button type="button" class="rep-row jrow ${a.confirmed || a.status !== "assigned" ? "g" : "a"}" data-act="lj-open:${r.id}"><div><strong>${esc((a.trucks || {}).unit || "")} · ${esc(firstName((a.profiles || {}).full_name || ""))}</strong><div class="muted" style="font-size:13px">${d ? esc(dayName(dayOff(r.day))) + " " + esc(to12(asgTime(r, a))) + " · " : ""}${esc(r.site_name)}${a.check_in ? ` · ${(a.tickets || []).length} load${(a.tickets || []).length === 1 ? "" : "s"}${a.hours != null ? ` · ${a.hours} hrs` : ""}` : ""}</div></div>${asgPillLive(a)}</button>`;
+  return `${pgBand(!on ? "r" : open.length ? "a" : "k", `${esc(me.company)} · ${esc(new Date().toLocaleDateString("en-US", { weekday: "short", month: "short", day: "numeric" }))}`, !on ? "On hold" : open.length ? `${open.length} job${open.length === 1 ? " needs" : "s need"} trucks` : "No open jobs", !on ? "The contractor has paused your account." : open.length ? "Ask one of your drivers to take it." : "New ones show here as soon as they're posted.")}${liveMsg()}
+    ${on && !tr.length ? `<div class="card jcard a"><strong>Start by inviting your drivers</strong><button class="btn small good" type="button" data-act="gt:drivers" style="justify-self:start">Go to Drivers</button></div>` : ""}
+    ${open.map(grpJob).join("")}
+    ${td.length ? `<div class="card"><h2>Your group today</h2><div class="list">${td.map(x => line(x)).join("")}</div></div>` : ""}
+    ${next.length ? `<div class="card"><h2>Coming up</h2><div class="list">${next.map(x => line(x, 1)).join("")}</div></div>` : ""}
+    ${past.length ? `<details class="card"><summary style="cursor:pointer;font-weight:700">Past days (${past.length})</summary><div class="list" style="margin-top:8px">${past.map(x => line(x, 1)).join("")}</div></details>` : ""}
+    <button class="linkbtn" type="button" data-act="lj-refresh" style="font-size:14px;justify-self:start">Refresh</button>${liveAlertsCard(false)}${installCard()}`;
+}
+Object.assign(ACTS, {
+  "gt": k => { LIVE.gtab = k; LIVE.view = null; LIVE.oform = false; LIVE.newInv = null; LIVE.confirm = null; LIVE.msg = ""; window.scrollTo(0, 0); },
+  "ask": async (jid, cid) => { if (LIVE.busy) return false; LIVE.busy = true; const { error } = await LIVE.sb.rpc("ask_driver", { p_job: jid, p_company: cid }); LIVE.busy = false;
+    if (!error) liveNotify("ask", jid, cid); await liveData(); toast(error ? liveErr(error) : "Asked. You'll see the answer here."); render(); return false; }
+});
 /* ---------- Live: joining from an invite link ---------- */
 async function liveInviteInfo() {
   if (!LIVE.sb || LIVE.inv) return;
@@ -6252,7 +6558,7 @@ function liveJoinScreen() {
   if (!i) return liveCard(`<div class="card" style="text-align:center"><p class="muted">Opening your invite…</p></div>`);
   if (!i.ok) return liveCard(`<h1>This invite link doesn't work</h1><div class="card"><p>${i.name ? "It was already used or has expired." : "The link isn't right."} Ask for a new one.</p></div>
     <button class="btn ghost" type="button" data-act="jn-cancel">Go to sign in</button>`);
-  const what = `${i.role === "contractor" ? "a foreman" : "a driver"}${i.truck ? " on " + esc(i.truck) : ""}`;
+  const what = i.kind === "group" ? `a trucking company${i.group ? " (" + esc(i.group) + ")" : ""}` : i.kind === "truck" ? "a driver with your own truck" : `${i.role === "contractor" ? "a foreman" : "a driver"}${i.truck ? " on " + esc(i.truck) : ""}`;
   if (me && me.email) return liveCard(`<div class="stack" style="gap:4px"><span class="eyebrow">Invite</span><h1>Join ${esc(i.company)}</h1></div>${liveMsg()}
     <div class="card"><p>You're signed in as <strong>${esc(me.email)}</strong>. Join ${esc(i.company)} as ${what}?</p>
       <button class="btn" type="button" data-act="jn-go">Join ${esc(i.company)}</button></div>
@@ -6636,9 +6942,9 @@ function showUndo(text, fn) {
 }
 /* ---------- Live: phone alerts ---------- */
 // Tell the alert server what happened. It checks who's asking and sends to the right people. Never blocks the app.
-function liveNotify(event, jobId) {
+function liveNotify(event, jobId, companyId) {
   if (!LIVE.sb || !LIVE.sb.functions) return;
-  LIVE.sb.functions.invoke("notify", { body: { event, job_id: jobId } }).catch(() => {});
+  LIVE.sb.functions.invoke("notify", { body: { event, job_id: jobId, company_id: companyId } }).catch(() => {});
 }
 const b64key = k => { const p = "=".repeat((4 - k.length % 4) % 4), r = atob((k + p).replace(/-/g, "+").replace(/_/g, "/")); return Uint8Array.from([...r].map(c => c.charCodeAt(0))); };
 // on · off · denied · install (iPhone, not added to the Home Screen) · none (this browser can't)
@@ -6723,14 +7029,14 @@ function liveAccountPage() {
     <a class="linkbtn" href="../demo/" style="font-size:14px;justify-self:start">Open the demo ›</a>`;
 }
 Object.assign(ACTS, {
-  "acct": () => { if ((LIVE.me.role !== "contractor" || asDrv()) && LIVE.me.trucks.length) { LIVE.tab = "me"; LIVE.view = null; } else { if (LIVE.view !== "acct") LIVE.prevView = LIVE.view; LIVE.view = "acct"; } LIVE.msg = ""; window.scrollTo(0, 0); },
+  "acct": () => { if (isGroup()) { LIVE.gtab = "co"; LIVE.view = null; } else if ((LIVE.me.role !== "contractor" || asDrv()) && LIVE.me.trucks.length && !inSetup()) { LIVE.tab = "me"; LIVE.view = null; } else { if (LIVE.view !== "acct") LIVE.prevView = LIVE.view; LIVE.view = "acct"; } LIVE.msg = ""; window.scrollTo(0, 0); },
   "acct-back": () => { LIVE.view = LIVE.prevView || null; LIVE.prevView = null; window.scrollTo(0, 0); },
   "ac-save": async () => { if (!nameOk("ac")) { toast("Enter your first and last name."); return false; }
     const phone = ($("#ac-phone").value || "").trim() || null, full_name = readName("ac");
     const { error } = await LIVE.sb.from("profiles").update({ phone, full_name }).eq("user_id", LIVE.me.id);
     if (error) { toast(liveErr(error)); return false; } LIVE.me.phone = phone; LIVE.me.name = full_name; toast("Saved."); render(); return false; }
 });
-const liveErr = e => { const m = (e && e.message) || String(e); return /no longer taking|No spots|already has a job|already started|own trucks|Not your|clocked in|clock in on the day|was cancelled|foreman|approved|truck\(s\)|break is longer|Clock out has to|Say why|locked|No trucks worked|invite|another company|not in your company|remove/.test(m) ? m.replace(/^.*?: /, "") + "." : "Couldn't save: " + m; };
+const liveErr = e => { const m = (e && e.message) || String(e); return /Check your paperwork|minimum|still missing|out of date|Check the box|different type|already asked|already answered|asked of you|waiting for approval|group|Fill in|on a job|no longer taking|No spots|already has a job|already started|own trucks|Not your|clocked in|clock in on the day|was cancelled|foreman|approved|truck\(s\)|break is longer|Clock out has to|Say why|locked|No trucks worked|invite|another company|not in your company|remove/.test(m) ? m.replace(/^.*?: /, "") + "." : "Couldn't save: " + m; };
 Object.assign(ACTS, {
   "ld-accept": async (jid, tid) => { if (LIVE.busy) return false; LIVE.busy = true;
     const { error } = await LIVE.sb.rpc("accept_job", { p_job: jid, p_truck: tid }); LIVE.busy = false;
@@ -6777,6 +7083,7 @@ async function liveData() {
       sb.from("trucks").select("id, unit, type, plate, driver_id, active").eq("company_id", LIVE.me.companyId).order("unit"),
       sb.from("invites").select("*").is("used_by", null).gt("expires_at", new Date().toISOString()).order("created_at", { ascending: false })]);
     LIVE.team = tm.data || []; LIVE.trucks = tt.data || []; LIVE.invites = ti.data || []; }
+  await liveOutside();
   const paths = jb.data.flatMap(r => (r.assignments || []).flatMap(a => (a.tickets || []).map(t => t.photo_path))).filter(x => x && !LIVE.photos[x]);
   if (paths.length) { const { data: urls } = await sb.storage.from("tickets").createSignedUrls(paths, 3600 * 6); (urls || []).forEach(u => { if (u.signedUrl) LIVE.photos[u.path] = u.signedUrl; }); }
   // Recent job sites (for "Where's the job?") and dump/load sites used before, newest first
@@ -6830,7 +7137,7 @@ Object.assign(ACTS, {
   "live-req": () => { ui.req = newReq(); ui.req.time = "6:00 AM"; LIVE.view = null; LIVE.msg = ""; loadGoogle(); window.scrollTo(0, 0); },
   "lj-open": (id, from) => { LIVE.view = "job:" + id; LIVE.jobFrom = from || null; LIVE.confirm = null; LIVE.fix = null; LIVE.msg = ""; window.scrollTo(0, 0); },
   "lj-back": () => { LIVE.view = null; LIVE.confirm = null; window.scrollTo(0, 0); },
-  "lct": k => { LIVE.ctab = k; LIVE.view = null; LIVE.confirm = null; LIVE.fix = null; LIVE.msg = ""; window.scrollTo(0, 0); },   // back to the tab (drivers) or the jobs list (foremen)
+  "lct": k => { LIVE.oform = LIVE.invForm = LIVE.minEd = false; LIVE.ctab = k; LIVE.view = null; LIVE.confirm = null; LIVE.fix = null; LIVE.msg = ""; window.scrollTo(0, 0); },   // back to the tab (drivers) or the jobs list (foremen)
   "lj-refresh": async () => { await liveData(); render(); toast("Up to date."); return false; },
   "lj-again": id => { const r = (LIVE.jobs || []).find(x => x.id === id); if (!r) return false;
     const d = newReq(); Object.assign(d, { step: "opt", place: { name: r.site_name, sub: r.site_addr || "", lat: r.site_lat, lng: r.site_lng }, kind: r.kind, plant: r.plant_id || bestPlant({ lat: r.site_lat, lng: r.site_lng }, r.kind, r.material),
@@ -6849,7 +7156,7 @@ Object.assign(ACTS, {
 // On a computer the side menu and the jobs list stay on screen during Request trucks: using them leaves the request
 for (const k of ["lj-open", "lct"]) { const f = ACTS[k]; ACTS[k] = (...a) => { if (ui.req && liveOffice()) ui.req = null; return f(...a); }; }
 // Back on the app after a while (phone unlocked, tab switched): pick up changes others made
-document.addEventListener("visibilitychange", () => { if (LIVE.on && !document.hidden && LIVE.me && LIVE.me.role && !ui.req && !LIVE.busy) liveData().then(render); });
+document.addEventListener("visibilitychange", () => { if (LIVE.on && !document.hidden && LIVE.me && LIVE.me.role && !ui.req && !LIVE.busy && !formOpen()) liveData().then(render); });
 
 // Who is signed in: their profile, company and truck
 async function liveLoad(user) {
@@ -6861,7 +7168,7 @@ async function liveLoad(user) {
   if (p.status !== "approved") { LIVE.me = { email: user.email }; LIVE.st = "noprofile"; LIVE.msg = p.status === "suspended" ? "You've been removed from this company's Trucks2U. Ask the foreman if that's a mistake." : ""; return; }
   const { data: trucks } = await LIVE.sb.from("trucks").select("id, unit, type, plate").eq("driver_id", user.id).eq("active", true);
   LIVE.me = { id: user.id, email: user.email, name: p.full_name || user.email, phone: p.phone, role: p.role, status: p.status,
-    companyId: p.company_id, company: p.companies ? p.companies.name : "", trucks: trucks || [], pwSet: !!(user.user_metadata && user.user_metadata.pw_set) };
+    companyId: p.company_id, companyKind: p.companies ? p.companies.kind : "", company: p.companies ? p.companies.name : "", trucks: trucks || [], pwSet: !!(user.user_metadata && user.user_metadata.pw_set) };
   await liveData();
   LIVE.st = LIVE.fromLink && !LIVE.me.pwSet ? "setpw" : "home";
 }

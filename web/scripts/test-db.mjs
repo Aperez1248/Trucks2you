@@ -32,6 +32,7 @@ await db.exec(`
     ('${u.admin}', 'Admin', 'admin', null, 'approved');
   insert into public.trucks (id, company_id, unit, type, driver_id) values
     ('${T1}', '${OW}', 'T-14', 'w10', '${u.owner}'), ('${T2}', '${OW}', 'T-22', 'sd', '${u.driver}'), ('${T3}', '${OW}', 'T-30', 'sd', null);
+  insert into public.haulers (contractor_id, company_id, kind, status) values ('${C1}', '${OW}', 'truck', 'approved'), ('${C2}', '${OW}', 'truck', 'approved');
 `);
 
 async function as(who, sql, params) {
@@ -96,7 +97,7 @@ check(await fails(() => as('driver', `select public.accept_job('${job2.id}', '${
 // ── Seeing each other ──────────────────────────────────────────────
 check(await count('contractor', 'profiles', `user_id = '${u.driver}'`) === 1, "the contractor sees the drivers on their job");
 check(await count('contractor', 'profiles', `user_id = '${u.driver2}'`) === 0, 'but not drivers who are not on their jobs');
-check(await count('contractor', 'trucks') === 2, 'the contractor sees the trucks on their job');
+check(await count('contractor', 'trucks', `id in ('${T1}', '${T2}')`) === 2, 'the contractor sees the trucks on their job');
 check(await count('contractor2', 'assignments') === 0, "another contractor doesn't see who is on our job");
 check(await count('owner', 'assignments') === 2, "the truck owner sees their trucks' spots");
 
@@ -321,6 +322,106 @@ const lj = (await as('contractor', `insert into public.jobs (company_id, name, s
 await as('contractor', `insert into public.job_needs (job_id, truck_type, count) values ('${lj}', 'w10', 1)`);
 await as('contractor', `insert into public.job_starts (job_id, truck_type, truck_id) values ('${lj}', 'w10', '${LX2}')`);
 check(await fails(() => as('owner', `select public.accept_job('${lj}', '${T1}')`)), 'a spot named for one truck is not open to others');
+
+// ── Outside trucks: a group, its owner-operators, paperwork and approval ──
+{
+const q1 = async (sql, p) => (await db.query(sql, p)).rows[0];
+Object.assign(u, { ray: '20000000-0000-0000-0000-000000000001', sam: '20000000-0000-0000-0000-000000000002', eve: '20000000-0000-0000-0000-000000000003' });
+await db.exec(`insert into auth.users (id) values ('${u.ray}'), ('${u.sam}'), ('${u.eve}')`);
+const inv = async (who, co, kind, role, name, cn = null) => (await as(who, `insert into public.invites (company_id, kind, role, full_name, company_name) values ('${co}', '${kind}', '${role}', '${name}', ${cn ? `'${cn}'` : 'null'}) returning code`)).rows[0].code;
+const gi = await inv('contractor', C1, 'group', 'broker', 'Ray D', 'Ray Group');
+await as('ray', `select public.join_company('${gi}')`);
+const G = (await q1(`select company_id from public.profiles where user_id = $1`, [u.ray])).company_id;
+check((await q1(`select kind, status from public.haulers where company_id = $1`, [G])).status === 'approved', 'a group joins from the invite with its own company');
+check(G !== C1 && await count('ray', 'projects') === 0, 'and sees none of our projects');
+check(await fails(() => inv('ray', G, 'group', 'broker', 'x', 'y')) && await fails(() => inv('ray', G, 'team', 'contractor', 'x')) && await fails(() => inv('ray', C1, 'truck', 'driver', 'x')), 'a group can only invite drivers, into its own group');
+const si = await inv('ray', G, 'truck', 'driver', 'Sam O');
+await as('sam', `select public.join_company('${si}')`);
+await as('sam', `select public.join_company('${si}')`);
+const SC = (await q1(`select company_id from public.profiles where user_id = $1`, [u.sam])).company_id;
+const link = () => q1(`select * from public.haulers where company_id = $1 and contractor_id = $2`, [SC, C1]);
+check((await link()).status === 'setup' && (await link()).group_id === G && SC !== G, 'an owner-operator is their own company, linked through the group, not approved');
+check((await q1(`select count(*)::int c from public.companies where created_by = $1`, [u.sam])).c === 1, 'opening the invite twice makes one company');
+const oj = (await as('contractor', `insert into public.jobs (company_id, name, site_name, site_lat, site_lng, day) values ('${C1}', 'Out', 'Out', 0, 0, current_date + 9) returning id`)).rows[0].id;
+await as('contractor', `insert into public.job_needs (job_id, truck_type, count) values ('${oj}', 'w10', 2)`);
+const sees = (who) => count(who, 'jobs', `id = '${oj}'`);
+check(await sees('sam') === 0 && (await as('sam', `select * from public.open_spots()`)).rows.length === 0, 'before approval they see no open jobs');
+await as('sam', `select public.save_my_truck('Sam Trucking', 't-9', 'w10', '8abc123')`);
+const ST = (await q1(`select id from public.trucks where company_id = $1`, [SC])).id;
+check(await fails(() => as('sam', `select public.accept_job('${oj}', '${ST}')`)), 'and cannot take one by its id either');
+check(await fails(() => as('sam', `update public.haulers set status = 'approved' where company_id = '${SC}'`)) && await fails(() => as('sam', `insert into public.hauler_docs (company_id, kind) values ('${SC}', 'w9')`)), 'nobody approves themselves or edits paperwork around the steps');
+check(await fails(() => as('sam', `select public.send_setup(true)`)), "paperwork can't be sent while something is missing");
+const save = (k, v, amt, exp, file) => as('sam', `select public.save_vet($1, $2, $3, $4, $5)`, [k, v, amt, exp, file]);
+const day = async (n) => (await q1(`select (current_date + $1::int)::text d`, [n])).d, far = await day(200);
+check(await fails(() => save('insurance', null, 1000000, far, `${C1}/x.jpg`)), "a file in someone else's folder is refused");
+await save('insurance', null, 500000, far, `${SC}/ins.jpg`); await save('permit', 'CA123', null, far, null); await save('usdot', '123', null, null, null);
+await save('wcomp', 'none', null, null, null); await save('license', null, null, far, null); await save('medical', null, null, far, null);
+await save('registration', null, null, far, null); await save('w9', 'yes', null, null, null); await save('drug', 'Consortium', null, null, null);
+check(await fails(() => as('contractor', `select public.approve_hauler('${SC}')`)), "a driver who hasn't sent their paperwork can't be approved");
+check(await fails(() => as('sam', `select public.send_setup(false)`)), 'location sharing has to be agreed to');
+await as('sam', `select public.send_setup(true)`);
+check((await link()).status === 'review' && await sees('sam') === 0, 'sent for review, still no jobs');
+check(await count('contractor', 'hauler_docs', `company_id = '${SC}'`) === 9 && await count('ray', 'hauler_docs') === 0 && await count('contractor2', 'hauler_docs') === 0, 'the foreman sees the paperwork; the group and other contractors do not');
+await as('sam', `insert into storage.objects (bucket_id, name) values ('vetting', '${SC}/ins.jpg')`);
+const files = async (who) => (await as(who, `select count(*)::int c from storage.objects where bucket_id = 'vetting'`)).rows[0].c;
+check(await files('contractor') === 1 && await files('ray') === 0 && await files('contractor2') === 0 && await files('sam') === 1, 'same for the files');
+check(await fails(() => as('sam', `insert into storage.objects (bucket_id, name) values ('vetting', '${C1}/x.jpg')`)), "no files in someone else's folder");
+const hl = (await as('ray', `select * from public.hauler_list() where kind = 'truck'`)).rows;
+check(hl.length === 1 && hl[0].status === 'review' && hl[0].missing.length === 0, 'the group sees where its driver stands');
+check((await as('contractor2', `select * from public.hauler_list() where company_id = '${SC}'`)).rows.length === 0, 'another contractor does not');
+check(await fails(() => as('ray', `select public.approve_hauler('${SC}')`)) && await fails(() => as('sam', `select public.approve_hauler('${SC}')`)) && await fails(() => as('contractor2', `select public.approve_hauler('${SC}')`)), 'only our foreman approves');
+check(await fails(() => as('contractor', `select public.approve_hauler('${SC}')`)), 'not before the insurance minimum is set');
+await as('contractor', `select public.set_min_insurance(1000000)`);
+check(await fails(() => as('contractor', `select public.approve_hauler('${SC}')`)), 'and not with insurance below it');
+await save('insurance', null, 1000000, far, null);
+check((await q1(`select file_path from public.hauler_docs where company_id = $1 and kind = 'insurance'`, [SC])).file_path === `${SC}/ins.jpg`, 'fixing the amount keeps the certificate');
+await as('contractor', `select public.approve_hauler('${SC}')`);
+check(await sees('sam') === 1, 'approved: open jobs show up');
+check((await as('sam', `select spots from public.open_spots() where job_id = '${oj}'`)).rows[0].spots === 2, 'with the number of spots left');
+check(await count('sam', 'jobs', `company_id = '${C2}'`) === 0, "but not another contractor's jobs");
+check(await count('sam', 'profiles') === 1 && await count('sam', 'trucks') === 1, "and never our drivers or trucks");
+// a date runs out
+await db.query(`update public.hauler_docs set expires_on = current_date - 3 where company_id = $1 and kind = 'medical'`, [SC]);
+check(await sees('sam') === 0 && await fails(() => as('sam', `select public.accept_job('${oj}', '${ST}')`)), 'an expired medical card: no open jobs until it is fixed');
+check((await as('ray', `select expired from public.hauler_list() where kind = 'truck'`)).rows[0].expired[0] === 'medical', 'the group sees what ran out');
+await save('medical', null, null, far, null);
+check((await link()).status === 'review' && await sees('sam') === 0, 'a new date goes back to the foreman first');
+await as('contractor', `select public.approve_hauler('${SC}')`);
+await db.query(`update public.hauler_docs set expires_on = current_date - 3 where company_id = $1 and kind in ('license', 'medical')`, [SC]);
+await save('license', null, null, far, null); check((await link()).status === 'setup', 'two dates ran out, one fixed: not ready yet');
+await save('medical', null, null, far, null); check((await link()).status === 'review', 'both fixed: back with the foreman without sending again');
+await as('contractor', `select public.approve_hauler('${SC}')`);
+// asking
+check(await sees('ray') === 1, 'the group sees the open jobs');
+check(await fails(() => as('ray', `select public.accept_job('${oj}', '${ST}')`)), "a group can't put a driver on a job itself");
+check(await fails(() => as('ray', `select public.ask_driver('${oj}', '${OW}')`)), "or ask someone who isn't in it");
+const ask = (await as('ray', `select public.ask_driver('${oj}', '${SC}') id`)).rows[0].id;
+check(await fails(() => as('ray', `select public.ask_driver('${oj}', '${SC}')`)), 'one ask at a time');
+check(await fails(() => as('driver', `select public.answer_ask('${ask}', true)`)) && await fails(() => as('ray', `select public.answer_ask('${ask}', true)`)), 'only that driver answers');
+await as('sam', `select public.answer_ask('${ask}', false)`);
+check((await q1(`select status from public.job_asks where id = $1`, [ask])).status === 'declined', 'no is no');
+const ask2 = (await as('ray', `select public.ask_driver('${oj}', '${SC}') id`)).rows[0].id;
+const sa = (await as('sam', `select public.answer_ask('${ask2}', true) id`)).rows[0].id;
+check(!!sa && (await q1(`select status from public.job_asks where id = $1`, [ask2])).status === 'accepted', 'yes books the truck');
+check(await count('ray', 'assignments', `id = '${sa}'`) === 1 && await count('ray', 'assignments') === 1, "the group follows its driver's job, and nobody else's");
+check(await count('contractor', 'profiles', `user_id = '${u.sam}'`) === 1, 'the foreman sees the driver');
+await db.query(`update public.hauler_docs set expires_on = current_date - 3 where company_id = $1 and kind = 'medical'`, [SC]);
+check(await sees('sam') === 1 && await count('sam', 'assignments') === 1, 'a job already booked stays theirs when a date runs out');
+await db.query(`update public.hauler_docs set expires_on = current_date + 100 where company_id = $1 and kind = 'medical'`, [SC]);
+// stopping, and direct invites
+const oj2 = (await as('contractor', `insert into public.jobs (company_id, name, site_name, site_lat, site_lng, day) values ('${C1}', 'Out2', 'Out2', 0, 0, current_date + 10) returning id`)).rows[0].id;
+check(await count('sam', 'jobs', `id = '${oj2}'`) === 1, 'still approved for new jobs');
+await as('contractor', `select public.stop_hauler('${SC}', true)`);
+check(await count('sam', 'jobs', `id = '${oj2}'`) === 0, 'stopped: no new jobs');
+await as('contractor', `select public.stop_hauler('${SC}', false)`);
+check((await link()).status === 'review', 'let back in: reviewed again');
+await as('contractor', `select public.stop_hauler('${G}', true)`);
+check(await count('ray', 'jobs', `id = '${oj2}'`) === 0, 'a stopped group sees no new jobs');
+const ei = await inv('contractor', C1, 'truck', 'driver', 'Eve O');
+await as('eve', `select public.join_company('${ei}')`);
+check((await q1(`select h.group_id from public.haulers h join public.profiles p on p.company_id = h.company_id where p.user_id = $1`, [u.eve])).group_id === null, 'a driver can also be invited without a group');
+
+}
 
 console.log(failed ? `\n${failed} check(s) failed` : '\nAll access rules hold.');
 process.exit(failed ? 1 : 0);
